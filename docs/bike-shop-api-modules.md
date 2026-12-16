@@ -1,0 +1,456 @@
+# Danh sách API theo module: Shop bán xe đạp
+
+Tài liệu đi kèm `bike-shop-system-design.md`. Backend Laravel, frontend ReactJS, PostgreSQL, chatbot AI API + RAG.
+
+---
+
+## 0. Quy ước chung
+
+| Mục | Quy ước |
+|---|---|
+| Prefix | `/api/v1` |
+| API công khai/khách hàng | `/api/v1/...` |
+| API cổng nội bộ (Admin, Manager, Staff) | `/api/v1/internal/...` |
+| Xác thực | Laravel Sanctum (token), khách hàng và tài khoản nội bộ dùng 2 luồng đăng nhập riêng |
+| Phân trang | `?page=1&per_page=20` |
+| Lọc/sắp xếp | `?q=`, `?sort=price_asc`, `?status=`, `?from=&to=` |
+| Định dạng lỗi | `{ "message": "...", "errors": { "field": ["..."] } }` |
+| Mã lỗi chính | 401 chưa đăng nhập, 403 không đủ quyền/cấp, 404, 409 xung đột trạng thái, 422 dữ liệu sai |
+| Giới hạn tốc độ | Áp dụng cho đăng nhập, OTP, chatbot |
+
+**Ký hiệu quyền trong bảng**
+
+| Ký hiệu | Ý nghĩa |
+|---|---|
+| Public | Ai cũng gọi được (Guest) |
+| User | Khách hàng đã đăng nhập |
+| Staff | Staff (Manager cũng gọi được, vì Manager bao gồm quyền Staff) |
+| Manager | Chỉ Manager |
+| Admin | Chỉ Admin |
+
+**Danh sách module**
+
+1. Account Service (xác thực, hồ sơ, tài khoản nội bộ, audit log)
+2. Catalog (sản phẩm, danh mục, thương hiệu)
+3. Cart & Wishlist
+4. Order
+5. Payment & Billing
+6. POS (bán tại quầy)
+7. Inventory
+8. Review, Khiếu nại & Báo cáo
+9. Promotion & Content
+10. Chatbot / RAG
+11. Notification
+12. Statistics & Export
+
+---
+
+## 1. Account Service
+
+### 1.1. Xác thực khách hàng
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| POST | `/auth/register` | Đăng ký bằng email + mật khẩu | Public |
+| POST | `/auth/verify-email` | Xác thực email bằng token/mã | Public |
+| POST | `/auth/login` | Đăng nhập email + mật khẩu | Public |
+| GET | `/auth/social/{provider}/redirect` | Chuyển sang Google/Facebook (`provider` = google, facebook) | Public |
+| GET | `/auth/social/{provider}/callback` | Nhận kết quả đăng nhập mạng xã hội, trả token | Public |
+| POST | `/auth/logout` | Đăng xuất, hủy token hiện tại | User |
+| POST | `/auth/forgot-password` | Gửi OTP quên mật khẩu qua mail | Public |
+| POST | `/auth/verify-otp` | Kiểm tra OTP | Public |
+| POST | `/auth/reset-password` | Đặt mật khẩu mới sau khi OTP hợp lệ | Public |
+
+### 1.2. Xác thực tài khoản nội bộ (username + password)
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| POST | `/internal/auth/login` | Đăng nhập bằng username + password (rate limit, khóa tạm khi sai nhiều lần) | Public |
+| POST | `/internal/auth/logout` | Đăng xuất | Staff, Manager, Admin |
+| POST | `/internal/auth/change-password` | Đổi mật khẩu; **bắt buộc** ở lần đăng nhập đầu (`must_change_password`) | Staff, Manager, Admin |
+| GET | `/internal/me` | Thông tin tài khoản nội bộ đang đăng nhập | Staff, Manager, Admin |
+| PUT | `/internal/me` | Cập nhật họ tên, SĐT | Staff, Manager, Admin |
+
+### 1.3. Hồ sơ khách hàng
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/me` | Xem thông tin cá nhân | User |
+| PUT | `/me` | Cập nhật thông tin cá nhân | User |
+| PUT | `/me/password` | Đổi mật khẩu | User |
+| POST | `/me/avatar` | Tải ảnh đại diện | User |
+| GET | `/me/addresses` | Danh sách địa chỉ giao hàng | User |
+| POST | `/me/addresses` | Thêm địa chỉ | User |
+| PUT | `/me/addresses/{id}` | Sửa địa chỉ | User |
+| DELETE | `/me/addresses/{id}` | Xóa địa chỉ | User |
+| PATCH | `/me/addresses/{id}/default` | Đặt địa chỉ mặc định | User |
+
+### 1.4. Quản lý tài khoản nội bộ
+
+Username do hệ thống tự sinh theo chức vụ (`ad001`, `mg001`, `st001`). Admin tạo Manager/Staff; Manager chỉ tạo và quản lý Staff do mình tạo. Server luôn kiểm tra *cấp của người thao tác cao hơn cấp của đối tượng*.
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/internal/staff-accounts` | Danh sách tài khoản nội bộ (Admin: tất cả; Manager: Staff của mình) | Manager, Admin |
+| POST | `/internal/staff-accounts` | Tạo tài khoản (body: họ tên, SĐT, vai trò). Trả về username + mật khẩu tạm một lần | Manager (chỉ Staff), Admin |
+| GET | `/internal/staff-accounts/{id}` | Chi tiết tài khoản | Manager, Admin |
+| PUT | `/internal/staff-accounts/{id}` | Sửa họ tên, SĐT, vai trò (Admin) | Manager (Staff của mình), Admin |
+| POST | `/internal/staff-accounts/{id}/reset-password` | Đặt lại mật khẩu tạm, buộc đổi ở lần đăng nhập sau | Manager (Staff của mình), Admin |
+| PATCH | `/internal/staff-accounts/{id}/status` | Khóa/mở khóa | Manager (Staff của mình), Admin |
+| DELETE | `/internal/staff-accounts/{id}` | Xóa mềm (không tái sử dụng username) | Admin |
+
+### 1.5. Quản lý khách hàng
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/internal/customers` | Danh sách khách hàng, tìm kiếm, lọc | Manager (xem), Admin |
+| GET | `/internal/customers/{id}` | Chi tiết khách hàng | Manager (xem), Admin |
+| PUT | `/internal/customers/{id}` | Sửa thông tin | Admin |
+| PATCH | `/internal/customers/{id}/status` | Khóa/mở khóa tài khoản | Admin |
+| DELETE | `/internal/customers/{id}` | Xóa mềm | Admin |
+
+### 1.6. Audit log
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/internal/audit-logs` | Nhật ký thao tác (lọc theo người thao tác, hành động, thời gian) | Admin |
+
+---
+
+## 2. Catalog
+
+### 2.1. Công khai
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/products` | Danh sách sản phẩm; lọc `category`, `brand`, `type`, `price_min`, `price_max`, `frame_size`, `color`; sắp xếp `sort`; tìm `q` | Public |
+| GET | `/products/{slug}` | Chi tiết sản phẩm: ảnh, thông số, biến thể, tồn kho | Public |
+| GET | `/products/{id}/related` | Sản phẩm liên quan | Public |
+| GET | `/products/compare?ids=1,2,3` | So sánh thông số nhiều sản phẩm | Public |
+| GET | `/products/suggest?q=` | Gợi ý tìm kiếm (autocomplete) | Public |
+| GET | `/categories` | Cây danh mục | Public |
+| GET | `/brands` | Danh sách thương hiệu | Public |
+
+### 2.2. Quản trị sản phẩm
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/internal/products` | Danh sách (kể cả sản phẩm đang ẩn) | Staff |
+| GET | `/internal/products/{id}` | Chi tiết | Staff |
+| POST | `/internal/products` | Tạo sản phẩm | Manager |
+| PUT | `/internal/products/{id}` | Sửa sản phẩm | Manager |
+| DELETE | `/internal/products/{id}` | Xóa mềm | Manager |
+| PATCH | `/internal/products/{id}/status` | Hiện/ẩn, đặt nổi bật | Manager |
+| POST | `/internal/products/{id}/images` | Tải ảnh lên | Manager |
+| DELETE | `/internal/products/{id}/images/{imageId}` | Xóa ảnh | Manager |
+| POST | `/internal/products/{id}/variants` | Thêm biến thể (size, màu, SKU, giá) | Manager |
+| PUT | `/internal/products/{id}/variants/{variantId}` | Sửa biến thể | Manager |
+| DELETE | `/internal/products/{id}/variants/{variantId}` | Xóa biến thể | Manager |
+| POST | `/internal/products/import` | Import CSV/JSON (dữ liệu đã cào) | Manager |
+
+### 2.3. Danh mục và thương hiệu
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/internal/categories` | Danh sách danh mục | Staff |
+| POST | `/internal/categories` | Tạo danh mục | Manager |
+| PUT | `/internal/categories/{id}` | Sửa danh mục | Manager |
+| DELETE | `/internal/categories/{id}` | Xóa (chặn nếu còn sản phẩm) | Manager |
+| GET | `/internal/brands` | Danh sách thương hiệu | Staff |
+| POST | `/internal/brands` | Tạo thương hiệu | Manager |
+| PUT | `/internal/brands/{id}` | Sửa thương hiệu | Manager |
+| DELETE | `/internal/brands/{id}` | Xóa (chặn nếu còn sản phẩm) | Manager |
+
+---
+
+## 3. Cart & Wishlist
+
+Giỏ hàng của khách vãng lai lưu ở local (frontend); sau khi đăng nhập thì gộp vào giỏ trên server.
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/cart` | Xem giỏ hàng | User |
+| POST | `/cart/items` | Thêm biến thể vào giỏ | User |
+| PUT | `/cart/items/{id}` | Đổi số lượng | User |
+| DELETE | `/cart/items/{id}` | Xóa một dòng | User |
+| DELETE | `/cart` | Xóa toàn bộ giỏ | User |
+| POST | `/cart/merge` | Gộp giỏ local vào giỏ server sau khi đăng nhập | User |
+| POST | `/cart/coupon` | Áp mã giảm giá | User |
+| DELETE | `/cart/coupon` | Gỡ mã giảm giá | User |
+| GET | `/wishlist` | Danh sách yêu thích | User |
+| POST | `/wishlist/{productId}` | Thêm vào yêu thích | User |
+| DELETE | `/wishlist/{productId}` | Bỏ yêu thích | User |
+
+---
+
+## 4. Order
+
+### 4.1. Khách hàng
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| POST | `/checkout/quote` | Tính tạm tính: tiền hàng, phí vận chuyển, giảm giá, tổng | User |
+| POST | `/orders` | Đặt hàng (địa chỉ, phương thức thanh toán, coupon). Giữ hàng trong kho | User |
+| GET | `/orders` | Lịch sử đơn hàng (lọc theo trạng thái) | User |
+| GET | `/orders/{id}` | Chi tiết đơn | User |
+| GET | `/orders/{id}/timeline` | Tiến trình trạng thái đơn | User |
+| PUT | `/orders/{id}` | Sửa SĐT, địa chỉ, phương thức thanh toán. **Chỉ khi đơn "Chờ xác nhận"** | User |
+| POST | `/orders/{id}/cancel` | Hủy đơn khi còn "Chờ xác nhận". Sau xác nhận, hệ thống chuyển thành yêu cầu hủy chờ duyệt | User |
+| POST | `/orders/{id}/return-request` | Yêu cầu đổi/trả/hoàn tiền | User |
+
+### 4.2. Xử lý đơn nội bộ
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/internal/orders` | Danh sách đơn (lọc `status`, `channel`=online/pos, `from`, `to`, `q`) | Staff |
+| GET | `/internal/orders/{id}` | Chi tiết đơn | Staff |
+| PATCH | `/internal/orders/{id}/confirm` | Xác nhận đơn thường (trừ kho thật) | Staff |
+| PATCH | `/internal/orders/{id}/reject` | Từ chối đơn (kèm lý do, hoàn kho) | Staff |
+| PATCH | `/internal/orders/{id}/status` | Chuyển trạng thái: đóng gói, đang giao, đã giao, hoàn tất | Staff |
+| PATCH | `/internal/orders/{id}/mark-paid` | Xác nhận đã thu tiền (đơn COD) | Staff |
+| POST | `/internal/orders/{id}/escalate` | Leo thang lên Manager, kèm ghi chú | Staff |
+| POST | `/internal/orders/{id}/approve-special` | Duyệt/từ chối đơn đặc biệt (giá trị cao, hủy sau xác nhận) | Manager |
+| POST | `/internal/orders/{id}/refund` | Duyệt hoàn tiền (gọi sang Payment) | Manager |
+| GET | `/internal/orders/{id}/history` | Lịch sử thao tác trên đơn | Staff |
+
+**Luồng trạng thái đơn:**
+`Chờ xác nhận → Đã xác nhận → Đang đóng gói → Đang giao → Đã giao → Hoàn tất`
+Nhánh phụ: `Từ chối`, `Đã hủy`, `Hoàn tiền`. Trạng thái thanh toán tách riêng: `Chưa thanh toán / Đã thanh toán / Thất bại / Đã hoàn`.
+
+---
+
+## 5. Payment & Billing
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| POST | `/payments/stripe/intent` | Tạo PaymentIntent/Checkout Session cho một đơn | User |
+| POST | `/webhooks/stripe` | Nhận sự kiện Stripe (xác thực chữ ký), cập nhật trạng thái thanh toán | Stripe |
+| GET | `/orders/{id}/payment` | Trạng thái thanh toán của đơn | User |
+| GET | `/orders/{id}/invoice` | Tải hóa đơn (PDF) | User |
+| GET | `/internal/payments` | Danh sách giao dịch (lọc theo trạng thái, thời gian) | Manager |
+| GET | `/internal/payments/{id}` | Chi tiết giao dịch | Manager |
+| POST | `/internal/payments/{id}/refund` | Hoàn tiền qua Stripe (toàn phần/một phần) | Manager |
+| GET | `/internal/invoices/{id}/pdf` | In/tải hóa đơn | Staff |
+
+---
+
+## 6. POS (bán tại quầy)
+
+Giao diện riêng `/pos` cho Staff, dùng chung module Catalog, Order, Payment, Inventory. Đơn POS lưu trong bảng `orders` với `channel = pos` và đi thẳng đến `Hoàn tất` sau khi thanh toán.
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| POST | `/internal/pos/shifts/open` | Mở ca bán (tùy chọn) | Staff |
+| POST | `/internal/pos/shifts/close` | Đóng ca, kết số tiền mặt (tùy chọn) | Staff |
+| GET | `/internal/pos/shifts/{id}/report` | Báo cáo cuối ca (nâng cao) | Staff |
+| GET | `/internal/pos/products?q=&sku=` | Tìm sản phẩm theo tên/SKU, kèm tồn kho thời gian thực | Staff |
+| POST | `/internal/pos/carts` | Tạo giỏ POS mới | Staff |
+| GET | `/internal/pos/carts/{id}` | Xem giỏ POS | Staff |
+| POST | `/internal/pos/carts/{id}/items` | Thêm biến thể (kiểm tra tồn kho) | Staff |
+| PUT | `/internal/pos/carts/{id}/items/{itemId}` | Đổi số lượng | Staff |
+| DELETE | `/internal/pos/carts/{id}/items/{itemId}` | Xóa dòng | Staff |
+| POST | `/internal/pos/carts/{id}/coupon` | Áp mã giảm giá | Staff |
+| POST | `/internal/pos/carts/{id}/discount` | Giảm giá tại quầy. Trong hạn mức: Staff; vượt hạn mức trả 403 và cần Manager duyệt | Staff, Manager |
+| POST | `/internal/pos/carts/{id}/customer` | Gắn khách theo SĐT (tùy chọn) | Staff |
+| POST | `/internal/pos/carts/{id}/checkout` | Xác nhận thanh toán (tiền mặt hoặc Stripe), tạo đơn, trừ kho, xuất bill | Staff |
+| GET | `/internal/pos/bills` | Lịch sử bill (tra theo mã/SĐT) | Staff |
+| GET | `/internal/pos/bills/{id}` | Chi tiết bill | Staff |
+| GET | `/internal/pos/bills/{id}/pdf` | In/tải bill | Staff |
+| POST | `/internal/pos/bills/{id}/email` | Gửi bill qua mail | Staff |
+| POST | `/internal/pos/bills/{id}/void-request` | Yêu cầu hủy/hoàn bill | Staff |
+| PATCH | `/internal/pos/bills/{id}/void-approve` | Duyệt hủy/hoàn bill (hoàn kho) | Manager |
+
+---
+
+## 7. Inventory
+
+Các thao tác giữ hàng (reserve), trừ kho (commit), hoàn kho (release) do Order/POS gọi nội bộ qua service, không mở thành endpoint công khai.
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/internal/inventory` | Tồn kho theo biến thể (lọc, tìm kiếm) | Staff |
+| GET | `/internal/inventory/low-stock` | Danh sách sắp hết hàng | Staff |
+| GET | `/internal/inventory/{variantId}/movements` | Lịch sử nhập/xuất/điều chỉnh của một biến thể | Staff |
+| POST | `/internal/inventory/receipts` | Phiếu nhập kho | Staff |
+| POST | `/internal/inventory/issues` | Phiếu xuất kho | Staff |
+| POST | `/internal/inventory/adjustments` | Tạo yêu cầu điều chỉnh tồn kho (kiểm kê, hao hụt) | Staff |
+| PATCH | `/internal/inventory/adjustments/{id}/approve` | Duyệt/từ chối điều chỉnh | Manager |
+
+**Quy tắc tồn kho:** giữ hàng khi đặt → trừ khi xác nhận → hoàn lại khi hủy hoặc từ chối.
+
+---
+
+## 8. Review, Khiếu nại & Báo cáo
+
+### 8.1. Đánh giá sản phẩm
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/products/{id}/reviews` | Danh sách đánh giá (phân trang) | Public |
+| POST | `/products/{id}/reviews` | Viết đánh giá 1–5 sao. **Chỉ khi đã mua và đơn đã giao** | User |
+| PUT | `/reviews/{id}` | Sửa đánh giá của mình | User |
+| DELETE | `/reviews/{id}` | Xóa đánh giá của mình | User |
+| GET | `/internal/reviews` | Danh sách đánh giá cần xem/kiểm duyệt | Staff |
+| POST | `/internal/reviews/{id}/reply` | Trả lời đánh giá | Staff |
+| PATCH | `/internal/reviews/{id}/visibility` | Ẩn/hiện đánh giá (spam, vi phạm) | Manager |
+
+### 8.2. Khiếu nại (nghiệp vụ)
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| POST | `/complaints` | Gửi khiếu nại (gắn mã đơn, mô tả, ảnh) | User |
+| GET | `/complaints` | Khiếu nại của tôi | User |
+| GET | `/complaints/{id}` | Chi tiết và tiến trình xử lý | User |
+| POST | `/complaints/{id}/messages` | Bổ sung thông tin/trao đổi | User |
+| GET | `/internal/complaints` | Danh sách khiếu nại (lọc trạng thái, người xử lý) | Staff |
+| GET | `/internal/complaints/{id}` | Chi tiết khiếu nại và lịch sử xử lý | Staff |
+| PATCH | `/internal/complaints/{id}/assign` | Phân công Staff xử lý | Manager |
+| PATCH | `/internal/complaints/{id}/status` | Cập nhật trạng thái xử lý | Staff |
+| POST | `/internal/complaints/{id}/messages` | Phản hồi khách | Staff |
+| POST | `/internal/complaints/{id}/escalate` | Leo thang lên Manager (Staff) | Staff |
+| POST | `/internal/complaints/{id}/resolve` | Kết thúc xử lý (giải quyết/từ chối) | Staff |
+
+### 8.3. Báo cáo vi phạm tài khoản
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| POST | `/reports` | Báo cáo tài khoản/nội dung vi phạm | User |
+| POST | `/internal/reports` | Báo cáo vi phạm từ nội bộ (hoặc Manager chuyển tiếp lên Admin) | Staff |
+| GET | `/internal/reports` | Danh sách báo cáo vi phạm | Admin |
+| GET | `/internal/reports/{id}` | Chi tiết và lịch sử (`report_actions`) | Admin |
+| PATCH | `/internal/reports/{id}/status` | Nhận, đang xử lý | Admin |
+| POST | `/internal/reports/{id}/resolve` | Kết luận: cảnh cáo, khóa, xóa hoặc từ chối | Admin |
+
+**Luồng leo thang:** Staff → Manager (việc nghiệp vụ, tiền, kho tri thức) → Admin (vi phạm tài khoản).
+Trạng thái: `Mới → Đã nhận → Đang xử lý → Đã giải quyết / Từ chối / Đã leo thang`.
+
+---
+
+## 9. Promotion & Content
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/banners` | Banner trang chủ | Public |
+| GET | `/pages/{slug}` | Trang nội dung: FAQ, chính sách bảo hành/đổi trả, giới thiệu | Public |
+| POST | `/contact` | Gửi liên hệ | Public |
+| GET | `/coupons/available` | Mã giảm giá khách có thể dùng | User |
+| GET | `/internal/coupons` | Danh sách mã giảm giá | Staff |
+| POST | `/internal/coupons` | Tạo mã (loại, giá trị, điều kiện, hạn dùng, giới hạn lượt) | Manager |
+| PUT | `/internal/coupons/{id}` | Sửa mã | Manager |
+| DELETE | `/internal/coupons/{id}` | Xóa/vô hiệu mã | Manager |
+| GET/POST/PUT/DELETE | `/internal/banners[/{id}]` | CRUD banner | Manager |
+| GET/POST/PUT/DELETE | `/internal/pages[/{id}]` | CRUD trang nội dung | Manager |
+
+---
+
+## 10. Chatbot / RAG
+
+### 10.1. Khách hàng và vãng lai
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| POST | `/chat/sessions` | Tạo phiên chat | Public |
+| POST | `/chat/sessions/{id}/messages` | Gửi tin; server truy xuất RAG (top-k từ pgvector), gọi AI API, trả lời (hỗ trợ stream SSE) | Public |
+| GET | `/chat/sessions/{id}/messages` | Lịch sử phiên | Public (theo token phiên) |
+| POST | `/chat/sessions/{id}/handoff` | Chuyển sang nhân viên khi bot không trả lời được | User |
+
+### 10.2. Chat với nhân viên
+
+Tin nhắn realtime dùng WebSocket (Laravel Reverb hoặc Pusher). Các endpoint dưới đây phục vụ thao tác và lịch sử.
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/internal/chat/queue` | Hàng chờ phiên cần nhân viên | Staff |
+| POST | `/internal/chat/sessions/{id}/accept` | Nhận phiên chat | Staff |
+| POST | `/internal/chat/sessions/{id}/messages` | Gửi tin cho khách | Staff |
+| POST | `/internal/chat/sessions/{id}/close` | Kết thúc phiên | Staff |
+| GET | `/internal/chat/logs` | Lịch sử hội thoại (bot và nhân viên) | Manager |
+
+### 10.3. Kho tri thức (Manager)
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/internal/knowledge/documents` | Danh sách tài liệu tri thức (FAQ, chính sách, mô tả) | Manager |
+| POST | `/internal/knowledge/documents` | Thêm tài liệu | Manager |
+| PUT | `/internal/knowledge/documents/{id}` | Sửa tài liệu | Manager |
+| DELETE | `/internal/knowledge/documents/{id}` | Xóa tài liệu | Manager |
+| POST | `/internal/knowledge/reindex` | Tạo lại embedding (toàn bộ hoặc một tài liệu) | Manager |
+| GET | `/internal/knowledge/unanswered` | Câu hỏi bot không trả lời được hoặc bị đánh giá sai | Manager |
+
+**Pipeline RAG (job nội bộ):** đồng bộ dữ liệu sản phẩm và tài liệu tri thức → chia đoạn (chunking) → tạo embedding → lưu `knowledge_chunks` (pgvector) → khi có câu hỏi: embedding câu hỏi → truy xuất top-k → ghép ngữ cảnh → gọi AI API.
+
+---
+
+## 11. Notification
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/notifications` | Thông báo của tôi | User |
+| PATCH | `/notifications/{id}/read` | Đánh dấu đã đọc | User |
+| POST | `/notifications/read-all` | Đọc tất cả | User |
+| GET | `/internal/notifications` | Thông báo nội bộ: đơn mới, khiếu nại, leo thang, sắp hết hàng | Staff |
+| PATCH | `/internal/notifications/{id}/read` | Đánh dấu đã đọc | Staff |
+
+**Mail tự động (queue, Mailtrap):** OTP quên mật khẩu, xác thực email, xác nhận đơn, đổi trạng thái đơn, hóa đơn/bill, cập nhật khiếu nại.
+
+---
+
+## 12. Statistics & Export
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/internal/stats/overview` | Tổng quan: Admin xem tài khoản và doanh thu; Manager xem kinh doanh; Staff xem giới hạn | Staff, Manager, Admin |
+| GET | `/internal/stats/revenue?from=&to=&group=day\|month` | Doanh thu theo thời gian | Manager, Admin |
+| GET | `/internal/stats/orders-by-status` | Số đơn theo trạng thái | Manager |
+| GET | `/internal/stats/top-products` | Sản phẩm bán chạy | Manager |
+| GET | `/internal/stats/channels` | So sánh doanh thu online và POS | Manager |
+| GET | `/internal/stats/users-growth` | Khách hàng mới theo thời gian | Admin |
+| GET | `/internal/exports/{type}?format=csv\|xlsx` | Xuất dữ liệu; `type` = orders, products, inventory, revenue (Manager, Admin) hoặc users (Admin) | Manager, Admin |
+
+---
+
+## 13. Tổng hợp quyền theo vai trò
+
+| Vai trò | Module chính |
+|---|---|
+| **Guest** | Catalog (xem, tìm, lọc, so sánh), Chatbot, Content, giỏ hàng local |
+| **User** | Xác thực + hồ sơ, Cart/Wishlist, Order, Payment, Review, Khiếu nại, Chat handoff, Notification |
+| **Staff** | Xử lý đơn, POS, Inventory (nhập/xuất), Khiếu nại, Review reply, Chat với khách |
+| **Manager** | Tất cả quyền Staff + CRUD sản phẩm/danh mục/thương hiệu, coupon/banner/nội dung, duyệt hoàn tiền/đơn đặc biệt/hủy bill/điều chỉnh kho, quản lý Staff, kho tri thức chatbot, thống kê kinh doanh |
+| **Admin** | Quản lý tài khoản (Manager, Staff, khách hàng), báo cáo vi phạm, audit log, thống kê tài khoản và xuất dữ liệu |
+
+---
+
+## 14. Ưu tiên triển khai (hạn 11/01/2027)
+
+**Bắt buộc (MVP)**
+- Account: đăng ký/đăng nhập, social login, OTP quên mật khẩu, đăng nhập nội bộ, quản lý tài khoản nội bộ
+- Catalog: danh sách, chi tiết, tìm kiếm, lọc; CRUD sản phẩm/danh mục (Manager)
+- Cart, Order, Payment (Stripe + COD), xử lý đơn nội bộ
+- Notification: mail OTP và xác nhận đơn
+- Chatbot RAG cơ bản (hỏi đáp + kho tri thức)
+
+**Nên có**
+- Khiếu nại, Review, Wishlist, Coupon
+- Inventory (nhập/xuất, duyệt điều chỉnh)
+- POS bản cơ bản (chọn sản phẩm, thanh toán, xuất bill, trừ kho)
+- Thống kê, xuất dữ liệu, audit log, báo cáo vi phạm
+
+**Để sau nếu còn thời gian**
+- Chat realtime với Staff, so sánh sản phẩm
+- Hoàn tiền tự động
+- POS nâng cao (ca bán, báo cáo cuối ca, in bill nhiệt)
+
+---
+
+## 15. Gợi ý thứ tự làm và phân công
+
+| Giai đoạn | Việc | Ghi chú |
+|---|---|---|
+| 1 | Khởi tạo project, database, RBAC (Admin/Manager/Staff), Account Service | Mọi module khác phụ thuộc phần này |
+| 2 | Catalog + import dữ liệu cào + seed | Dữ liệu này dùng cho cả RAG |
+| 3 | Cart, Order, Payment (Stripe webhook) | Chốt luồng trạng thái đơn trước khi code |
+| 4 | Xử lý đơn nội bộ, Inventory, Notification (mail) | Kiểm tra quy tắc giữ/trừ/hoàn kho |
+| 5 | Chatbot RAG, Review, Khiếu nại | Chatbot có thể làm song song từ giai đoạn 2 |
+| 6 | POS, thống kê, xuất dữ liệu, audit log | Tái dùng module Order/Payment/Inventory |
+| 7 | Kiểm thử, hoàn thiện báo cáo PDF | Dùng tài liệu này làm phụ lục API |
