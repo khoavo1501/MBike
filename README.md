@@ -81,14 +81,16 @@ npm run build
 
 ## Phân công P0 (16–18/12)
 
-Chi tiết ở [docs/phase-plan.md](docs/phase-plan.md). Nhánh đã được phân bổ theo P0:
+Chi tiết ở [docs/phase-plan.md](docs/phase-plan.md). Nền tảng repo (docs, `.github`, `docker-compose.yml`, Laravel skeleton, React scaffold) đã nằm trên `develop` (đã squash-merge qua các nhánh `chore/infra-*` và `docs/docs-*`).
 
-| Người | Việc P0 | Nhánh |
+Nhánh `feature/*` đã tạo sẵn cho từng người trong P0 (tách từ `develop`):
+
+| Người | Việc P0 còn lại | Nhánh |
 |---|---|---|
-| BE1 | Nền tảng, Docker, CI, khung Laravel, Account/RBAC, migration lõi | `feature/infra-repo-bootstrap` (đã có), `feature/account-auth-rbac` |
-| BE2 | Migration Catalog, Cart, Order, Payment | `feature/catalog-order-payment-schema` |
-| BE3 | Scraper + chốt `vector(N)` + migration Chatbot/RAG | `feature/chat-rag-scraper-schema` |
-| FE1 | Scaffold React, auth store, guard, layout, design system | `feature/infra-frontend-scaffold` (đã có), `feature/account-auth-ui` |
+| BE1 | Account/RBAC, migration lõi, seeder Admin `ad001`, MailService, interface InventoryService/CouponService | `feature/account-auth-rbac` |
+| BE2 | Migration Catalog, Cart, Order, Payment theo ERD | `feature/catalog-order-payment-schema` |
+| BE3 | Scraper v1, chốt `vector(N)`, migration Chatbot/RAG | `feature/chat-rag-scraper-schema` |
+| FE1 | Auth store nối API, route guard hoàn chỉnh, design system, trang 403/404 | `feature/account-auth-ui` |
 | FE2 | Mock API (MSW) + wireframe storefront | `feature/catalog-storefront-mock` |
 | FE3 | Wireframe portal + mock dữ liệu Staff | `feature/ops-portal-mock` |
 
