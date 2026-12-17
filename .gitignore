@@ -1,0 +1,37 @@
+# Laravel
+/backend/vendor/
+/backend/.env
+/backend/storage/*.key
+/backend/storage/logs/
+/backend/storage/app/public/*
+/backend/storage/framework/cache/*
+/backend/storage/framework/sessions/*
+/backend/storage/framework/views/*
+/backend/public/storage
+/backend/public/hot
+/backend/public/build
+/backend/database/database.sqlite
+
+# React
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.env
+/frontend/.env.local
+
+# Dữ liệu cào (ảnh tải về, file tạm)
+/tools/scraper/output/images/
+/tools/scraper/.cache/
+/tools/scraper/venv/
+/tools/scraper/__pycache__/
+
+# IDE / hệ điều hành
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Khóa bí mật
+.env
+*.pem
+*.key

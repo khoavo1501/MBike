@@ -1,0 +1,32 @@
+# Mặc định: trưởng nhóm / trưởng BE
+*                                   @tv1
+
+# Backend theo module
+/backend/app/Modules/Account/       @tv1
+/backend/app/Modules/Catalog/       @tv2
+/backend/app/Modules/Cart/          @tv3
+/backend/app/Modules/Order/         @tv3
+/backend/app/Modules/Payment/       @tv3
+/backend/app/Modules/Ops/           @tv4
+/backend/app/Modules/Inventory/     @tv4
+/backend/app/Modules/Pos/           @tv4
+/backend/app/Modules/Chat/          @tv5
+/backend/app/Modules/Promo/         @tv6
+/backend/app/Modules/Review/        @tv6
+/backend/app/Modules/Complaint/     @tv6
+/backend/app/Modules/Notify/        @tv6
+/backend/app/Modules/Stats/         @tv6
+
+# Frontend theo khu vực
+/frontend/src/features/account/     @tv1
+/frontend/src/features/catalog/     @tv2
+/frontend/src/features/order/       @tv3
+/frontend/src/features/ops/         @tv4
+/frontend/src/features/chat/        @tv5
+/frontend/src/features/admin/       @tv6
+
+# Dùng chung: cần trưởng nhóm duyệt
+/backend/database/migrations/       @tv1
+/docker-compose.yml                 @tv1
+/.github/                           @tv1
+/docs/                              @tv6
