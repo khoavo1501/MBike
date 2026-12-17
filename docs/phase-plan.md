@@ -218,7 +218,7 @@ Mỗi người làm **cả API và giao diện** của service mình: BE đặt 
 Đã cập nhật `git-workflow.md` cho khớp kế hoạch này:
 - **Mã module + phụ trách chính:** theo bảng service ở mục 1, thêm mã `data` (Khoa).
 - **Cặp review:** Long↔Khoa, Huy↔Khánh, Chính↔Hà; PR đổi hợp đồng API cần thêm chủ service tiêu thụ xem.
-- **`CODEOWNERS`:** theo service (BE `backend/app/Modules/...` và FE `frontend/src/features/...`), base FE dùng chung do Chính duyệt, `docs/` do Hà + Khoa, `.github/` + migrations dùng chung do Khoa duyệt.
+- **Duyệt PR:** không dùng `CODEOWNERS`; người mở PR tự gán reviewer theo cặp review ở mục 2 và ghi rõ người duyệt trong mô tả PR. PR đụng base FE dùng chung (`components/`, `layouts/`, `api/`, `store/`, `router.jsx`, `styles/`) nhờ Chính xem; đụng `docs/` nhờ Hà xem; đụng migrations dùng chung nhờ Khoa xem.
 - **Lịch tag:** `v0.1.0` ngày 27/12, `v0.2.0` ngày 3/1, thêm **feature freeze 6/1**, code freeze 8/1, `v1.0.0` 9–10/1.
 - **Trưởng nhóm:** Khoa merge `develop → main` và gắn tag.
 - **Mã module trong tên nhánh/scope commit:** giữ nguyên quy tắc `<loại>/<module>-<mô-tả>`; base FE dùng scope `infra`.

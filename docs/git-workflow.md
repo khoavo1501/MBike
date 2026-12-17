@@ -38,8 +38,7 @@ bike-shop/
 │   └── design/              # bike-shop-system-design.md
 ├── .github/
 │   ├── workflows/ci.yml
-│   ├── PULL_REQUEST_TEMPLATE.md
-│   └── CODEOWNERS
+│   └── PULL_REQUEST_TEMPLATE.md
 ├── docker-compose.yml
 ├── .gitignore
 └── README.md
@@ -298,7 +297,6 @@ Vào *Settings → Branches* (GitHub), tạo rule cho hai nhánh:
 |---|---|---|
 | Require a pull request before merging | ✅ | ✅ |
 | Required approvals | 1 | 1 (người merge là trưởng nhóm Khoa) |
-| Require review from Code Owners | ✅ | ✅ |
 | Require status checks to pass (CI) | ✅ | ✅ |
 | Require branches to be up to date | ✅ | ✅ |
 | Require conversation resolution | ✅ | ✅ |
@@ -306,61 +304,14 @@ Vào *Settings → Branches* (GitHub), tạo rule cho hai nhánh:
 | Allow deletions | ❌ | ❌ |
 | Linear history (chỉ squash/rebase) | ✅ | tắt (để dùng merge commit) |
 
-### `.github/CODEOWNERS` (mẫu)
+### Duyệt PR không dùng CODEOWNERS
 
-Thay `@tv-long`...`@tv-ha` bằng tài khoản GitHub thật (`@khoavo1501` là tài khoản trưởng nhóm Khoa). Nếu cấu trúc thư mục khác, đổi đường dẫn tương ứng.
+Nhóm không dùng file `CODEOWNERS` (GitHub chỉ cho gán theo username, dễ sai khi đổi tài khoản). Thay vào đó:
 
-```
-# Mặc định: trưởng nhóm (Khoa)
-*                                   @khoavo1501
-
-# Backend theo service (chủ service duyệt)
-/backend/app/Modules/Account/       @tv-long
-/backend/app/Modules/Catalog/       @tv-huy
-/backend/app/Modules/Cart/          @tv-khanh
-/backend/app/Modules/Order/         @tv-khanh
-/backend/app/Modules/Payment/       @tv-khanh
-/backend/app/Modules/Ops/           @tv-chinh
-/backend/app/Modules/Inventory/     @tv-chinh
-/backend/app/Modules/Pos/           @tv-chinh
-/backend/app/Modules/Chat/          @khoavo1501
-/backend/app/Modules/Promo/         @tv-ha
-/backend/app/Modules/Review/        @tv-ha
-/backend/app/Modules/Complaint/     @tv-ha
-/backend/app/Modules/Notify/        @tv-ha
-/backend/app/Modules/Stats/         @tv-ha
-/tools/scraper/                     @khoavo1501
-
-# Frontend theo service (chủ service duyệt)
-/frontend/src/features/account/     @tv-long
-/frontend/src/features/catalog/     @tv-huy
-/frontend/src/features/cart/        @tv-khanh
-/frontend/src/features/order/       @tv-khanh
-/frontend/src/features/payment/     @tv-khanh
-/frontend/src/features/ops/         @tv-chinh
-/frontend/src/features/inventory/   @tv-chinh
-/frontend/src/features/pos/         @tv-chinh
-/frontend/src/features/chat/        @khoavo1501
-/frontend/src/features/promo/       @tv-ha
-/frontend/src/features/review/      @tv-ha
-/frontend/src/features/complaint/   @tv-ha
-/frontend/src/features/notify/      @tv-ha
-/frontend/src/features/stats/       @tv-ha
-
-# Base FE dùng chung: Chính duyệt
-/frontend/src/components/           @tv-chinh
-/frontend/src/layouts/              @tv-chinh
-/frontend/src/api/                  @tv-chinh
-/frontend/src/store/                @tv-chinh
-/frontend/src/router.jsx            @tv-chinh
-/frontend/src/styles/               @tv-chinh
-
-# Dùng chung: cần trưởng nhóm duyệt (infra: Chính duyệt)
-/backend/database/migrations/       @khoavo1501
-/docker-compose.yml                 @tv-chinh
-/.github/                           @khoavo1501
-/docs/                              @tv-ha @khoavo1501
-```
+- Người mở PR **tự gán reviewer** theo bảng cặp review (mục 5.1) và ghi rõ người duyệt trong mô tả PR.
+- PR đụng module của người khác thì **nhắn chủ module đó** vào xem; PR đổi hợp đồng API cần thêm chủ service tiêu thụ xem.
+- Branch protection chỉ bật **Require a pull request (1 approval)** + **Require status checks (CI)**; không bật "Require review from Code Owners".
+- Trưởng nhóm (Khoa) kiểm tra lại người duyệt trước khi merge `develop → main`.
 
 ---
 
@@ -616,7 +567,7 @@ git branch -d <ten-nhanh>
 - [x] Tạo repo, cấu trúc thư mục mục 1, `README.md` hướng dẫn chạy bằng Docker
 - [x] Tạo nhánh `develop` (còn cần đặt làm nhánh mặc định trên GitHub)
 - [ ] Mời 5 thành viên (quyền Write), bật Branch protection cho `develop`, `main`
-- [x] Thêm `.gitignore`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/CODEOWNERS`, `.github/workflows/ci.yml` (còn thay `@tv-*` bằng username GitHub thật)
+- [x] Thêm `.gitignore`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/workflows/ci.yml` (không dùng CODEOWNERS; tự gán reviewer theo cặp review)
 - [ ] Tạo GitHub Project (Kanban) và nhãn module/ưu tiên
 - [x] Đưa các file tài liệu (`bike-shop-system-design.md`, `bike-shop-api-modules.md`, `bike-shop-erd.md`) vào `docs/`
 - [ ] Cả nhóm chạy thử toàn bộ quy trình bằng một PR "hello" (tạo nhánh, commit đúng chuẩn, PR, review, squash merge)

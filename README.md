@@ -14,7 +14,7 @@ docs/
   erd/              bike-shop-erd.md
   git-workflow.md   Quy trình Git, nhánh, commit, PR
   phase-plan.md     Kế hoạch theo phase P0-P6 và phân công
-.github/            CI, PR template, CODEOWNERS
+.github/            CI, PR template
 docker-compose.yml  db (pgvector:pg16) + backend (:8000) + frontend (:5173)
 ```
 
