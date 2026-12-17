@@ -89,10 +89,10 @@ Chi tiết ở [docs/phase-plan.md](docs/phase-plan.md). Mỗi người phụ tr
 | **Long** | Account | Migration lõi, seeder 4 vai trò + Admin `ad001`, đăng nhập nội bộ tối thiểu + `/me` | `feature/account-auth-rbac` |
 | **Huy** | Catalog | Migration Catalog theo ERD | `feature/catalog-schema` |
 | **Khánh** | Mua hàng + Thanh toán | Migration Cart, Order, Payment theo ERD | `feature/order-payment-schema` |
-| **Chính** | Vận hành + base FE | Design system, guard/layout hoàn chỉnh, MSW base, wireframe portal, stub `InventoryService` | tiếp tục `feat/Chinh-build-fe-ui` (base FE) |
+| **Chính** | Vận hành + base FE | Design system, guard/layout hoàn chỉnh, MSW base, wireframe portal, stub `InventoryService` | `feature/infra-frontend-base` |
 | **Hà** | Dịch vụ phụ + Tài liệu | `MailService`, stub `CouponService`, Swagger + `docs/api/`, khung báo cáo PDF | `feature/docs-api-report-outline` |
 
-> Các nhánh `feature/catalog-order-payment-schema`, `feature/account-auth-ui`, `feature/catalog-storefront-mock`, `feature/ops-portal-mock` đã push trước khi đổi sang phân công theo service — sẽ được thay/xóa khi chốt nhánh mới. Nhánh `feat/Chinh-build-fe-ui` (FE trong thư mục `FE/`) giữ nguyên, Chính tiếp tục base FE trên đó rồi thống nhất đưa về `frontend/` trước khi tích hợp.
+> Các nhánh `feature/*` ở trên được tạo từ `develop` mới nhất, đặt tên theo chuẩn `<loại>/<module>-<mô-tả>`. Nhánh `feat/Chinh-build-fe-ui` (FE trong thư mục `FE/`) giữ nguyên, Chính có thể tham khảo/tích hợp phần base FE cũ đó vào `frontend/` sau.
 
 ## Biến môi trường
 
