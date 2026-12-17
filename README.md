@@ -7,7 +7,7 @@ Monorepo cho dự án shop bán xe đạp: **Laravel API** (backend) + **ReactJS
 ```
 backend/            Laravel 13 API (Sanctum + spatie/laravel-permission)
 frontend/           React 19 + Vite (react-router, axios, zustand)
-tools/scraper/      Script cào dữ liệu sản phẩm (BE3)
+tools/scraper/      Script cào dữ liệu sản phẩm (Khoa - Chatbot + Dữ liệu)
 docs/
   design/           bike-shop-system-design.md
   api/              bike-shop-api-modules.md
@@ -79,22 +79,20 @@ npm run build
 - Commit theo Conventional Commits: `feat(order): add cancel order endpoint`.
 - Không commit `.env`, khóa bí mật, `vendor/`, `node_modules/`.
 
-## Phân công P0 (16–18/12)
+## Phân công theo service (P0: 16–18/12)
 
-Chi tiết ở [docs/phase-plan.md](docs/phase-plan.md). Nền tảng repo (docs, `.github`, `docker-compose.yml`, Laravel skeleton, React scaffold) đã nằm trên `develop` (đã squash-merge qua các nhánh `chore/infra-*` và `docs/docs-*`).
+Chi tiết ở [docs/phase-plan.md](docs/phase-plan.md). Mỗi người phụ trách **trọn một service (BE + FE của service đó)**, dùng base FE chung do Chính dựng. Nền tảng repo (docs, `.github`, `docker-compose.yml`, Laravel skeleton, React scaffold) đã nằm trên `develop` (squash-merge qua các nhánh `chore/infra-*` và `docs/docs-*`).
 
-Nhánh `feature/*` đã tạo sẵn cho từng người trong P0 (tách từ `develop`):
+| Người | Service | Việc P0 còn lại | Nhánh P0 |
+|---|---|---|---|
+| **Khoa** (trưởng nhóm) | Chatbot + Dữ liệu | Scraper v1, chốt `vector(N)`, migration `chat_*` + `knowledge_*` | `feature/chat-rag-scraper-schema` |
+| **Long** | Account | Migration lõi, seeder 4 vai trò + Admin `ad001`, đăng nhập nội bộ tối thiểu + `/me` | `feature/account-auth-rbac` |
+| **Huy** | Catalog | Migration Catalog theo ERD | `feature/catalog-schema` |
+| **Khánh** | Mua hàng + Thanh toán | Migration Cart, Order, Payment theo ERD | `feature/order-payment-schema` |
+| **Chính** | Vận hành + base FE | Design system, guard/layout hoàn chỉnh, MSW base, wireframe portal, stub `InventoryService` | tiếp tục `feat/Chinh-build-fe-ui` (base FE) |
+| **Hà** | Dịch vụ phụ + Tài liệu | `MailService`, stub `CouponService`, Swagger + `docs/api/`, khung báo cáo PDF | `feature/docs-api-report-outline` |
 
-| Người | Việc P0 còn lại | Nhánh |
-|---|---|---|
-| BE1 | Account/RBAC, migration lõi, seeder Admin `ad001`, MailService, interface InventoryService/CouponService | `feature/account-auth-rbac` |
-| BE2 | Migration Catalog, Cart, Order, Payment theo ERD | `feature/catalog-order-payment-schema` |
-| BE3 | Scraper v1, chốt `vector(N)`, migration Chatbot/RAG | `feature/chat-rag-scraper-schema` |
-| FE1 | Auth store nối API, route guard hoàn chỉnh, design system, trang 403/404 | `feature/account-auth-ui` |
-| FE2 | Mock API (MSW) + wireframe storefront | `feature/catalog-storefront-mock` |
-| FE3 | Wireframe portal + mock dữ liệu Staff | `feature/ops-portal-mock` |
-
-> Lưu ý: nhánh remote `feat/Chinh-build-fe-ui` đang dựng FE trong thư mục `FE/`, chưa merge. Cần thống nhất đưa về `frontend/` theo `git-workflow.md` trước khi tích hợp.
+> Các nhánh `feature/catalog-order-payment-schema`, `feature/account-auth-ui`, `feature/catalog-storefront-mock`, `feature/ops-portal-mock` đã push trước khi đổi sang phân công theo service — sẽ được thay/xóa khi chốt nhánh mới. Nhánh `feat/Chinh-build-fe-ui` (FE trong thư mục `FE/`) giữ nguyên, Chính tiếp tục base FE trên đó rồi thống nhất đưa về `frontend/` trước khi tích hợp.
 
 ## Biến môi trường
 
