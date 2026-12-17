@@ -791,7 +791,7 @@ erDiagram
     int chunk_index
     text content
     int token_count
-    vector embedding "vector(N): N theo mô hình embedding"
+    vector embedding "vector(1536): gemini-embedding-001, output_dimensionality=1536"
     jsonb metadata "tên sản phẩm, giá, danh mục..."
     timestamp created_at
   }
@@ -808,7 +808,7 @@ erDiagram
 ```
 
 **Ràng buộc và ghi chú**
-- `knowledge_chunks.embedding`: kiểu `vector(N)` của extension **pgvector** (`CREATE EXTENSION vector`). `N` phải khớp số chiều của mô hình embedding đang dùng (đổi mô hình thì phải re-embed toàn bộ).
+- `knowledge_chunks.embedding`: kiểu `vector(1536)` của extension **pgvector** (`CREATE EXTENSION vector`). **Đã chốt:** dùng Gemini API (Google AI Studio, free tier) với model `gemini-embedding-001`, đặt `outputDimensionality=1536` — hỗ trợ 128–3072, khuyến nghị 768/1536/3072. `N` phải khớp số chiều của mô hình embedding đang dùng (đổi mô hình thì phải re-embed toàn bộ).
 - Index tìm kiếm tương tự: `CREATE INDEX ... USING hnsw (embedding vector_cosine_ops)`.
 - Khi sản phẩm hoặc nội dung chính sách thay đổi: cập nhật `knowledge_documents`, xóa và tạo lại các `knowledge_chunks` của tài liệu đó (reindex).
 - `chat_messages.sources` là danh sách `knowledge_chunks.id`, không phải FK, để giữ được lịch sử dù chunk bị tạo lại.
@@ -914,7 +914,7 @@ Tạo theo thứ tự phụ thuộc để tránh lỗi khóa ngoại:
 ## 8. Việc nên làm tiếp
 
 - [ ] Cả nhóm rà soát và chốt tên bảng/cột trước khi viết migration
-- [ ] Chốt mô hình embedding để cố định số chiều `vector(N)`
+- [x] Chốt mô hình embedding để cố định số chiều `vector(N)`: Gemini `gemini-embedding-001`, `vector(1536)`
 - [ ] Chốt hạn mức giảm giá tại quầy (Staff) và ngưỡng "đơn đặc biệt" cần Manager duyệt
 - [ ] Viết migration và seeder theo thứ tự ở mục 7
 - [ ] Bổ sung sơ đồ ERD vào phụ lục báo cáo PDF (xuất ảnh từ mermaid.live)
