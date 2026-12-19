@@ -1,0 +1,5 @@
+import { Link, useLocation } from 'react-router-dom'
+import { BadgeCheck, MailCheck } from 'lucide-react'
+import AuthShell from '../components/auth/AuthShell.jsx'
+
+export default function VerifyEmailPage(){const params=new URLSearchParams(useLocation().search),email=params.get('email');return <AuthShell title="Email đã được xác minh" description="Tài khoản MBike của bạn đã sẵn sàng sử dụng."><div className="mt-6 rounded-xl bg-emerald-50 p-5 text-center"><BadgeCheck className="mx-auto size-10 text-emerald-700"/><p className="mt-3 font-semibold text-emerald-900">Xác minh thành công</p><p className="mt-1 text-sm text-emerald-800">{email||'Email của bạn'} đã được xác minh.</p></div><p className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground"><MailCheck className="size-4"/>Bạn có thể đăng nhập và tiếp tục mua sắm.</p><Link to="/login" className="mt-6 flex h-11 items-center justify-center rounded-xl bg-primary font-semibold text-white">Đến trang đăng nhập</Link></AuthShell>}

@@ -1,0 +1,35 @@
+const photo = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1000&q=85`
+const catalog = [
+  ['Trek Domane AL 2 Gen 4','Trek','Road',24990000,'photo-1485965120184-e220f721d03e'],
+  ['Giant TCR Advanced 2','Giant','Road',58900000,'photo-1511994298241-608e28f14fde'],
+  ['Specialized Allez Sport','Specialized','Road',42900000,'photo-1541625602330-2277f4c46182'],
+  ['Cannondale Topstone 3','Cannondale','Gravel',35900000,'photo-1571068316344-75bc76f77890'],
+  ['Merida Silex 400','Merida','Gravel',32900000,'photo-1507035895480-2b3156c31fc8'],
+  ['Polygon Strattos S5','Polygon','Road',21900000,'photo-1485965120184-e220f721d03e'],
+  ['Trek Marlin 7 Gen 3','Trek','Mountain',27900000,'photo-1511994298241-608e28f14fde'],
+  ['Giant Talon 1','Giant','Mountain',19900000,'photo-1541625602330-2277f4c46182'],
+  ['Specialized Rockhopper Elite','Specialized','Mountain',26900000,'photo-1571068316344-75bc76f77890'],
+  ['Cannondale Trail 6','Cannondale','Mountain',17900000,'photo-1507035895480-2b3156c31fc8'],
+  ['Merida Big Nine 300','Merida','Mountain',23900000,'photo-1485965120184-e220f721d03e'],
+  ['Polygon Xtrada 7','Polygon','Mountain',22900000,'photo-1511994298241-608e28f14fde'],
+  ['Trinx M136 Pro','Trinx','Mountain',8990000,'photo-1541625602330-2277f4c46182'],
+  ['Twitter Gravel V3','Twitter','Gravel',18900000,'photo-1571068316344-75bc76f77890'],
+  ['Trek FX 3 Disc','Trek','Hybrid',23900000,'photo-1507035895480-2b3156c31fc8'],
+  ['Giant Escape 2 Disc','Giant','Hybrid',15900000,'photo-1485965120184-e220f721d03e'],
+  ['Specialized Sirrus X 3.0','Specialized','Hybrid',26900000,'photo-1511994298241-608e28f14fde'],
+  ['Cannondale Quick 4','Cannondale','Hybrid',18900000,'photo-1541625602330-2277f4c46182'],
+  ['Merida Crossway 300','Merida','Hybrid',19900000,'photo-1571068316344-75bc76f77890'],
+  ['Polygon Heist X5','Polygon','Hybrid',16900000,'photo-1507035895480-2b3156c31fc8'],
+  ['Trinx X1 Elite','Trinx','Mountain',12900000,'photo-1485965120184-e220f721d03e'],
+  ['Twitter R10 Pro','Twitter','Road',25900000,'photo-1511994298241-608e28f14fde'],
+  ['Trek Checkpoint ALR 5','Trek','Gravel',54900000,'photo-1541625602330-2277f4c46182'],
+  ['Giant Revolt 1','Giant','Gravel',34900000,'photo-1571068316344-75bc76f77890'],
+]
+export const products = catalog.map(([name,brand,type,price,image],i)=>({
+  id:`bike-${i+1}`, slug:name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,''), name, brand, type, price,
+  description:`${name} được thiết kế cho những hành trình dài với khung nhẹ, cấu hình cân bằng và khả năng kiểm soát tự tin. Xe được kiểm tra và căn chỉnh trước khi giao.`,
+  image:photo(image), rating:Number((4.6+(i%4)*.1).toFixed(1)), reviews:36+i*7, featured:i<4, stock:4+(i%13),
+  variants:[{id:`${i+1}-s`,size:'S',color:'Xanh rêu'},{id:`${i+1}-m`,size:'M',color:'Đen nhám'},{id:`${i+1}-l`,size:'L',color:'Trắng ngọc'}],
+  specs:{Khung:i%2?'Hợp kim nhôm':'Carbon composite',Phanh:'Đĩa thủy lực',Bộ_số:i%2?'Shimano Deore 10 tốc độ':'Shimano 105 12 tốc độ',Bánh:'700C'},
+}))
+export const categories=['Tất cả','Road','Mountain','Gravel','Hybrid']
