@@ -90,7 +90,7 @@ Viết ít nhất 1 test (ví dụ `tests/Feature/ChatSchemaTest.php`): sau `mig
 #### Bước 3 — Scraper v1 (chiều 17/12)
 
 1. **Chọn 1–2 nguồn** site bán xe đạp tiếng Việt có HTML server-render hoặc JSON-LD, `robots.txt` cho phép, không cần đăng nhập; ghi rõ nguồn và mục đích học tập trong `tools/scraper/README.md`.
-2. **Viết script Node.js ESM** trong `tools/scraper/` (máy đã có Node, chạy độc lập): `src/scrape.mjs` → `src/normalize.mjs` → `output/products.json`. Dùng `fetch` + `cheerio`; throttle 1–2 giây/request, có retry; **không tải ảnh về** (chỉ lưu URL gốc, `output/images/` đã gitignore).
+2. **Viết script Node.js ESM** trong `tools/scraper/` (máy đã có Node, chạy độc lập): `src/scrape.mjs` → `src/normalize.mjs` → `output/products.json`. Dùng `fetch` có sẵn của Node, không cần thư viện ngoài (trang nguồn là Next.js App Router nên dữ liệu lấy từ payload RSC thay vì `cheerio`); throttle 0.8–2 giây/request, có retry; **không tải ảnh về** (chỉ lưu URL gốc, `output/images/` đã gitignore).
 3. **Schema JSON đầu ra** khớp Catalog + RAG: `name`, `slug`, `brand`, `category`, `bike_type`, `base_price`, `description`, `specs` (object), `source_url`, `images[]`, `variants[]` (`frame_size`, `color`, `price`, `sale_price`, `sku`).
 4. **Làm sạch:** giá là số nguyên VND ≥ 0, `sale_price <= price`, slug/SKU unique, dedupe theo `source_url`, bỏ bản ghi thiếu tên/giá; in báo cáo số bản ghi thành công/lỗi/bỏ qua.
 5. Cập nhật `tools/scraper/README.md`: nguồn, ngày cào, cách chạy, schema JSON.
@@ -100,13 +100,13 @@ P0 chỉ cần script v1 + vài sản phẩm mẫu chạy thông. **Đủ 80–1
 #### Bước 4 — Git, PR và việc trưởng nhóm (tối 17/12)
 
 ```powershell
-git add backend/.env.example docs/erd/bike-shop-erd.md
-git commit -m "feat(chat): pin gemini embedding model and vector dimensions"
-git add backend/database/migrations backend/tests
-git commit -m "feat(chat): add chat and knowledge schema with pgvector"
+# Đã xong và push:
+#   02aa58a docs(chat): pin gemini embedding model and chat rag roadmap
+#   456a922 feat(chat): add chat and knowledge schema with pgvector
+# Còn lại: commit scraper v1 (không đưa backend/composer.lock do container sinh ra)
 git add tools/scraper docs/roadmap-chatbot-rag.md
 git commit -m "feat(data): add scraper v1 and chat rag roadmap"
-git push -u origin feature/chat-rag-scraper-schema
+git push
 ```
 
 - Mở **Draft PR sớm** vào `develop`, gán reviewer **Long**; nhờ **Hà** xem vì đụng `docs/` (ERD). Chia 2–3 PR nhỏ dưới ~400 dòng thay đổi.
@@ -127,9 +127,9 @@ docker compose exec backend php artisan migrate:fresh --seed
 
 ### 2.3. Cổng P0 (phần của Khoa)
 
-- [ ] AI API + model embedding chốt, `vector(1536)` ghi trong ERD và `.env.example`
-- [ ] Extension `vector` bật, 4 bảng `chat_sessions`, `chat_messages`, `knowledge_documents`, `knowledge_chunks` migrate sạch + có test
-- [ ] Scraper v1 chạy ra JSON mẫu đã làm sạch
+- [x] AI API + model embedding chốt, `vector(1536)` ghi trong ERD và `.env.example` (key đã kiểm chứng: `gemini-embedding-001` trả về 1536 chiều)
+- [x] Extension `vector` bật, 4 bảng `chat_sessions`, `chat_messages`, `knowledge_documents`, `knowledge_chunks` migrate sạch + có test (`ChatSchemaTest`, 3 test pass trên PostgreSQL)
+- [x] Scraper v1 chạy ra JSON mẫu đã làm sạch (`tools/scraper/output/products.json`: 95 sản phẩm / 388 biến thể, 5 URL cũ bỏ qua; unit test 7/7 pass)
 - [ ] Repo: quyền thành viên, branch protection, GitHub Project + issue, PR "hello" mẫu đã merge
 - [ ] PR đầu tiên của Khoa đã duyệt và merge; PR của Long được Khoa duyệt
 - [ ] Cả nhóm đạt cổng P0: `docker compose up`, đăng nhập Admin + FE gọi `/me`, ERD + `vector(1536)` chốt, base FE + MSW, mỗi người đã qua một PR
@@ -140,7 +140,7 @@ docker compose exec backend php artisan migrate:fresh --seed
 
 ### P1 — Định danh + Danh mục (19–22/12)
 
-- Hoàn thiện scraper, làm sạch dữ liệu, **seed 80–100 sản phẩm trước 21/12** (đường găng của dự án: dữ liệu seed → Catalog → Order).
+- Hoàn thiện scraper, làm sạch dữ liệu, **seed 80–100 sản phẩm trước 21/12** (đường găng của dự án: dữ liệu seed → Catalog → Order). Scraper v1 đã có 95 sản phẩm sạch trong `tools/scraper/output/products.json`; chỉ cần import vào Catalog khi schema Catalog của Huy sẵn sàng.
 - Lệnh import dữ liệu (`php artisan` command hoặc script) phối hợp Huy để nạp JSON đã làm sạch vào bảng Catalog.
 - Chuẩn hóa dữ liệu trang nội dung/policy (FAQ, bảo hành, đổi trả) để nạp kho tri thức, phối hợp Hà.
 - Ghi chú quy trình làm sạch dữ liệu vào báo cáo.
