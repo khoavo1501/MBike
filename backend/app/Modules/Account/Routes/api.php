@@ -2,6 +2,7 @@
 
 use App\Modules\Account\Enums\SocialProvider;
 use App\Modules\Account\Http\Controllers\AuthController;
+use App\Modules\Account\Http\Controllers\InternalAuthController;
 use App\Modules\Account\Http\Controllers\PasswordResetController;
 use App\Modules\Account\Http\Controllers\SocialAuthController;
 use Illuminate\Support\Facades\Route;
@@ -44,4 +45,17 @@ Route::prefix('auth')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me'])->name('auth.me');
+});
+
+Route::prefix('internal')->group(function () {
+    Route::post('/auth/login', [InternalAuthController::class, 'login'])
+        ->middleware('throttle:10,1')
+        ->name('internal.auth.login');
+
+    Route::middleware(['auth:sanctum', 'internal'])->group(function () {
+        Route::post('/auth/logout', [InternalAuthController::class, 'logout'])
+            ->name('internal.auth.logout');
+        Route::get('/me', [InternalAuthController::class, 'me'])
+            ->name('internal.me');
+    });
 });

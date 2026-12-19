@@ -27,7 +27,7 @@ class UserResource extends JsonResource
                 ->all()
             : [];
 
-        return [
+        $payload = [
             'id' => $this->id,
             'username' => $this->username,
             'email' => $this->email,
@@ -35,11 +35,22 @@ class UserResource extends JsonResource
             'phone' => $this->phone,
             'avatar_url' => $this->avatar_url,
             'status' => $status,
+            'must_change_password' => (bool) $this->must_change_password,
             'role' => $this->roles->first()?->name,
             'social_providers' => $socialProviders,
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'last_login_at' => $this->last_login_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
+
+        if ($this->relationLoaded('staffProfile') && $this->staffProfile !== null) {
+            $payload['staff_profile'] = [
+                'manager_id' => $this->staffProfile->manager_id,
+                'created_by' => $this->staffProfile->created_by,
+                'created_at' => $this->staffProfile->created_at?->toIso8601String(),
+            ];
+        }
+
+        return $payload;
     }
 }
