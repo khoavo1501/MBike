@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Bike, Eye, EyeOff, LockKeyhole } from 'lucide-react'
-import { useAuthStore } from '../store/authStore.js'
-import { mockAuthRepository } from '../services/mock/authRepository.js'
+import { useAuthStore } from '../../../store/authStore.js'
+import { authService } from '../authService.js'
+import { authFlowService } from '../authFlowService.js'
 
 const demoAccounts=[
   {label:'Admin',id:'ad001',internal:true},
@@ -28,14 +29,19 @@ export default function LoginPage({internal=false}){
   const [identity,setIdentity]=useState(location.state?.demoIdentity||'')
   const [password,setPassword]=useState(location.state?.demoPassword||'')
   const [error,setError]=useState(''),[loading,setLoading]=useState(false),[showPassword,setShowPassword]=useState(false),[socialLoading,setSocialLoading]=useState(''),[socialMessage,setSocialMessage]=useState('')
-  const loginDemo=useAuthStore((s)=>s.loginDemo)
   const setAuth=useAuthStore((s)=>s.setAuth)
   const submit=(event)=>{
     event.preventDefault();setLoading(true);setError('')
     setTimeout(async()=>{
-      let valid=password==='Demo@123'&&loginDemo(identity.trim())
-      if(!valid){try{const session=await mockAuthRepository.loginRegistered(identity.trim(),password);if(session){setAuth(session);valid=true}}catch(err){setError(err.message)}}
-      if(!valid){setError((current)=>current||'Thông tin đăng nhập chưa đúng. Chọn tài khoản demo bên dưới.');setLoading(false);return}
+      const internalLogin=internal||demoAccounts.some((account)=>account.internal&&account.id===identity.trim())
+      let valid=false
+      try{
+        const session=internalLogin?await authService.loginInternal(identity.trim(),password):await authService.loginCustomer(identity.trim(),password)
+        setAuth(session);valid=true
+      }catch(err){
+        if(!valid)setError(err.message||'Thông tin đăng nhập chưa đúng.')
+      }
+      if(!valid){setLoading(false);return}
       const role=useAuthStore.getState().role
       const requestedPath=location.state?.from
       const target=canReturnTo(role,requestedPath)?requestedPath:defaultRouteByRole[role]
@@ -45,7 +51,7 @@ export default function LoginPage({internal=false}){
   const selectAccount=(account)=>{
     setIdentity(account.id);setPassword('Demo@123');setError('')
   }
-  const startSocialLogin=async(provider)=>{setSocialLoading(provider);setSocialMessage('');try{const result=await mockAuthRepository.startOAuth(provider);setSocialMessage(result.message)}catch{setSocialMessage('Không thể bắt đầu đăng nhập lúc này. Vui lòng thử lại.')}finally{setSocialLoading('')}}
+  const startSocialLogin=async(provider)=>{setSocialLoading(provider);setSocialMessage('');try{const result=await authFlowService.startOAuth(provider);setSocialMessage(result.message)}catch{setSocialMessage('Không thể bắt đầu đăng nhập lúc này. Vui lòng thử lại.')}finally{setSocialLoading('')}}
   return <main className="mx-auto grid min-h-[70vh] max-w-6xl items-center gap-10 px-4 py-12 md:grid-cols-2 lg:px-8">
     <section className="hidden rounded-3xl bg-[#102d24] p-10 text-white md:block"><Link to="/" className="inline-flex items-center gap-2 font-bold"><Bike/>MBIKE</Link><p className="mt-16 text-xs font-bold uppercase tracking-[.2em] text-lime-300">{internal?'Internal portal':'Welcome back'}</p><h1 className="mt-4 text-4xl font-semibold leading-tight">{internal?'Vận hành tốt hơn, bắt đầu từ đây.':'Sẵn sàng cho hành trình tiếp theo?'}</h1><p className="mt-5 leading-7 text-white/65">{internal?'Đăng nhập khu vực nội bộ dành riêng cho Admin, Manager và Staff.':'Đăng nhập để theo dõi đơn hàng, lưu xe yêu thích và tiếp tục mua sắm.'}</p><div className="mt-14 rounded-2xl border border-white/15 bg-white/5 p-5 text-sm text-white/75">MBike Cycle Studio<br/><span className="mt-2 inline-block text-xs text-white/45">Chăm sóc bạn trên mọi cung đường.</span></div></section>
     <section className="mx-auto w-full max-w-md"><Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="size-4"/>Về trang chủ</Link><div className="mt-6 flex items-center gap-2 font-bold text-primary md:hidden"><Bike/>MBIKE</div><h2 className="mt-5 text-3xl font-semibold">{internal?'Đăng nhập nội bộ':'Chào mừng trở lại'}</h2><p className="mt-2 text-sm text-muted-foreground">{internal?'Sử dụng username do quản trị viên cấp.':'Đăng nhập tài khoản MBike của bạn.'}</p>

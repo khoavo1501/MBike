@@ -1,6 +1,4 @@
-import { mockRepository } from './mock/repository.js'
 import { catalogRepository } from './api/catalogRepository.js'
 
-const useApi=import.meta.env.VITE_DATA_SOURCE==='api'
-export const catalogService=useApi?catalogRepository:mockRepository
-export { mockRepository }
+// In mock mode, MSW supplies the same HTTP contract used by the live API.
+export const catalogService=catalogRepository

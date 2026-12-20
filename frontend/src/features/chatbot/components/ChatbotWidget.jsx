@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bot, MessageCircle, Plus, RotateCw, Send, Sparkles, X } from 'lucide-react'
-import { useAuthStore } from '../../store/authStore.js'
-import { chatbotService } from '../../services/mock/chatbotService.js'
+import { useAuthStore } from '../../../store/authStore.js'
+import { chatbotService } from '../chatbotService.js'
 
 const greeting='Xin chào! Tôi là trợ lý MBike. Tôi có thể giúp bạn chọn xe, tìm hiểu sản phẩm, chính sách hoặc tra cứu đơn hàng.'
 const stamp=()=>new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit'}).format(new Date())

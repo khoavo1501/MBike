@@ -1,5 +1,5 @@
 import { products } from '../../data/products.js'
-import { mockRepository } from './repository.js'
+import { mockRepository } from '../../services/mock/repository.js'
 
 const money=(value)=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND',maximumFractionDigits:0}).format(value)
 const wait=(ms)=>new Promise((resolve)=>setTimeout(resolve,ms))
