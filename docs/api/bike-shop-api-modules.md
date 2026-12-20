@@ -161,6 +161,26 @@ Username do hệ thống tự sinh theo chức vụ (`ad001`, `mg001`, `st001`).
 | PUT | `/internal/brands/{id}` | Sửa thương hiệu | Manager |
 | DELETE | `/internal/brands/{id}` | Xóa (chặn nếu còn sản phẩm) | Manager |
 
+### Catalog API đã triển khai (giai đoạn chưa tích hợp authorization)
+
+Các route Catalog hiện chạy dưới `/api/v1`. Tất cả route `internal` bên dưới **chưa kiểm tra đăng nhập hoặc vai trò**, để nhóm tích hợp và thử nghiệm API trước. Cần bổ sung middleware Account/RBAC khi tích hợp ứng dụng.
+
+| Method | Endpoint | Hành vi hiện tại |
+|---|---|---|
+| GET | `/products` | Chỉ trả sản phẩm `active`; hỗ trợ `q`, `category`, `brand`, `type`, `price_min`, `price_max`, `frame_size`, `color`, `sort`, `per_page` |
+| GET | `/products/{slug}` | Chi tiết sản phẩm active, gồm thương hiệu, danh mục, ảnh và biến thể active |
+| GET | `/categories`, `/brands` | Danh sách danh mục gốc đang hoạt động và thương hiệu |
+| GET/POST/PUT/DELETE | `/internal/categories[/{id}]` | Xem, tạo, sửa, xóa mềm danh mục; không xóa nếu còn sản phẩm hoặc danh mục con |
+| GET/POST/PUT/DELETE | `/internal/brands[/{id}]` | Xem, tạo, sửa, xóa mềm thương hiệu; không xóa nếu còn sản phẩm |
+| GET/POST/PUT/DELETE | `/internal/products[/{id}]` | Xem (gồm hidden), tạo, sửa, xóa mềm sản phẩm |
+| PATCH | `/internal/products/{id}/status` | Đổi `status` thành `active` hoặc `hidden`, tùy chọn đổi `is_featured` |
+| POST/PUT/DELETE | `/internal/products/{id}/images[/{imageId}]` | Gắn ảnh bằng URL, sửa hoặc gỡ ảnh |
+| POST/PUT/DELETE | `/internal/products/{id}/variants[/{variantId}]` | Tạo, sửa hoặc xóa mềm biến thể |
+
+Sản phẩm mới mặc định `hidden`. Giá là số nguyên VND; `sale_price` nếu có phải không âm và không vượt `price`. API ảnh nhận URL (`url`), chưa nhận multipart upload. Tạo sản phẩm có thể kèm `variants` trong cùng request; cập nhật biến thể sau đó dùng endpoint riêng.
+
+Danh sách trả theo Laravel pagination trong `data`, `links`, `meta`. Lỗi validation dùng định dạng Laravel `{ "message": "...", "errors": { ... } }`.
+
 ---
 
 ## 3. Cart & Wishlist
