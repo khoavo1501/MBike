@@ -15,4 +15,6 @@ Route::prefix('v1')->group(function () {
         'version' => 'v1',
         'time' => now()->toIso8601String(),
     ]));
+
+    require app_path('Modules/Account/Routes/api.php');
 });
