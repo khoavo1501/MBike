@@ -31,13 +31,16 @@ const categories = ['Road', 'Mountain', 'Gravel', 'Hybrid'].map((name, index) =>
   name,
   slug: name.toLowerCase(),
 }))
+// Same mapping as catalogRepository: UI label -> backend bike_type value
+const BIKE_TYPES = { Road: 'road', Mountain: 'mtb', Gravel: 'gravel', Hybrid: 'hybrid' }
+const bikeTypeOf = (product) => BIKE_TYPES[product.type] || product.type.toLowerCase()
 const resource = (product) => ({
   id: Number(product.id.replace('bike-', '')),
   slug: product.slug,
   name: product.name,
   description: product.description,
   base_price: product.price,
-  bike_type: product.type.toLowerCase(),
+  bike_type: bikeTypeOf(product),
   brand: brands.find((item) => item.name === product.brand),
   category: categories.find((item) => item.name === product.type),
   images: [{ url: product.image, is_primary: true }],
@@ -155,7 +158,8 @@ export const handlers = [
         (!params.has('brand') ||
           brands.find((item) => item.name === product.brand)?.id === brandId) &&
         (!params.has('category') ||
-          categories.find((item) => item.name === product.type)?.id === categoryId),
+          categories.find((item) => item.name === product.type)?.id === categoryId) &&
+        (!params.has('type') || bikeTypeOf(product) === params.get('type')),
     )
     const sort = params.get('sort')
     if (sort === 'price_asc') result.sort((a, b) => a.price - b.price)

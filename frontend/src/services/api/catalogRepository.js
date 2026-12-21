@@ -7,6 +7,38 @@ const slug = (value) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
 
+// UI label -> backend `bike_type` value accepted by GET /products?type=
+const TYPE_FILTERS = {
+  road: 'road',
+  mountain: 'mtb',
+  mtb: 'mtb',
+  gravel: 'gravel',
+  hybrid: 'hybrid',
+  touring: 'hybrid',
+}
+// backend `bike_type` value -> UI label used by ProductsPage filters
+const TYPE_LABELS = {
+  road: 'Road',
+  mountain: 'Mountain',
+  mtb: 'Mountain',
+  gravel: 'Gravel',
+  hybrid: 'Hybrid',
+  touring: 'Hybrid',
+}
+const toTypeFilter = (value) => {
+  const key = String(value || '')
+    .trim()
+    .toLowerCase()
+  if (!key || key === 'tất cả') return undefined
+  return TYPE_FILTERS[key] || key
+}
+const toTypeLabel = (product) => {
+  const bikeType = String(product.bike_type || '').toLowerCase()
+  if (TYPE_LABELS[bikeType]) return TYPE_LABELS[bikeType]
+  if (product.category?.name) return product.category.name
+  return bikeType.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+}
+
 function adaptProduct(product) {
   const variants = (product.variants || []).map((variant) => ({
     id: variant.id,
@@ -18,11 +50,7 @@ function adaptProduct(product) {
   return {
     ...product,
     brand: product.brand?.name ?? product.brand ?? '',
-    type:
-      product.category?.name ??
-      String(product.bike_type ?? '')
-        .replaceAll('_', ' ')
-        .replace(/\b\w/g, (letter) => letter.toUpperCase()),
+    type: toTypeLabel(product),
     price: Number(product.sale_price ?? product.base_price ?? 0),
     image: product.images?.find((item) => item.is_primary)?.url ?? product.images?.[0]?.url ?? '',
     rating: Number(product.avg_rating ?? 0),
@@ -44,39 +72,28 @@ async function getOptions(path) {
 
 export const catalogRepository = {
   async listProducts(filters = {}) {
-    const [brands, categories] = await Promise.all([
-      getOptions('/brands'),
-      getOptions('/categories'),
-    ])
-    const brand =
-      filters.brand && filters.brand !== 'Tất cả'
-        ? brands.find(
-            (item) =>
-              String(item.id) === String(filters.brand) ||
-              item.name === filters.brand ||
-              item.slug === slug(filters.brand),
-          )
-        : null
-    const category =
-      filters.type && filters.type !== 'Tất cả'
-        ? categories.find(
-            (item) =>
-              String(item.id) === String(filters.type) ||
-              item.name === filters.type ||
-              item.slug === slug(filters.type),
-          )
-        : null
+    let brandId
+    if (filters.brand && filters.brand !== 'Tất cả') {
+      const brands = await getOptions('/brands')
+      brandId = brands.find(
+        (item) =>
+          String(item.id) === String(filters.brand) ||
+          item.name === filters.brand ||
+          item.slug === slug(filters.brand),
+      )?.id
+    }
     const sorts = { featured: 'newest', price: 'price_asc', 'price-desc': 'price_desc' }
     const { data } = await client.get('/products', {
       params: {
         q: filters.q || undefined,
-        brand: brand?.id,
-        category: category?.id,
+        brand: brandId,
+        type: toTypeFilter(filters.type),
         sort:
           sorts[filters.sort] ||
           (['newest', 'price_asc', 'price_desc', 'name_asc'].includes(filters.sort)
             ? filters.sort
             : undefined),
+        per_page: 100,
       },
     })
     return list(unwrap({ data })).map(adaptProduct)
