@@ -12,30 +12,125 @@ import PortalPage from './pages/PortalPage.jsx'
 import PosPage from './pages/PosPage.jsx'
 import ForbiddenPage from './pages/ForbiddenPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
-import ChangePasswordPage from './pages/ChangePasswordPage.jsx'
 import RegisterPage from './features/auth/pages/RegisterPage.jsx'
 import ForgotPasswordPage from './features/auth/pages/ForgotPasswordPage.jsx'
-import VerifyEmailPage from './features/auth/pages/VerifyEmailPage.jsx'
 import VerifyOtpPage from './features/auth/pages/VerifyOtpPage.jsx'
 import ResetPasswordPage from './features/auth/pages/ResetPasswordPage.jsx'
-const admin=['dashboard','accounts','accounts/staff','accounts/staff/:id','accounts/customers','accounts/customers/:id','reports','reports/:id','audit-logs','statistics','exports','profile']
-const manager=['dashboard','products','products/create','products/:id','categories','brands','orders','orders/:id','special-approvals','refunds','payments','inventory','inventory/adjustments','coupons','banners','content','staff','staff/:id','reviews','complaints','chat/knowledge','chat/unanswered','chat/logs','statistics','exports','notifications','profile']
-const staff=['dashboard','orders','orders/:id','inventory','inventory/receipts','inventory/issues','inventory/adjustments','reviews','complaints','complaints/:id','chat','chat/:id','notifications','profile']
-const portalRoutes=(prefix,items)=>items.map((path)=>({path:prefix+'/'+path,element:<PortalPage/>}))
-const storefrontChildren=[
- {path:'/',element:<HomePage/>},{path:'/products',element:<ProductsPage/>},{path:'/products/:slug',element:<ProductDetailPage/>},
- {path:'/categories/:slug',element:<ProductsPage/>},{path:'/brands/:slug',element:<ProductsPage/>},{path:'/search',element:<ProductsPage/>},
- {path:'/cart',element:<CartPage/>},{path:'/checkout',element:<CheckoutPage/>},{path:'/checkout/success',element:<AccountPage/>},
- {path:'/login',element:<LoginPage/>},{path:'/internal/login',element:<LoginPage internal/>},{path:'/register',element:<RegisterPage/>},{path:'/forgot-password',element:<ForgotPasswordPage/>},{path:'/verify-email',element:<VerifyEmailPage/>},{path:'/verify-otp',element:<VerifyOtpPage/>},{path:'/reset-password',element:<ResetPasswordPage/>},{path:'/403',element:<ForbiddenPage/>},{path:'/wishlist',element:<AccountPage/>},
- {path:'/about',element:<HomePage/>},{path:'/contact',element:<HomePage/>},{path:'/faq',element:<HomePage/>},{path:'/policies/:slug',element:<HomePage/>},
+const admin = [
+  'dashboard',
+  'accounts',
+  'accounts/staff',
+  'accounts/staff/:id',
+  'accounts/customers',
+  'accounts/customers/:id',
+  'reports',
+  'reports/:id',
+  'audit-logs',
+  'statistics',
+  'exports',
+  'profile',
 ]
-const customerPaths=['/account','/account/profile','/account/addresses','/account/orders','/account/orders/:id','/account/wishlist','/account/reviews','/account/complaints','/account/complaints/:id','/account/notifications','/account/security']
-export const router=createBrowserRouter([
- {element:<StorefrontLayout/>,children:storefrontChildren},
- {element:<RouteGuard roles={['customer']}/>,children:customerPaths.map((path)=>({path,element:<AccountPage/>}))},
- {element:<RouteGuard roles={['admin','manager','staff']}/>,children:[{path:'/internal/change-password',element:<ChangePasswordPage/>}]},
- {element:<RouteGuard roles={['admin']}/>,children:portalRoutes('/admin',admin)},
- {element:<RouteGuard roles={['manager']}/>,children:portalRoutes('/manager',manager)},
- {element:<RouteGuard roles={['staff','manager']}/>,children:[...portalRoutes('/staff',staff),{path:'/pos',element:<PosPage/>},{path:'/pos/history',element:<PortalPage/>},{path:'/pos/history/:id',element:<PortalPage/>},{path:'/pos/shifts',element:<PortalPage/>},{path:'/pos/receipt/:id',element:<PortalPage/>}]},
- {path:'*',element:<NotFoundPage/>},
+const manager = [
+  'dashboard',
+  'products',
+  'products/create',
+  'products/:id',
+  'categories',
+  'brands',
+  'orders',
+  'orders/:id',
+  'special-approvals',
+  'refunds',
+  'payments',
+  'inventory',
+  'inventory/adjustments',
+  'coupons',
+  'banners',
+  'content',
+  'staff',
+  'staff/:id',
+  'reviews',
+  'complaints',
+  'chat/knowledge',
+  'chat/unanswered',
+  'chat/logs',
+  'statistics',
+  'exports',
+  'notifications',
+  'profile',
+]
+const staff = [
+  'dashboard',
+  'orders',
+  'orders/:id',
+  'inventory',
+  'inventory/receipts',
+  'inventory/issues',
+  'inventory/adjustments',
+  'reviews',
+  'complaints',
+  'complaints/:id',
+  'chat',
+  'chat/:id',
+  'notifications',
+  'profile',
+]
+const portalRoutes = (prefix, items) =>
+  items.map((path) => ({ path: prefix + '/' + path, element: <PortalPage /> }))
+const storefrontChildren = [
+  { path: '/', element: <HomePage /> },
+  { path: '/products', element: <ProductsPage /> },
+  { path: '/products/:slug', element: <ProductDetailPage /> },
+  { path: '/categories/:slug', element: <ProductsPage /> },
+  { path: '/brands/:slug', element: <ProductsPage /> },
+  { path: '/search', element: <ProductsPage /> },
+  { path: '/cart', element: <CartPage /> },
+  { path: '/checkout', element: <CheckoutPage /> },
+  { path: '/checkout/success', element: <AccountPage /> },
+  { path: '/login', element: <LoginPage /> },
+  { path: '/internal/login', element: <LoginPage internal /> },
+  { path: '/register', element: <RegisterPage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/verify-otp', element: <VerifyOtpPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
+  { path: '/403', element: <ForbiddenPage /> },
+  { path: '/wishlist', element: <AccountPage /> },
+  { path: '/about', element: <HomePage /> },
+  { path: '/contact', element: <HomePage /> },
+  { path: '/faq', element: <HomePage /> },
+  { path: '/policies/:slug', element: <HomePage /> },
+]
+const customerPaths = [
+  '/account',
+  '/account/profile',
+  '/account/addresses',
+  '/account/orders',
+  '/account/orders/:id',
+  '/account/wishlist',
+  '/account/reviews',
+  '/account/complaints',
+  '/account/complaints/:id',
+  '/account/notifications',
+  '/account/security',
+]
+export const router = createBrowserRouter([
+  { element: <StorefrontLayout />, children: storefrontChildren },
+  {
+    element: <RouteGuard roles={['customer']} />,
+    children: customerPaths.map((path) => ({ path, element: <AccountPage /> })),
+  },
+  { element: <RouteGuard roles={['admin']} />, children: portalRoutes('/admin', admin) },
+  { element: <RouteGuard roles={['manager']} />, children: portalRoutes('/manager', manager) },
+  {
+    element: <RouteGuard roles={['staff', 'manager']} />,
+    children: [
+      ...portalRoutes('/staff', staff),
+      { path: '/pos', element: <PosPage /> },
+      { path: '/pos/history', element: <PortalPage /> },
+      { path: '/pos/history/:id', element: <PortalPage /> },
+      { path: '/pos/shifts', element: <PortalPage /> },
+      { path: '/pos/receipt/:id', element: <PortalPage /> },
+    ],
+  },
+  { path: '*', element: <NotFoundPage /> },
 ])

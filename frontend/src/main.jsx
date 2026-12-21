@@ -4,8 +4,7 @@ import { RouterProvider } from 'react-router-dom'
 import { router } from './router.jsx'
 import './styles/index.css'
 
-const dataSource = import.meta.env.VITE_DATA_SOURCE || 'mock'
-if (dataSource === 'mock') {
+if (import.meta.env.VITE_DATA_SOURCE === 'mock') {
   const { worker } = await import('./mocks/browser.js')
   await worker.start({ onUnhandledRequest: 'bypass' })
 }
