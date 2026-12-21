@@ -6,6 +6,7 @@ use App\Modules\Promo\Contracts\CouponServiceInterface;
 use App\Modules\Promo\Models\Coupon;
 use App\Modules\Promo\Models\CouponUsage;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class CouponService implements CouponServiceInterface
 {
@@ -74,12 +75,16 @@ class CouponService implements CouponServiceInterface
     public function recordUsage(int $couponId, int $userId, int $orderId, int $discountAmount): void
     {
         DB::transaction(function () use ($couponId, $userId, $orderId, $discountAmount): void {
+            $coupon = Coupon::query()->lockForUpdate()->findOrFail($couponId);
+
             $existing = CouponUsage::query()->where('order_id', $orderId)->first();
             if ($existing) {
                 return;
             }
 
-            $coupon = Coupon::query()->lockForUpdate()->findOrFail($couponId);
+            if ($coupon->usage_limit !== null && $coupon->used_count >= $coupon->usage_limit) {
+                throw new RuntimeException('Mã giảm giá đã hết lượt sử dụng.');
+            }
 
             CouponUsage::query()->create([
                 'coupon_id' => $coupon->id,
@@ -160,4 +165,3 @@ class CouponService implements CouponServiceInterface
         ];
     }
 }
-

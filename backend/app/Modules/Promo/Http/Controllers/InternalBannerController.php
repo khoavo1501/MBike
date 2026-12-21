@@ -66,4 +66,3 @@ class InternalBannerController extends Controller
         return response()->json(['message' => 'Đã xóa banner.']);
     }
 }
-

@@ -21,4 +21,3 @@ class Page extends Model
         ];
     }
 }
-

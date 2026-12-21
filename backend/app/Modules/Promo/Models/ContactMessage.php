@@ -24,4 +24,3 @@ class ContactMessage extends Model
         ];
     }
 }
-

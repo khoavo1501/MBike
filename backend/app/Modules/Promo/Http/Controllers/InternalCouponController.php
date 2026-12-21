@@ -90,4 +90,3 @@ class InternalCouponController extends Controller
         return response()->json(['message' => 'Đã vô hiệu hóa mã giảm giá.']);
     }
 }
-

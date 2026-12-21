@@ -60,4 +60,3 @@ class InternalPageController extends Controller
         return response()->json(['message' => 'Đã xóa trang nội dung.']);
     }
 }
-
