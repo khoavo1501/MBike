@@ -111,4 +111,3 @@ class NotifyFeatureTest extends TestCase
         return $user;
     }
 }
-

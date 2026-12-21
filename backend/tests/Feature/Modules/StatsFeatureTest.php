@@ -192,4 +192,3 @@ class StatsFeatureTest extends TestCase
         return $user;
     }
 }
-

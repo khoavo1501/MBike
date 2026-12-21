@@ -158,4 +158,3 @@ class CouponServiceTest extends TestCase
         $this->service->recordUsage($coupon->id, 99, 999, 50000);
     }
 }
-

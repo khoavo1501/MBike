@@ -147,4 +147,3 @@ class ComplaintFeatureTest extends TestCase
         return $user;
     }
 }
-

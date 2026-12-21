@@ -148,4 +148,3 @@ class PromoFeatureTest extends TestCase
         return $user;
     }
 }
-
