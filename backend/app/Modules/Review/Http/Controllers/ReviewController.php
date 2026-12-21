@@ -5,6 +5,7 @@ namespace App\Modules\Review\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Review\Models\Review;
 use App\Modules\Review\Models\ReviewReply;
+use App\Support\Enums\OrderStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -47,15 +48,20 @@ class ReviewController extends Controller
         $userId = (int) $request->user()->id;
 
         if (Schema::hasTable('order_items') && Schema::hasTable('orders')) {
-            $eligible = DB::table('order_items')
+            $query = DB::table('order_items')
                 ->join('orders', 'orders.id', '=', 'order_items.order_id')
                 ->where('order_items.id', $validated['order_item_id'])
-                ->where('order_items.product_id', $productId)
                 ->where('orders.user_id', $userId)
-                ->whereIn('orders.status', ['delivered', 'completed'])
-                ->exists();
+                ->whereIn('orders.status', OrderStatus::revenueStatuses());
 
-            if (! $eligible) {
+            if (Schema::hasTable('product_variants') && Schema::hasColumn('order_items', 'variant_id')) {
+                $query->join('product_variants', 'product_variants.id', '=', 'order_items.variant_id')
+                    ->where('product_variants.product_id', $productId);
+            } elseif (Schema::hasColumn('order_items', 'product_id')) {
+                $query->where('order_items.product_id', $productId);
+            }
+
+            if (! $query->exists()) {
                 return response()->json([
                     'message' => 'Bạn chỉ có thể đánh giá sản phẩm sau khi đơn hàng đã được giao thành công.',
                 ], 422);
@@ -179,4 +185,3 @@ class ReviewController extends Controller
             ]);
     }
 }
-

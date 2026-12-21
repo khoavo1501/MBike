@@ -16,4 +16,3 @@ class ReviewServiceProvider extends ServiceProvider
             ->group(__DIR__.'/../Routes/api.php');
     }
 }
-
