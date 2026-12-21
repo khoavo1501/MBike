@@ -25,4 +25,3 @@ class ComplaintAction extends Model
         ];
     }
 }
-

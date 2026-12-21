@@ -37,4 +37,3 @@ class Report extends Model
         return $this->hasMany(ReportAction::class)->orderBy('id');
     }
 }
-

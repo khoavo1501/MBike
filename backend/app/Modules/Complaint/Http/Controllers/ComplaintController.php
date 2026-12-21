@@ -206,4 +206,3 @@ class ComplaintController extends Controller
         ]);
     }
 }
-

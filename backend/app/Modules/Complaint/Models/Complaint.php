@@ -40,4 +40,3 @@ class Complaint extends Model
         return $this->hasMany(ComplaintAction::class)->orderBy('id');
     }
 }
-

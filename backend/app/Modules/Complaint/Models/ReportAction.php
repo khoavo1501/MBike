@@ -25,4 +25,3 @@ class ReportAction extends Model
         ];
     }
 }
-

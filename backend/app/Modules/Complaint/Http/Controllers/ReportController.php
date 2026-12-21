@@ -105,4 +105,3 @@ class ReportController extends Controller
         return response()->json(['data' => $report->fresh()->load('actions')]);
     }
 }
-

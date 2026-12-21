@@ -24,4 +24,3 @@ class ComplaintMessage extends Model
         ];
     }
 }
-
