@@ -5,6 +5,7 @@ info:
   description: |
     API cho hệ thống Shop bán xe đạp MBike (Laravel 13 + Sanctum + PostgreSQL 16/pgvector).
     Tài liệu chi tiết nghiệp vụ xem tại `docs/api/bike-shop-api-modules.md`.
+    Mỗi endpoint đều ghi rõ vai trò (`x-roles` và trong `summary`/`description`): `Public`, `Customer`, `Staff`, `Manager`, `Admin`.
 servers:
   - url: http://localhost:8000/api/v1
     description: Local development server (Docker / php artisan serve)
@@ -210,9 +211,10 @@ components:
           type: integer
         code:
           type: string
-          example: CMP-202612-001
+          example: KN8X2A1P
         order_id:
           type: integer
+          nullable: true
         subject:
           type: string
         description:
@@ -224,11 +226,39 @@ components:
           type: string
           format: date-time
 
+    Report:
+      type: object
+      properties:
+        id:
+          type: integer
+        reporter_id:
+          type: integer
+        target_user_id:
+          type: integer
+          nullable: true
+        target_type:
+          type: string
+          enum: [user, review, chat_message, staff]
+        target_id:
+          type: integer
+        reason:
+          type: string
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [new, received, processing, resolved, rejected]
+        created_at:
+          type: string
+          format: date-time
+
 paths:
   /health:
     get:
       tags: [System]
-      summary: Kiểm tra API hoạt động
+      x-roles: [Public]
+      summary: '[Public] Kiểm tra API hoạt động'
       responses:
         '200':
           description: OK
@@ -240,7 +270,8 @@ paths:
   /auth/login:
     post:
       tags: [Account]
-      summary: Đăng nhập khách hàng (email + mật khẩu)
+      x-roles: [Public]
+      summary: '[Public] Đăng nhập khách hàng (email + mật khẩu)'
       requestBody:
         required: true
         content:
@@ -267,7 +298,8 @@ paths:
   /internal/auth/login:
     post:
       tags: [Account]
-      summary: Đăng nhập tài khoản nội bộ (username + password)
+      x-roles: [Public]
+      summary: '[Public] Đăng nhập tài khoản nội bộ (username + password)'
       requestBody:
         required: true
         content:
@@ -294,7 +326,8 @@ paths:
   /internal/me:
     get:
       tags: [Account]
-      summary: Thông tin tài khoản nội bộ đang đăng nhập
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Thông tin tài khoản nội bộ đang đăng nhập'
       security:
         - bearerAuth: []
       responses:
@@ -302,11 +335,14 @@ paths:
           description: Thông tin tài khoản nội bộ
         '401':
           description: Chưa đăng nhập
+        '403':
+          description: Không có quyền truy cập cổng nội bộ
 
   /products:
     get:
       tags: [Catalog]
-      summary: Danh sách sản phẩm công khai (lọc, tìm kiếm, sắp xếp)
+      x-roles: [Public]
+      summary: '[Public] Danh sách sản phẩm công khai (lọc, tìm kiếm, sắp xếp)'
       parameters:
         - in: query
           name: q
@@ -342,7 +378,8 @@ paths:
   /checkout/quote:
     post:
       tags: [Cart & Order]
-      summary: Tính tạm tính đơn hàng (tiền hàng, phí ship, giảm giá coupon)
+      x-roles: [Customer]
+      summary: '[Customer] Tính tạm tính đơn hàng (tiền hàng, phí ship, giảm giá coupon)'
       security:
         - bearerAuth: []
       requestBody:
@@ -364,7 +401,8 @@ paths:
   /banners:
     get:
       tags: [Promo & Content]
-      summary: Lấy danh sách banner đang hoạt động
+      x-roles: [Public]
+      summary: '[Public] Lấy danh sách banner đang hoạt động'
       parameters:
         - in: query
           name: position
@@ -387,7 +425,8 @@ paths:
   /pages/{slug}:
     get:
       tags: [Promo & Content]
-      summary: Xem trang nội dung (faq, warranty, return-policy, about)
+      x-roles: [Public]
+      summary: '[Public] Xem trang nội dung (faq, warranty, return-policy, about)'
       parameters:
         - in: path
           name: slug
@@ -410,7 +449,8 @@ paths:
   /contact:
     post:
       tags: [Promo & Content]
-      summary: Gửi tin nhắn liên hệ
+      x-roles: [Public]
+      summary: '[Public] Gửi tin nhắn liên hệ'
       requestBody:
         required: true
         content:
@@ -435,25 +475,32 @@ paths:
   /coupons/available:
     get:
       tags: [Promo & Content]
-      summary: Danh sách mã giảm giá khách có thể sử dụng
+      x-roles: [Customer]
+      summary: '[Customer] Danh sách mã giảm giá khách có thể sử dụng'
       security:
         - bearerAuth: []
       responses:
         '200':
           description: Danh sách coupon hợp lệ
+        '401':
+          description: Chưa đăng nhập
 
   /internal/coupons:
     get:
       tags: [Promo & Content]
-      summary: Danh sách mã giảm giá (Staff/Manager)
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Danh sách mã giảm giá'
       security:
         - bearerAuth: []
       responses:
         '200':
           description: Danh sách coupon
+        '403':
+          description: Không đủ quyền
     post:
       tags: [Promo & Content]
-      summary: Tạo mã giảm giá mới (Manager)
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Tạo mã giảm giá mới'
       security:
         - bearerAuth: []
       requestBody:
@@ -465,11 +512,14 @@ paths:
       responses:
         '201':
           description: Tạo thành công
+        '403':
+          description: Không đủ quyền
 
   /internal/coupons/{id}:
     put:
       tags: [Promo & Content]
-      summary: Cập nhật mã giảm giá (Manager)
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Cập nhật mã giảm giá'
       security:
         - bearerAuth: []
       parameters:
@@ -481,9 +531,12 @@ paths:
       responses:
         '200':
           description: Cập nhật thành công
+        '403':
+          description: Không đủ quyền
     delete:
       tags: [Promo & Content]
-      summary: Vô hiệu hóa / xóa mã giảm giá (Manager)
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Vô hiệu hóa mã giảm giá'
       security:
         - bearerAuth: []
       parameters:
@@ -493,13 +546,136 @@ paths:
           schema:
             type: integer
       responses:
-        '204':
+        '200':
+          description: Đã vô hiệu hóa
+        '403':
+          description: Không đủ quyền
+
+  /internal/banners:
+    get:
+      tags: [Promo & Content]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Danh sách banner nội bộ'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Danh sách banner
+        '403':
+          description: Không đủ quyền
+    post:
+      tags: [Promo & Content]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Tạo banner mới'
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Tạo thành công
+        '403':
+          description: Không đủ quyền
+
+  /internal/banners/{id}:
+    put:
+      tags: [Promo & Content]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Cập nhật banner'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Cập nhật thành công
+        '403':
+          description: Không đủ quyền
+    delete:
+      tags: [Promo & Content]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Xóa banner'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
           description: Đã xóa
+        '403':
+          description: Không đủ quyền
+
+  /internal/pages:
+    get:
+      tags: [Promo & Content]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Danh sách trang nội dung'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Danh sách trang
+        '403':
+          description: Không đủ quyền
+    post:
+      tags: [Promo & Content]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Tạo trang nội dung'
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Tạo thành công
+        '403':
+          description: Không đủ quyền
+
+  /internal/pages/{id}:
+    put:
+      tags: [Promo & Content]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Cập nhật trang nội dung'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Cập nhật thành công
+        '403':
+          description: Không đủ quyền
+    delete:
+      tags: [Promo & Content]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Xóa trang nội dung'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Đã xóa
+        '403':
+          description: Không đủ quyền
 
   /notifications:
     get:
       tags: [Notification]
-      summary: Danh sách thông báo của khách hàng
+      x-roles: [Customer]
+      summary: '[Customer] Danh sách thông báo của tài khoản đang đăng nhập'
       security:
         - bearerAuth: []
       responses:
@@ -518,7 +694,8 @@ paths:
   /notifications/{id}/read:
     patch:
       tags: [Notification]
-      summary: Đánh dấu một thông báo đã đọc
+      x-roles: [Customer]
+      summary: '[Customer] Đánh dấu một thông báo đã đọc'
       security:
         - bearerAuth: []
       parameters:
@@ -535,17 +712,52 @@ paths:
   /notifications/read-all:
     post:
       tags: [Notification]
-      summary: Đánh dấu tất cả thông báo đã đọc
+      x-roles: [Customer]
+      summary: '[Customer] Đánh dấu tất cả thông báo đã đọc'
       security:
         - bearerAuth: []
       responses:
         '200':
           description: Thành công
 
+  /internal/notifications:
+    get:
+      tags: [Notification]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Danh sách thông báo nội bộ'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Danh sách thông báo
+        '403':
+          description: Không đủ quyền
+
+  /internal/notifications/{id}/read:
+    patch:
+      tags: [Notification]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Đánh dấu thông báo nội bộ đã đọc'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Đã đánh dấu đã đọc
+        '403':
+          description: Không đủ quyền
+
   /products/{id}/reviews:
     get:
       tags: [Review & Complaint]
-      summary: Danh sách đánh giá của sản phẩm
+      x-roles: [Public]
+      summary: '[Public] Danh sách đánh giá của sản phẩm'
       parameters:
         - in: path
           name: id
@@ -557,7 +769,8 @@ paths:
           description: Danh sách đánh giá
     post:
       tags: [Review & Complaint]
-      summary: Viết đánh giá 1-5 sao (chỉ khi đã mua và đơn đã giao)
+      x-roles: [Customer]
+      summary: '[Customer] Viết đánh giá 1-5 sao (chỉ khi đã mua và đơn đã giao)'
       security:
         - bearerAuth: []
       parameters:
@@ -585,11 +798,97 @@ paths:
       responses:
         '201':
           description: Tạo đánh giá thành công
+        '422':
+          description: Chưa đủ điều kiện đánh giá hoặc dữ liệu sai
+
+  /reviews/{id}:
+    put:
+      tags: [Review & Complaint]
+      x-roles: [Customer]
+      summary: '[Customer] Sửa đánh giá của mình'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Cập nhật thành công
+    delete:
+      tags: [Review & Complaint]
+      x-roles: [Customer]
+      summary: '[Customer] Xóa đánh giá của mình'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Đã xóa đánh giá
+
+  /internal/reviews:
+    get:
+      tags: [Review & Complaint]
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Danh sách đánh giá kiểm duyệt'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Danh sách đánh giá
+        '403':
+          description: Không đủ quyền
+
+  /internal/reviews/{id}/reply:
+    post:
+      tags: [Review & Complaint]
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Phản hồi đánh giá'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '201':
+          description: Đã gửi phản hồi
+        '403':
+          description: Không đủ quyền
+
+  /internal/reviews/{id}/visibility:
+    patch:
+      tags: [Review & Complaint]
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Ẩn/hiện đánh giá'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Cập nhật thành công
+        '403':
+          description: Không đủ quyền
 
   /complaints:
     get:
       tags: [Review & Complaint]
-      summary: Danh sách khiếu nại của tôi
+      x-roles: [Customer]
+      summary: '[Customer] Danh sách khiếu nại của tôi'
       security:
         - bearerAuth: []
       responses:
@@ -597,7 +896,8 @@ paths:
           description: Danh sách khiếu nại
     post:
       tags: [Review & Complaint]
-      summary: Gửi khiếu nại mới
+      x-roles: [Customer]
+      summary: '[Customer] Gửi khiếu nại mới'
       security:
         - bearerAuth: []
       requestBody:
@@ -606,10 +906,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [order_id, subject, description]
+              required: [subject, description]
               properties:
                 order_id:
                   type: integer
+                  nullable: true
                 subject:
                   type: string
                 description:
@@ -618,20 +919,352 @@ paths:
         '201':
           description: Đã gửi khiếu nại
 
+  /complaints/{id}:
+    get:
+      tags: [Review & Complaint]
+      x-roles: [Customer]
+      summary: '[Customer] Chi tiết khiếu nại của tôi'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Chi tiết khiếu nại
+        '404':
+          description: Không tìm thấy
+
+  /complaints/{id}/messages:
+    post:
+      tags: [Review & Complaint]
+      x-roles: [Customer]
+      summary: '[Customer] Gửi tin nhắn trao đổi trong khiếu nại của tôi'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '201':
+          description: Đã gửi tin nhắn
+
+  /reports:
+    post:
+      tags: [Review & Complaint]
+      x-roles: [Customer]
+      summary: '[Customer] Báo cáo tài khoản hoặc nội dung vi phạm'
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Đã tiếp nhận báo cáo
+
+  /internal/complaints:
+    get:
+      tags: [Review & Complaint]
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Danh sách khiếu nại nội bộ'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Danh sách khiếu nại
+        '403':
+          description: Không đủ quyền
+
+  /internal/complaints/{id}:
+    get:
+      tags: [Review & Complaint]
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Chi tiết khiếu nại nội bộ'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Chi tiết khiếu nại
+        '403':
+          description: Không đủ quyền
+
+  /internal/complaints/{id}/assign:
+    patch:
+      tags: [Review & Complaint]
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Phân công người xử lý khiếu nại'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Đã phân công
+        '403':
+          description: Không đủ quyền
+
+  /internal/complaints/{id}/status:
+    patch:
+      tags: [Review & Complaint]
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Cập nhật trạng thái khiếu nại'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Đã cập nhật
+        '403':
+          description: Không đủ quyền
+
+  /internal/complaints/{id}/messages:
+    post:
+      tags: [Review & Complaint]
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Phản hồi khiếu nại cho khách'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '201':
+          description: Đã gửi phản hồi
+        '403':
+          description: Không đủ quyền
+
+  /internal/complaints/{id}/escalate:
+    post:
+      tags: [Review & Complaint]
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Leo thang khiếu nại lên Manager'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Đã leo thang
+        '403':
+          description: Không đủ quyền
+
+  /internal/complaints/{id}/resolve:
+    post:
+      tags: [Review & Complaint]
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Kết thúc xử lý khiếu nại'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Đã giải quyết
+        '403':
+          description: Không đủ quyền
+
+  /internal/reports:
+    get:
+      tags: [Review & Complaint]
+      x-roles: [Admin]
+      summary: '[Admin] Danh sách báo cáo vi phạm'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Danh sách báo cáo
+        '403':
+          description: Không đủ quyền
+
+  /internal/reports/{id}:
+    get:
+      tags: [Review & Complaint]
+      x-roles: [Admin]
+      summary: '[Admin] Chi tiết báo cáo vi phạm'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Chi tiết báo cáo
+        '403':
+          description: Không đủ quyền
+
+  /internal/reports/{id}/status:
+    patch:
+      tags: [Review & Complaint]
+      x-roles: [Admin]
+      summary: '[Admin] Cập nhật trạng thái báo cáo vi phạm'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Đã cập nhật
+        '403':
+          description: Không đủ quyền
+
+  /internal/reports/{id}/resolve:
+    post:
+      tags: [Review & Complaint]
+      x-roles: [Admin]
+      summary: '[Admin] Kết luận xử lý báo cáo vi phạm'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Đã xử lý
+        '403':
+          description: Không đủ quyền
+
   /internal/stats/overview:
     get:
       tags: [Statistics & Export]
-      summary: Số liệu tổng quan theo vai trò (Admin/Manager/Staff)
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Số liệu tổng quan theo vai trò (Staff giới hạn, Manager kinh doanh, Admin toàn bộ)'
       security:
         - bearerAuth: []
       responses:
         '200':
           description: Dữ liệu tổng quan
+        '403':
+          description: Không đủ quyền
+
+  /internal/stats/revenue:
+    get:
+      tags: [Statistics & Export]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Doanh thu theo thời gian'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: group
+          schema:
+            type: string
+            enum: [day, month]
+            default: day
+      responses:
+        '200':
+          description: Chuỗi dữ liệu doanh thu
+        '403':
+          description: Không đủ quyền
+
+  /internal/stats/orders-by-status:
+    get:
+      tags: [Statistics & Export]
+      x-roles: [Manager]
+      summary: '[Manager] Số đơn theo trạng thái'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Thống kê theo trạng thái đơn
+        '403':
+          description: Không đủ quyền
+
+  /internal/stats/top-products:
+    get:
+      tags: [Statistics & Export]
+      x-roles: [Manager]
+      summary: '[Manager] Sản phẩm bán chạy'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Danh sách sản phẩm bán chạy
+        '403':
+          description: Không đủ quyền
+
+  /internal/stats/channels:
+    get:
+      tags: [Statistics & Export]
+      x-roles: [Manager]
+      summary: '[Manager] So sánh doanh thu online và POS'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Doanh thu theo kênh bán
+        '403':
+          description: Không đủ quyền
+
+  /internal/stats/users-growth:
+    get:
+      tags: [Statistics & Export]
+      x-roles: [Admin]
+      summary: '[Admin] Khách hàng mới theo thời gian'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Tăng trưởng người dùng
+        '403':
+          description: Không đủ quyền
 
   /internal/exports/{type}:
     get:
       tags: [Statistics & Export]
-      summary: Xuất dữ liệu CSV/XLSX
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Xuất dữ liệu CSV (riêng type=users chỉ Admin)'
+      description: |
+        `type` = `orders`, `products`, `inventory`, `revenue` (Manager, Admin) hoặc `users` (chỉ Admin).
       security:
         - bearerAuth: []
       parameters:
@@ -650,4 +1283,7 @@ paths:
       responses:
         '200':
           description: Tệp dữ liệu tải về
-
+        '403':
+          description: Không đủ quyền
+        '422':
+          description: Loại dữ liệu xuất không hợp lệ
