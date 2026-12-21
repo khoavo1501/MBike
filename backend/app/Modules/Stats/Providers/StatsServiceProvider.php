@@ -14,4 +14,3 @@ class StatsServiceProvider extends ServiceProvider
             ->group(__DIR__.'/../Routes/api.php');
     }
 }
-

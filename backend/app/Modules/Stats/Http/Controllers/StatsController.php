@@ -3,6 +3,10 @@
 namespace App\Modules\Stats\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Account\Enums\RoleName;
+use App\Support\Enums\OrderStatus;
+use App\Support\Enums\PaymentStatus;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,31 +15,38 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StatsController extends Controller
 {
-    public function overview(): JsonResponse
+    public function overview(Request $request): JsonResponse
     {
+        $user = $request->user();
+        $isAdmin = $user->hasRole(RoleName::Admin->value);
+        $isManager = $user->hasRole(RoleName::Manager->value);
+
         $ordersCount = Schema::hasTable('orders') ? DB::table('orders')->count() : 0;
-        $revenueTotal = Schema::hasTable('orders')
-            ? (int) DB::table('orders')->whereIn('status', ['paid', 'delivered', 'completed'])->sum('total_amount')
-            : 0;
         $productsCount = Schema::hasTable('products') ? DB::table('products')->count() : 0;
-        $usersCount = Schema::hasTable('users') ? DB::table('users')->count() : 0;
         $openComplaints = Schema::hasTable('complaints')
             ? DB::table('complaints')->whereIn('status', ['new', 'received', 'processing', 'escalated'])->count()
             : 0;
-        $openReports = Schema::hasTable('reports')
-            ? DB::table('reports')->whereIn('status', ['new', 'received', 'processing'])->count()
-            : 0;
 
-        return response()->json([
-            'data' => [
-                'orders_count' => $ordersCount,
-                'revenue_total' => $revenueTotal,
-                'products_count' => $productsCount,
-                'users_count' => $usersCount,
-                'open_complaints' => $openComplaints,
-                'open_reports' => $openReports,
-            ],
-        ]);
+        $data = [
+            'orders_count' => $ordersCount,
+            'products_count' => $productsCount,
+            'open_complaints' => $openComplaints,
+        ];
+
+        if ($isManager || $isAdmin) {
+            $data['revenue_total'] = Schema::hasTable('orders')
+                ? (int) $this->applyRevenueFilter(DB::table('orders'))->sum('grand_total')
+                : 0;
+        }
+
+        if ($isAdmin) {
+            $data['users_count'] = Schema::hasTable('users') ? DB::table('users')->count() : 0;
+            $data['open_reports'] = Schema::hasTable('reports')
+                ? DB::table('reports')->whereIn('status', ['new', 'received', 'processing'])->count()
+                : 0;
+        }
+
+        return response()->json(['data' => $data]);
     }
 
     public function revenue(Request $request): JsonResponse
@@ -50,8 +61,7 @@ class StatsController extends Controller
             ? "TO_CHAR(created_at, '{$group}')"
             : ($group === 'YYYY-MM' ? "strftime('%Y-%m', created_at)" : "strftime('%Y-%m-%d', created_at)");
 
-        $query = DB::table('orders')
-            ->whereIn('status', ['paid', 'delivered', 'completed']);
+        $query = $this->applyRevenueFilter(DB::table('orders'));
 
         if ($request->filled('from')) {
             $query->whereDate('created_at', '>=', $request->string('from'));
@@ -61,7 +71,7 @@ class StatsController extends Controller
         }
 
         $rows = $query
-            ->selectRaw("{$dateExpr} as period, COUNT(*) as orders_count, COALESCE(SUM(total_amount), 0) as revenue")
+            ->selectRaw("{$dateExpr} as period, COUNT(*) as orders_count, COALESCE(SUM(grand_total), 0) as revenue")
             ->groupByRaw($dateExpr)
             ->orderBy('period')
             ->get();
@@ -85,12 +95,18 @@ class StatsController extends Controller
 
     public function topProducts(): JsonResponse
     {
-        if (! Schema::hasTable('order_items') || ! Schema::hasTable('products')) {
+        if (! Schema::hasTable('order_items') || ! Schema::hasTable('product_variants') || ! Schema::hasTable('products')) {
             return response()->json(['data' => []]);
         }
 
-        $rows = DB::table('order_items')
-            ->join('products', 'products.id', '=', 'order_items.product_id')
+        $query = DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->join('product_variants', 'product_variants.id', '=', 'order_items.variant_id')
+            ->join('products', 'products.id', '=', 'product_variants.product_id');
+
+        $this->applyRevenueFilter($query, 'orders.');
+
+        $rows = $query
             ->selectRaw('products.id, products.name, SUM(order_items.quantity) as sold_qty, SUM(order_items.line_total) as revenue')
             ->groupBy('products.id', 'products.name')
             ->orderByDesc('sold_qty')
@@ -106,9 +122,8 @@ class StatsController extends Controller
             return response()->json(['data' => []]);
         }
 
-        $rows = DB::table('orders')
-            ->whereIn('status', ['paid', 'delivered', 'completed'])
-            ->selectRaw('channel, COUNT(*) as orders_count, COALESCE(SUM(total_amount), 0) as revenue')
+        $rows = $this->applyRevenueFilter(DB::table('orders'))
+            ->selectRaw('channel, COUNT(*) as orders_count, COALESCE(SUM(grand_total), 0) as revenue')
             ->groupBy('channel')
             ->get();
 
@@ -138,6 +153,10 @@ class StatsController extends Controller
         $allowed = ['orders', 'products', 'inventory', 'revenue', 'users'];
         if (! in_array($type, $allowed, true)) {
             return response()->json(['message' => 'Loại dữ liệu xuất không hợp lệ.'], 422);
+        }
+
+        if ($type === 'users' && ! $request->user()->hasRole(RoleName::Admin->value)) {
+            return response()->json(['message' => 'Chỉ Admin mới có quyền xuất dữ liệu người dùng.'], 403);
         }
 
         $filename = sprintf('mbike-%s-%s.csv', $type, now()->format('Ymd-His'));
@@ -182,5 +201,15 @@ class StatsController extends Controller
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
-}
 
+    private function applyRevenueFilter(Builder $query, string $prefix = ''): Builder
+    {
+        return $query
+            ->where("{$prefix}payment_status", '!=', PaymentStatus::Refunded->value)
+            ->whereNotIn("{$prefix}status", OrderStatus::excludedFromRevenueStatuses())
+            ->where(function (Builder $q) use ($prefix): void {
+                $q->whereIn("{$prefix}status", OrderStatus::revenueStatuses())
+                    ->orWhere("{$prefix}payment_status", PaymentStatus::Paid->value);
+            });
+    }
+}
