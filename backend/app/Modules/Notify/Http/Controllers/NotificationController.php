@@ -53,4 +53,3 @@ class NotificationController extends Controller
         return response()->json(['message' => 'Đã đánh dấu tất cả thông báo là đã đọc.']);
     }
 }
-
