@@ -868,8 +868,8 @@ paths:
   /internal/reviews/{id}/visibility:
     patch:
       tags: [Review & Complaint]
-      x-roles: [Staff, Manager]
-      summary: '[Staff, Manager] Ẩn/hiện đánh giá'
+      x-roles: [Manager]
+      summary: '[Manager] Ẩn/hiện đánh giá'
       security:
         - bearerAuth: []
       parameters:

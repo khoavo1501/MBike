@@ -135,6 +135,11 @@ class ReviewFeatureTest extends TestCase
             ->postJson("/api/v1/internal/reviews/{$reviewId}/reply", ['content' => 'Cảm ơn bạn!'])
             ->assertCreated();
 
+        // Staff can reply but cannot hide/show reviews; only Manager can.
+        $this->actingAs($staff, 'sanctum')
+            ->patchJson("/api/v1/internal/reviews/{$reviewId}/visibility", ['is_visible' => false])
+            ->assertForbidden();
+
         $manager = $this->createUserWithRole(RoleName::Manager, 'mg001');
         $this->actingAs($manager, 'sanctum')
             ->patchJson("/api/v1/internal/reviews/{$reviewId}/visibility", ['is_visible' => false])

@@ -3,6 +3,7 @@
 namespace App\Modules\Stats\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Account\Enums\RoleName;
 use App\Support\Enums\OrderStatus;
 use App\Support\Enums\PaymentStatus;
@@ -132,14 +133,29 @@ class StatsController extends Controller
 
     public function usersGrowth(): JsonResponse
     {
-        if (! Schema::hasTable('users')) {
+        if (! Schema::hasTable('users') || ! Schema::hasTable('roles') || ! Schema::hasTable('model_has_roles')) {
+            return response()->json(['data' => []]);
+        }
+
+        $customerRoleId = DB::table('roles')
+            ->where('name', RoleName::Customer->value)
+            ->where('guard_name', 'web')
+            ->value('id');
+
+        if ($customerRoleId === null) {
             return response()->json(['data' => []]);
         }
 
         $driver = DB::getDriverName();
         $dateExpr = $driver === 'pgsql' ? "TO_CHAR(created_at, 'YYYY-MM')" : "strftime('%Y-%m', created_at)";
 
+        // Only count customer accounts; internal staff/manager/admin are excluded.
         $rows = DB::table('users')
+            ->join('model_has_roles', function ($join) use ($customerRoleId): void {
+                $join->on('model_has_roles.model_id', '=', 'users.id')
+                    ->where('model_has_roles.model_type', '=', User::class)
+                    ->where('model_has_roles.role_id', '=', $customerRoleId);
+            })
             ->selectRaw("{$dateExpr} as period, COUNT(*) as new_users")
             ->groupByRaw($dateExpr)
             ->orderBy('period')

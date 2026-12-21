@@ -15,6 +15,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->group(function () {
             Route::get('/reviews', [ReviewController::class, 'internalIndex']);
             Route::post('/reviews/{id}/reply', [ReviewController::class, 'reply']);
-            Route::patch('/reviews/{id}/visibility', [ReviewController::class, 'toggleVisibility']);
+            Route::patch('/reviews/{id}/visibility', [ReviewController::class, 'toggleVisibility'])
+                ->middleware('role:manager');
         });
 });

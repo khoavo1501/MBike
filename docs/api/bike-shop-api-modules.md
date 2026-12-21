@@ -292,7 +292,7 @@ Các thao tác giữ hàng (reserve), trừ kho (commit), hoàn kho (release) do
 | DELETE | `/reviews/{id}` | Xóa đánh giá của mình | User |
 | GET | `/internal/reviews` | Danh sách đánh giá cần xem/kiểm duyệt | Staff, Manager |
 | POST | `/internal/reviews/{id}/reply` | Trả lời đánh giá | Staff, Manager |
-| PATCH | `/internal/reviews/{id}/visibility` | Ẩn/hiện đánh giá (spam, vi phạm) | Staff, Manager |
+| PATCH | `/internal/reviews/{id}/visibility` | Ẩn/hiện đánh giá (spam, vi phạm) | Manager |
 
 ### 8.2. Khiếu nại (nghiệp vụ)
 

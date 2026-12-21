@@ -75,7 +75,11 @@ class StatsFeatureTest extends TestCase
             ->assertJsonStructure(['data' => ['orders_count', 'products_count', 'open_complaints', 'revenue_total', 'users_count', 'open_reports']]);
 
         $this->actingAs($admin, 'sanctum')->getJson('/api/v1/internal/stats/revenue')->assertOk();
-        $this->actingAs($admin, 'sanctum')->getJson('/api/v1/internal/stats/users-growth')->assertOk();
+        $growth = $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/internal/stats/users-growth')
+            ->assertOk();
+        // Only the customer account is counted; staff/manager/admin are internal accounts.
+        $this->assertSame(1, (int) collect($growth->json('data'))->sum('new_users'));
         $this->actingAs($admin, 'sanctum')->getJson('/api/v1/internal/stats/orders-by-status')->assertForbidden();
         $this->actingAs($admin, 'sanctum')->getJson('/api/v1/internal/exports/invalid')->assertUnprocessable();
 
