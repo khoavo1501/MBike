@@ -1,129 +1,135 @@
 import { createBrowserRouter } from 'react-router-dom'
 import RouteGuard from './components/RouteGuard.jsx'
 import StorefrontLayout from './layouts/StorefrontLayout.jsx'
-import PortalLayout from './layouts/PortalLayout.jsx'
 import HomePage from './pages/HomePage.jsx'
 import ProductsPage from './pages/ProductsPage.jsx'
-import LoginPage from './pages/LoginPage.jsx'
+import ProductDetailPage from './pages/ProductDetailPage.jsx'
+import CartPage from './pages/CartPage.jsx'
+import CheckoutPage from './pages/CheckoutPage.jsx'
+import LoginPage from './features/auth/pages/LoginPage.jsx'
+import AccountPage from './pages/AccountPage.jsx'
+import PortalPage from './pages/PortalPage.jsx'
+import PosPage from './pages/PosPage.jsx'
 import ForbiddenPage from './pages/ForbiddenPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
-import PortalPlaceholderPage from './pages/PortalPlaceholderPage.jsx'
-
+import RegisterPage from './features/auth/pages/RegisterPage.jsx'
+import ForgotPasswordPage from './features/auth/pages/ForgotPasswordPage.jsx'
+import VerifyOtpPage from './features/auth/pages/VerifyOtpPage.jsx'
+import ResetPasswordPage from './features/auth/pages/ResetPasswordPage.jsx'
+const admin = [
+  'dashboard',
+  'accounts',
+  'accounts/staff',
+  'accounts/staff/:id',
+  'accounts/customers',
+  'accounts/customers/:id',
+  'reports',
+  'reports/:id',
+  'audit-logs',
+  'statistics',
+  'exports',
+  'profile',
+]
+const manager = [
+  'dashboard',
+  'products',
+  'products/create',
+  'products/:id',
+  'categories',
+  'brands',
+  'orders',
+  'orders/:id',
+  'special-approvals',
+  'refunds',
+  'payments',
+  'inventory',
+  'inventory/adjustments',
+  'coupons',
+  'banners',
+  'content',
+  'staff',
+  'staff/:id',
+  'reviews',
+  'complaints',
+  'chat/knowledge',
+  'chat/unanswered',
+  'chat/logs',
+  'statistics',
+  'exports',
+  'notifications',
+  'profile',
+]
+const staff = [
+  'dashboard',
+  'orders',
+  'orders/:id',
+  'inventory',
+  'inventory/receipts',
+  'inventory/issues',
+  'inventory/adjustments',
+  'reviews',
+  'complaints',
+  'complaints/:id',
+  'chat',
+  'chat/:id',
+  'notifications',
+  'profile',
+]
+const portalRoutes = (prefix, items) =>
+  items.map((path) => ({ path: prefix + '/' + path, element: <PortalPage /> }))
+const storefrontChildren = [
+  { path: '/', element: <HomePage /> },
+  { path: '/products', element: <ProductsPage /> },
+  { path: '/products/:slug', element: <ProductDetailPage /> },
+  { path: '/categories/:slug', element: <ProductsPage /> },
+  { path: '/brands/:slug', element: <ProductsPage /> },
+  { path: '/search', element: <ProductsPage /> },
+  { path: '/cart', element: <CartPage /> },
+  { path: '/checkout', element: <CheckoutPage /> },
+  { path: '/checkout/success', element: <AccountPage /> },
+  { path: '/login', element: <LoginPage /> },
+  { path: '/internal/login', element: <LoginPage internal /> },
+  { path: '/register', element: <RegisterPage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/verify-otp', element: <VerifyOtpPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
+  { path: '/403', element: <ForbiddenPage /> },
+  { path: '/wishlist', element: <AccountPage /> },
+  { path: '/about', element: <HomePage /> },
+  { path: '/contact', element: <HomePage /> },
+  { path: '/faq', element: <HomePage /> },
+  { path: '/policies/:slug', element: <HomePage /> },
+]
+const customerPaths = [
+  '/account',
+  '/account/profile',
+  '/account/addresses',
+  '/account/orders',
+  '/account/orders/:id',
+  '/account/wishlist',
+  '/account/reviews',
+  '/account/complaints',
+  '/account/complaints/:id',
+  '/account/notifications',
+  '/account/security',
+]
 export const router = createBrowserRouter([
+  { element: <StorefrontLayout />, children: storefrontChildren },
   {
-    element: <StorefrontLayout />,
-    children: [
-      { path: '/', element: <HomePage /> },
-      { path: '/products', element: <ProductsPage /> },
-      { path: '/login', element: <LoginPage /> },
-      { path: '/403', element: <ForbiddenPage /> },
-    ],
+    element: <RouteGuard roles={['customer']} />,
+    children: customerPaths.map((path) => ({ path, element: <AccountPage /> })),
   },
+  { element: <RouteGuard roles={['admin']} />, children: portalRoutes('/admin', admin) },
+  { element: <RouteGuard roles={['manager']} />, children: portalRoutes('/manager', manager) },
   {
-    path: '/admin',
-    element: <RouteGuard roles={['admin']} />,
+    element: <RouteGuard roles={['staff', 'manager']} />,
     children: [
-      {
-        element: <PortalLayout />,
-        children: [
-          {
-            index: true,
-            element: (
-              <PortalPlaceholderPage
-                title="Admin"
-                description="Quản lý tài khoản, báo cáo vi phạm, audit log và thống kê."
-              />
-            ),
-          },
-          {
-            path: '*',
-            element: (
-              <PortalPlaceholderPage
-                title="Admin"
-                description="Màn hình đang được dựng theo docs/phase-plan.md."
-              />
-            ),
-          },
-        ],
-      },
-    ],
-  },
-  {
-    path: '/manager',
-    element: <RouteGuard roles={['manager', 'admin']} />,
-    children: [
-      {
-        element: <PortalLayout />,
-        children: [
-          {
-            index: true,
-            element: (
-              <PortalPlaceholderPage
-                title="Manager"
-                description="Duyệt đơn đặc biệt, hoàn tiền, sản phẩm, kho, coupon và kho tri thức."
-              />
-            ),
-          },
-          {
-            path: '*',
-            element: (
-              <PortalPlaceholderPage
-                title="Manager"
-                description="Màn hình đang được dựng theo docs/phase-plan.md."
-              />
-            ),
-          },
-        ],
-      },
-    ],
-  },
-  {
-    path: '/staff',
-    element: <RouteGuard roles={['staff', 'manager', 'admin']} />,
-    children: [
-      {
-        element: <PortalLayout />,
-        children: [
-          {
-            index: true,
-            element: (
-              <PortalPlaceholderPage
-                title="Staff"
-                description="Xử lý đơn, kho, khiếu nại, chat khách và bán tại quầy."
-              />
-            ),
-          },
-          {
-            path: '*',
-            element: (
-              <PortalPlaceholderPage
-                title="Staff"
-                description="Màn hình đang được dựng theo docs/phase-plan.md."
-              />
-            ),
-          },
-        ],
-      },
-    ],
-  },
-  {
-    path: '/pos',
-    element: <RouteGuard roles={['staff', 'manager', 'admin']} />,
-    children: [
-      {
-        element: <PortalLayout />,
-        children: [
-          {
-            index: true,
-            element: (
-              <PortalPlaceholderPage
-                title="POS - Bán tại quầy"
-                description="Chọn sản phẩm, thanh toán, xuất bill, trừ kho (dựng ở P4)."
-              />
-            ),
-          },
-        ],
-      },
+      ...portalRoutes('/staff', staff),
+      { path: '/pos', element: <PosPage /> },
+      { path: '/pos/history', element: <PortalPage /> },
+      { path: '/pos/history/:id', element: <PortalPage /> },
+      { path: '/pos/shifts', element: <PortalPage /> },
+      { path: '/pos/receipt/:id', element: <PortalPage /> },
     ],
   },
   { path: '*', element: <NotFoundPage /> },

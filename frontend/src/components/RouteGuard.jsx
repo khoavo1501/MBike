@@ -11,7 +11,14 @@ export default function RouteGuard({ roles }) {
   const location = useLocation()
 
   if (!token) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    const internal = /^\/(admin|manager|staff|pos)/.test(location.pathname)
+    return (
+      <Navigate
+        to={internal ? '/internal/login' : '/login'}
+        replace
+        state={{ from: location.pathname }}
+      />
+    )
   }
 
   if (roles && !roles.includes(role)) {

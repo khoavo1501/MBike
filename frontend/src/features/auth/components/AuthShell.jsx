@@ -1,0 +1,4 @@
+import { Link } from 'react-router-dom'
+import { ArrowLeft, Bike } from 'lucide-react'
+
+export default function AuthShell({title,description,children}){return <main className="mx-auto min-h-[70vh] max-w-6xl px-4 py-10 lg:px-8"><Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="size-4"/>Về trang chủ</Link><div className="mx-auto mt-8 w-full max-w-md rounded-3xl border bg-white p-6 shadow-sm sm:p-8"><Link to="/" className="inline-flex items-center gap-2 font-black text-primary"><span className="grid size-9 place-items-center rounded-xl bg-primary text-white"><Bike className="size-5"/></span>MBIKE</Link><h1 className="mt-6 text-2xl font-semibold">{title}</h1>{description&&<p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>}{children}</div></main>}

@@ -9,7 +9,7 @@ const client = axios.create({
 
 client.interceptors.request.use((config) => {
   const token = useAuthStore.getState().token
-  if (token) {
+  if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
@@ -23,8 +23,9 @@ client.interceptors.response.use(
 
     if (status === 401) {
       useAuthStore.getState().logout()
-      if (path !== '/login' && path !== '/') {
-        window.location.assign('/login')
+      if (!['/login', '/internal/login', '/'].includes(path)) {
+        const internal = /^\/(admin|manager|staff|pos)/.test(path)
+        window.location.assign(internal ? '/internal/login' : '/login')
       }
     } else if (status === 403 && path !== '/403') {
       window.location.assign('/403')
