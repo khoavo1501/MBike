@@ -290,8 +290,8 @@ Các thao tác giữ hàng (reserve), trừ kho (commit), hoàn kho (release) do
 | POST | `/products/{id}/reviews` | Viết đánh giá 1–5 sao. **Chỉ khi đã mua và đơn đã giao** | User |
 | PUT | `/reviews/{id}` | Sửa đánh giá của mình | User |
 | DELETE | `/reviews/{id}` | Xóa đánh giá của mình | User |
-| GET | `/internal/reviews` | Danh sách đánh giá cần xem/kiểm duyệt | Staff |
-| POST | `/internal/reviews/{id}/reply` | Trả lời đánh giá | Staff |
+| GET | `/internal/reviews` | Danh sách đánh giá cần xem/kiểm duyệt | Staff, Manager |
+| POST | `/internal/reviews/{id}/reply` | Trả lời đánh giá | Staff, Manager |
 | PATCH | `/internal/reviews/{id}/visibility` | Ẩn/hiện đánh giá (spam, vi phạm) | Manager |
 
 ### 8.2. Khiếu nại (nghiệp vụ)
@@ -315,7 +315,6 @@ Các thao tác giữ hàng (reserve), trừ kho (commit), hoàn kho (release) do
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
 | POST | `/reports` | Báo cáo tài khoản/nội dung vi phạm | User |
-| POST | `/internal/reports` | Báo cáo vi phạm từ nội bộ (hoặc Manager chuyển tiếp lên Admin) | Staff |
 | GET | `/internal/reports` | Danh sách báo cáo vi phạm | Admin |
 | GET | `/internal/reports/{id}` | Chi tiết và lịch sử (`report_actions`) | Admin |
 | PATCH | `/internal/reports/{id}/status` | Nhận, đang xử lý | Admin |
@@ -334,12 +333,12 @@ Trạng thái: `Mới → Đã nhận → Đang xử lý → Đã giải quyết
 | GET | `/pages/{slug}` | Trang nội dung: FAQ, chính sách bảo hành/đổi trả, giới thiệu | Public |
 | POST | `/contact` | Gửi liên hệ | Public |
 | GET | `/coupons/available` | Mã giảm giá khách có thể dùng | User |
-| GET | `/internal/coupons` | Danh sách mã giảm giá | Staff |
-| POST | `/internal/coupons` | Tạo mã (loại, giá trị, điều kiện, hạn dùng, giới hạn lượt) | Manager |
-| PUT | `/internal/coupons/{id}` | Sửa mã | Manager |
-| DELETE | `/internal/coupons/{id}` | Xóa/vô hiệu mã | Manager |
-| GET/POST/PUT/DELETE | `/internal/banners[/{id}]` | CRUD banner | Manager |
-| GET/POST/PUT/DELETE | `/internal/pages[/{id}]` | CRUD trang nội dung | Manager |
+| GET | `/internal/coupons` | Danh sách mã giảm giá | Manager, Admin |
+| POST | `/internal/coupons` | Tạo mã (loại, giá trị, điều kiện, hạn dùng, giới hạn lượt) | Manager, Admin |
+| PUT | `/internal/coupons/{id}` | Sửa mã | Manager, Admin |
+| DELETE | `/internal/coupons/{id}` | Xóa/vô hiệu mã | Manager, Admin |
+| GET/POST/PUT/DELETE | `/internal/banners[/{id}]` | CRUD banner | Manager, Admin |
+| GET/POST/PUT/DELETE | `/internal/pages[/{id}]` | CRUD trang nội dung | Manager, Admin |
 
 ---
 
@@ -388,8 +387,8 @@ Tin nhắn realtime dùng WebSocket (Laravel Reverb hoặc Pusher). Các endpoin
 | GET | `/notifications` | Thông báo của tôi | User |
 | PATCH | `/notifications/{id}/read` | Đánh dấu đã đọc | User |
 | POST | `/notifications/read-all` | Đọc tất cả | User |
-| GET | `/internal/notifications` | Thông báo nội bộ: đơn mới, khiếu nại, leo thang, sắp hết hàng | Staff |
-| PATCH | `/internal/notifications/{id}/read` | Đánh dấu đã đọc | Staff |
+| GET | `/internal/notifications` | Thông báo nội bộ: đơn mới, khiếu nại, leo thang, sắp hết hàng | Staff, Manager, Admin |
+| PATCH | `/internal/notifications/{id}/read` | Đánh dấu đã đọc | Staff, Manager, Admin |
 
 **Mail tự động (queue, Mailtrap):** OTP quên mật khẩu, xác thực email, xác nhận đơn, đổi trạng thái đơn, hóa đơn/bill, cập nhật khiếu nại.
 
