@@ -21,7 +21,7 @@ return new class extends Migration
             $table->foreignId('decided_by')->nullable()->constrained('users')->nullOnDelete();
             $table->text('decision_note')->nullable();
             $table->timestamp('decided_at')->nullable();
-            $table->timestamp('created_at')->nullable();
+            $table->timestamps(); // có created_at + updated_at (vì Manager có thể cập nhật)
         });
     }
 

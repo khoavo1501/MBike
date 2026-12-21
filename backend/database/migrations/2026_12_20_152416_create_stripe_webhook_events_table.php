@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('type');
             $table->jsonb('payload');
             $table->timestamp('processed_at')->nullable();
-            $table->timestamp('created_at')->nullable();
+            $table->timestamps(); // cập nhật processed_at khi xử lý xong
         });
     }
 

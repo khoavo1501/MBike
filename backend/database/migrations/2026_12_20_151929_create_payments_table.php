@@ -22,7 +22,7 @@ return new class extends Migration
             $table->string('status')->default('pending');
             $table->timestamp('paid_at')->nullable();
             $table->jsonb('raw_payload')->nullable();
-            $table->timestamp('created_at')->nullable();
+            $table->timestamps(); // Stripe webhook cập nhật status, paid_at, raw_payload
         });
     }
 

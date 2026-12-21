@@ -18,6 +18,8 @@ return new class extends Migration
             $table->string('to_status');
             $table->foreignId('actor_id')->nullable()->constrained('users')->nullOnDelete();
             $table->text('note')->nullable();
+
+            // Append-only: mỗi lần đổi trạng thái ghi 1 dòng mới, không sửa dòng cũ → không cần updated_at
             $table->timestamp('created_at')->nullable();
         });
     }
