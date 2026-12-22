@@ -16,6 +16,10 @@ import RegisterPage from './features/auth/pages/RegisterPage.jsx'
 import ForgotPasswordPage from './features/auth/pages/ForgotPasswordPage.jsx'
 import VerifyOtpPage from './features/auth/pages/VerifyOtpPage.jsx'
 import ResetPasswordPage from './features/auth/pages/ResetPasswordPage.jsx'
+import PublicContentPage from './features/promo/pages/PublicContentPage.jsx'
+import ContactPage from './features/promo/pages/ContactPage.jsx'
+import ManagerBannersPage from './features/promo/pages/ManagerBannersPage.jsx'
+import ManagerContentPage from './features/promo/pages/ManagerContentPage.jsx'
 const admin = [
   'dashboard',
   'accounts',
@@ -45,8 +49,6 @@ const manager = [
   'inventory',
   'inventory/adjustments',
   'coupons',
-  'banners',
-  'content',
   'staff',
   'staff/:id',
   'reviews',
@@ -95,10 +97,10 @@ const storefrontChildren = [
   { path: '/reset-password', element: <ResetPasswordPage /> },
   { path: '/403', element: <ForbiddenPage /> },
   { path: '/wishlist', element: <AccountPage /> },
-  { path: '/about', element: <HomePage /> },
-  { path: '/contact', element: <HomePage /> },
-  { path: '/faq', element: <HomePage /> },
-  { path: '/policies/:slug', element: <HomePage /> },
+  { path: '/about', element: <PublicContentPage fixedSlug="about" /> },
+  { path: '/contact', element: <ContactPage /> },
+  { path: '/faq', element: <PublicContentPage fixedSlug="faq" /> },
+  { path: '/policies/:slug', element: <PublicContentPage /> },
 ]
 const customerPaths = [
   '/account',
@@ -120,7 +122,14 @@ export const router = createBrowserRouter([
     children: customerPaths.map((path) => ({ path, element: <AccountPage /> })),
   },
   { element: <RouteGuard roles={['admin']} />, children: portalRoutes('/admin', admin) },
-  { element: <RouteGuard roles={['manager']} />, children: portalRoutes('/manager', manager) },
+  {
+    element: <RouteGuard roles={['manager']} />,
+    children: [
+      { path: '/manager/banners', element: <ManagerBannersPage /> },
+      { path: '/manager/content', element: <ManagerContentPage /> },
+      ...portalRoutes('/manager', manager),
+    ],
+  },
   {
     element: <RouteGuard roles={['staff', 'manager']} />,
     children: [

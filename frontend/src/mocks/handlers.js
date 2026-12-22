@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { mockInventoryStore } from '../features/inventory/mock/inventoryStore.js'
+import { promoHandlers } from '../features/promo/mock/promoHandlers.js'
 import { products } from '../data/products.js'
 
 const staffAccounts = {
@@ -211,4 +212,5 @@ export const handlers = [
       return fail(error.message, 400)
     }
   }),
+  ...promoHandlers,
 ]
