@@ -55,19 +55,39 @@ Trên Windows PowerShell, `npm` có thể bị chặn bởi ExecutionPolicy — 
 
 ## Kết quả hiện tại
 
-Lần cào ngày 17/12/2026 (`--limit 100 --delay 800`), file `output/products.json` (~428 KB):
+Lần cào ngày 17/12/2026 (`--limit 100 --delay 800`), file `output/products.json` (~430 KB):
 
 | Chỉ số | Giá trị |
 |---|---|
 | Sản phẩm hợp lệ | **95** |
 | Biến thể (SKU) | **388** (duy nhất 100%, không rỗng) |
+| Ảnh | **1.445** (95 ảnh primary) |
 | Bị bỏ qua | 5 (trang sản phẩm cũ redirect về danh mục) |
-| Thương hiệu | RAPTOR 37, GIANT 25, Java 15, MAX BIKE 3, VINBIKE 3, LIV 3, MOSER 2, Totem 2, MEREC 1, HYPER 1, MOMENTUM 1 |
-| Loại xe | `mtb` 43, `road` 35, `touring` 15, còn lại là `city`/`kids`/`folding` |
+| Thương hiệu | RAPTOR 38, GIANT 26, Java 15, VINBIKE 3, LIV 3, MAX BIKE 3, Totem 2, MOSER 2, MOMENTUM 1, HYPER 1, MEREC 1 |
+| Danh mục | Địa hình 43, Đua 37, Nữ 12, Thể thao đường phố 3, Trẻ em 0 |
+| Loại xe | `mtb` 43, `road` 37, `touring` 15 |
 | Thiếu `specs` | 46 sản phẩm nguồn không có bảng thông số |
 | Mô tả dự phòng | 43 sản phẩm nguồn không có mô tả, được ghép từ tên + hãng + nhóm + nhãn biến thể |
 
-> Lưu ý: `--limit 100` lấy tuần tự theo thứ tự danh mục (địa hình → đua → nữ → thể thao đường phố → trẻ em) nên 100 sản phẩm đầu chủ yếu là MTB/road/touring. Chạy không giới hạn sẽ lấy đủ 5 loại.
+> Lưu ý: `--limit 100` lấy tuần tự theo thứ tự danh mục (địa hình → đua → nữ → thể thao đường phố → trẻ em) nên 100 sản phẩm đầu chỉ rơi vào 4 danh mục đầu, danh mục `xe-dap-tre-em` chưa có sản phẩm. Chạy không giới hạn sẽ lấy đủ 5 loại.
+
+### Nạp vào Catalog backend
+
+Khi đổi `output/products.json`, chép sang bản seed mà container backend đọc được (backend chỉ mount `./backend`):
+
+```powershell
+Copy-Item tools\scraper\output\products.json backend\database\seeders\data\products.json -Force
+```
+
+Sau đó import (importer idempotent theo slug sản phẩm / SKU / URL ảnh, không ghi đè `status`, `is_featured`, `is_active` do quản lý đặt; trường `stock` được bỏ qua vì thuộc Inventory — P2):
+
+```powershell
+docker compose exec backend php artisan catalog:import --dry-run   # xem thống kê, không ghi CSDL
+docker compose exec backend php artisan catalog:import             # nạp/cập nhật dữ liệu
+docker compose exec backend php artisan migrate:fresh --seed       # seed toàn bộ (gồm CatalogSeeder)
+```
+
+Hai file JSON phải giống nhau — `tests/dataset.test.mjs` (node) và `CatalogImportTest` (backend) đều kiểm tra điều này.
 
 ## Cấu trúc thư mục
 
@@ -81,7 +101,9 @@ tools/scraper/
 │   ├── normalize.mjs           # chuẩn hóa + validate + làm sạch dữ liệu
 │   ├── text.mjs                # decode HTML entity, strip HTML, parse bảng thông số
 │   └── sources/xedap.mjs       # cấu hình nguồn xedap.vn
-├── tests/normalize.test.mjs    # unit test (node:test)
+├── tests/
+│   ├── normalize.test.mjs      # unit test các hàm chuẩn hóa
+│   └── dataset.test.mjs        # kiểm tra chất lượng dataset + đồng bộ bản seed
 └── output/products.json        # dữ liệu đã làm sạch (được commit)
 ```
 
