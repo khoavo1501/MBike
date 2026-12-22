@@ -138,12 +138,15 @@ docker compose exec backend php artisan migrate:fresh --seed
 
 ## 3. Các phase tiếp theo của service Chatbot + Dữ liệu
 
-### P1 — Định danh + Danh mục (19–22/12)
+### P1 — Định danh + Danh mục (19–22/12) — nhánh `feature/data-catalog-seed`
 
-- Hoàn thiện scraper, làm sạch dữ liệu, **seed 80–100 sản phẩm trước 21/12** (đường găng của dự án: dữ liệu seed → Catalog → Order). Scraper v1 đã có 95 sản phẩm sạch trong `tools/scraper/output/products.json`; chỉ cần import vào Catalog khi schema Catalog của Huy sẵn sàng.
-- Lệnh import dữ liệu (`php artisan` command hoặc script) phối hợp Huy để nạp JSON đã làm sạch vào bảng Catalog.
-- Chuẩn hóa dữ liệu trang nội dung/policy (FAQ, bảo hành, đổi trả) để nạp kho tri thức, phối hợp Hà.
-- Ghi chú quy trình làm sạch dữ liệu vào báo cáo.
+- [x] Hoàn thiện scraper, làm sạch dữ liệu, **seed 80–100 sản phẩm trước 21/12**: dataset 95 sản phẩm / 388 biến thể / 1.445 ảnh, bản sao seed tại `backend/database/seeders/data/products.json`, test chất lượng `tools/scraper/tests/dataset.test.mjs` (node 11/11 pass).
+- [x] Lệnh import dữ liệu phối hợp Huy: `catalog:import {--path=} {--dry-run}` + `CatalogImporter` + `CatalogSeeder` (idempotent theo slug/SKU/URL ảnh, không ghi đè `status`/`is_featured`/`is_active`, bỏ qua `stock` — thuộc Inventory P2); `migrate:fresh --seed` ra 95 sản phẩm active, API `/products` total=95.
+- [x] Chuẩn hóa trang nội dung/policy để nạp kho tri thức, phối hợp Hà: `PageKnowledgeNormalizer`, `PageKnowledgeSynchronizer`, `knowledge:sync-pages`, `KnowledgeSeeder` (ưu tiên `pages` published; fallback `knowledge-pages.json` cùng nội dung `PromoSeeder` khi `pages` trống → 4 tài liệu: 1 faq, 2 policy, 1 manual).
+- [x] Ghi chú quy trình làm sạch dữ liệu vào báo cáo: `docs/report/chapters/chapter-4-2-data-scraper.md`.
+- [ ] Mở PR `feature/data-catalog-seed` → `develop`, nhờ Huy xem seed/import, Hà xem docs/knowledge, Long duyệt.
+- [ ] Sau khi PR nội dung của Hà merge: chạy lại `knowledge:sync-pages` để kho tri thức đọc trực tiếp bảng `pages` (thay file dự phòng).
+- Ghi chú: `--limit 100` khiến danh mục `xe-dap-tre-em` chưa có sản phẩm; chạy lại scraper không giới hạn rồi `catalog:import` khi còn thời gian.
 
 ### P2 — Mua hàng online COD (23–27/12) — RAG v1
 

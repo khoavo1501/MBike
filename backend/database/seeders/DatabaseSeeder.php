@@ -20,6 +20,8 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             AdminSeeder::class,
             PromoSeeder::class,
+            CatalogSeeder::class,
+            KnowledgeSeeder::class,
         ]);
 
         $customer = User::firstOrCreate(

@@ -5,10 +5,8 @@ namespace Tests\Feature\Modules;
 use App\Models\User;
 use App\Modules\Account\Enums\RoleName;
 use Database\Seeders\RoleSeeder;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class StatsFeatureTest extends TestCase
@@ -98,38 +96,19 @@ class StatsFeatureTest extends TestCase
 
     private function createAndSeedAnalyticsTables(): void
     {
-        Schema::create('products', function (Blueprint $table) {
-            $table->id();
-            $table->string('name');
-            $table->timestamps();
-        });
-
-        Schema::create('product_variants', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('product_id');
-            $table->string('sku');
-        });
-
-        Schema::create('orders', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('user_id')->nullable();
-            $table->string('status');
-            $table->string('payment_status');
-            $table->string('channel');
-            $table->unsignedBigInteger('grand_total');
-            $table->timestamps();
-        });
-
-        Schema::create('order_items', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('order_id');
-            $table->unsignedBigInteger('variant_id');
-            $table->integer('quantity');
-            $table->unsignedBigInteger('line_total');
-        });
-
+        $categoryId = DB::table('categories')->insertGetId([
+            'name' => 'MTB', 'slug' => 'mtb', 'sort_order' => 0, 'is_active' => true,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $brandId = DB::table('brands')->insertGetId([
+            'name' => 'Trek', 'slug' => 'trek', 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $productId = DB::table('products')->insertGetId([
+            'category_id' => $categoryId,
+            'brand_id' => $brandId,
             'name' => 'Trek Marlin 5',
+            'slug' => 'trek-marlin-5',
+            'base_price' => 5000000,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -137,23 +116,30 @@ class StatsFeatureTest extends TestCase
         $variantId = DB::table('product_variants')->insertGetId([
             'product_id' => $productId,
             'sku' => 'TM5-M-RED',
+            'price' => 5000000,
         ]);
 
+        $orderUserId = User::factory()->create()->id;
+
         $deliveredOrderId = DB::table('orders')->insertGetId([
-            'user_id' => 1,
+            'order_code' => 'ORD-DELIVERED-1',
+            'user_id' => $orderUserId,
             'status' => 'delivered',
             'payment_status' => 'paid',
             'channel' => 'online',
+            'subtotal' => 10000000,
             'grand_total' => 10000000,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
         $posOrderId = DB::table('orders')->insertGetId([
+            'order_code' => 'ORD-POS-1',
             'user_id' => null,
             'status' => 'completed',
             'payment_status' => 'paid',
             'channel' => 'pos',
+            'subtotal' => 5000000,
             'grand_total' => 5000000,
             'created_at' => now(),
             'updated_at' => now(),
@@ -161,10 +147,12 @@ class StatsFeatureTest extends TestCase
 
         // Cancelled order must be excluded from revenue
         DB::table('orders')->insert([
-            'user_id' => 1,
+            'order_code' => 'ORD-CANCELLED-1',
+            'user_id' => $orderUserId,
             'status' => 'cancelled',
             'payment_status' => 'refunded',
             'channel' => 'online',
+            'subtotal' => 9000000,
             'grand_total' => 9000000,
             'created_at' => now(),
             'updated_at' => now(),
@@ -174,12 +162,20 @@ class StatsFeatureTest extends TestCase
             [
                 'order_id' => $deliveredOrderId,
                 'variant_id' => $variantId,
+                'product_name' => 'Trek Marlin 5',
+                'variant_label' => 'M / Red',
+                'sku' => 'TM5-M-RED',
+                'unit_price' => 10000000,
                 'quantity' => 1,
                 'line_total' => 10000000,
             ],
             [
                 'order_id' => $posOrderId,
                 'variant_id' => $variantId,
+                'product_name' => 'Trek Marlin 5',
+                'variant_label' => 'M / Red',
+                'sku' => 'TM5-M-RED',
+                'unit_price' => 5000000,
                 'quantity' => 1,
                 'line_total' => 5000000,
             ],
