@@ -29,14 +29,26 @@ class ReviewFeatureTest extends TestCase
         $buyer = $this->createUserWithRole(RoleName::Customer);
         $otherUser = $this->createUserWithRole(RoleName::Customer);
 
+        $categoryId = DB::table('categories')->insertGetId([
+            'name' => 'Road', 'slug' => 'road', 'sort_order' => 0, 'is_active' => true,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $brandId = DB::table('brands')->insertGetId([
+            'name' => 'Giant', 'slug' => 'giant', 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $productId = DB::table('products')->insertGetId([
+            'category_id' => $categoryId,
+            'brand_id' => $brandId,
             'name' => 'Giant Escape 3',
+            'slug' => 'giant-escape-3',
+            'base_price' => 10000000,
             'avg_rating' => 0,
             'review_count' => 0,
         ]);
         $variantId = DB::table('product_variants')->insertGetId([
             'product_id' => $productId,
             'sku' => 'GE3-M-BLK',
+            'price' => 10000000,
         ]);
 
         $pendingOrderId = DB::table('orders')->insertGetId([
@@ -149,20 +161,6 @@ class ReviewFeatureTest extends TestCase
 
     private function createOrderAndCatalogTables(): void
     {
-        Schema::create('products', function (Blueprint $table) {
-            $table->id();
-            $table->string('name');
-            $table->decimal('avg_rating', 3, 2)->default(0);
-            $table->integer('review_count')->default(0);
-            $table->timestamps();
-        });
-
-        Schema::create('product_variants', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('product_id');
-            $table->string('sku');
-        });
-
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id')->nullable();

@@ -98,18 +98,6 @@ class StatsFeatureTest extends TestCase
 
     private function createAndSeedAnalyticsTables(): void
     {
-        Schema::create('products', function (Blueprint $table) {
-            $table->id();
-            $table->string('name');
-            $table->timestamps();
-        });
-
-        Schema::create('product_variants', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('product_id');
-            $table->string('sku');
-        });
-
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id')->nullable();
@@ -128,8 +116,19 @@ class StatsFeatureTest extends TestCase
             $table->unsignedBigInteger('line_total');
         });
 
+        $categoryId = DB::table('categories')->insertGetId([
+            'name' => 'MTB', 'slug' => 'mtb', 'sort_order' => 0, 'is_active' => true,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $brandId = DB::table('brands')->insertGetId([
+            'name' => 'Trek', 'slug' => 'trek', 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $productId = DB::table('products')->insertGetId([
+            'category_id' => $categoryId,
+            'brand_id' => $brandId,
             'name' => 'Trek Marlin 5',
+            'slug' => 'trek-marlin-5',
+            'base_price' => 5000000,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -137,6 +136,7 @@ class StatsFeatureTest extends TestCase
         $variantId = DB::table('product_variants')->insertGetId([
             'product_id' => $productId,
             'sku' => 'TM5-M-RED',
+            'price' => 5000000,
         ]);
 
         $deliveredOrderId = DB::table('orders')->insertGetId([
