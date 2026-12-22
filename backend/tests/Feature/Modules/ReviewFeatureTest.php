@@ -5,10 +5,8 @@ namespace Tests\Feature\Modules;
 use App\Models\User;
 use App\Modules\Account\Enums\RoleName;
 use Database\Seeders\RoleSeeder;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class ReviewFeatureTest extends TestCase
@@ -19,7 +17,6 @@ class ReviewFeatureTest extends TestCase
     {
         parent::setUp();
         $this->seed(RoleSeeder::class);
-        $this->createOrderAndCatalogTables();
     }
 
     public function test_customer_can_review_only_after_delivered_order_via_variant_join(): void
@@ -52,15 +49,21 @@ class ReviewFeatureTest extends TestCase
         ]);
 
         $pendingOrderId = DB::table('orders')->insertGetId([
+            'order_code' => 'ORD-PENDING-1',
             'user_id' => $buyer->id,
             'status' => 'pending',
             'payment_status' => 'unpaid',
             'channel' => 'online',
+            'subtotal' => 10000000,
             'grand_total' => 10000000,
         ]);
         $pendingItemId = DB::table('order_items')->insertGetId([
             'order_id' => $pendingOrderId,
             'variant_id' => $variantId,
+            'product_name' => 'Giant Escape 3',
+            'variant_label' => 'M / Black',
+            'sku' => 'GE3-M-BLK',
+            'unit_price' => 10000000,
             'quantity' => 1,
             'line_total' => 10000000,
         ]);
@@ -74,15 +77,21 @@ class ReviewFeatureTest extends TestCase
             ->assertUnprocessable();
 
         $deliveredOrderId = DB::table('orders')->insertGetId([
+            'order_code' => 'ORD-DELIVERED-1',
             'user_id' => $buyer->id,
             'status' => 'delivered',
             'payment_status' => 'paid',
             'channel' => 'online',
+            'subtotal' => 10000000,
             'grand_total' => 10000000,
         ]);
         $deliveredItemId = DB::table('order_items')->insertGetId([
             'order_id' => $deliveredOrderId,
             'variant_id' => $variantId,
+            'product_name' => 'Giant Escape 3',
+            'variant_label' => 'M / Black',
+            'sku' => 'GE3-M-BLK',
+            'unit_price' => 10000000,
             'quantity' => 1,
             'line_total' => 10000000,
         ]);
@@ -157,27 +166,6 @@ class ReviewFeatureTest extends TestCase
             ->patchJson("/api/v1/internal/reviews/{$reviewId}/visibility", ['is_visible' => false])
             ->assertOk()
             ->assertJsonPath('data.is_visible', false);
-    }
-
-    private function createOrderAndCatalogTables(): void
-    {
-        Schema::create('orders', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('user_id')->nullable();
-            $table->string('status');
-            $table->string('payment_status');
-            $table->string('channel');
-            $table->unsignedBigInteger('grand_total');
-            $table->timestamps();
-        });
-
-        Schema::create('order_items', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('order_id');
-            $table->unsignedBigInteger('variant_id');
-            $table->integer('quantity');
-            $table->unsignedBigInteger('line_total');
-        });
     }
 
     private function createUserWithRole(RoleName $role, ?string $username = null): User
