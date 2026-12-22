@@ -19,6 +19,8 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RoleSeeder::class,
             AdminSeeder::class,
+            CatalogSeeder::class,
+            KnowledgeSeeder::class,
         ]);
 
         $customer = User::firstOrCreate(
