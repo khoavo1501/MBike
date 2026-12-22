@@ -71,4 +71,3 @@ class PromoSeeder extends Seeder
         }
     }
 }
-
