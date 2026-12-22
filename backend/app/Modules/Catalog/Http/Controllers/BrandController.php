@@ -15,7 +15,10 @@ class BrandController extends Controller
         return BrandResource::collection(Brand::query()->orderBy('name')->get());
     }
 
-    public function show(Brand $brand) { return new BrandResource($brand); }
+    public function show(Brand $brand)
+    {
+        return new BrandResource($brand);
+    }
 
     public function store(StoreBrandRequest $request)
     {
@@ -25,15 +28,17 @@ class BrandController extends Controller
     public function update(UpdateBrandRequest $request, Brand $brand)
     {
         $brand->update($request->validated());
+
         return new BrandResource($brand);
     }
 
     public function destroy(Brand $brand)
     {
-        if ($brand->products()->withTrashed()->exists()) {
+        if ($brand->products()->exists()) {
             return response()->json(['message' => 'Brand has products and cannot be deleted.'], 409);
         }
         $brand->delete();
+
         return response()->json(['message' => 'Brand deleted.']);
     }
 }

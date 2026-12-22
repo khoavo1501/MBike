@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Modules\Catalog\Http\Requests\ProductIndexRequest;
 use App\Modules\Catalog\Http\Requests\StoreProductRequest;
 use App\Modules\Catalog\Http\Requests\UpdateProductRequest;
-use App\Modules\Catalog\Http\Resources\ProductResource;
 use App\Modules\Catalog\Http\Resources\ProductImageResource;
+use App\Modules\Catalog\Http\Resources\ProductResource;
 use App\Modules\Catalog\Http\Resources\ProductVariantResource;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductImage;
@@ -42,6 +42,7 @@ class ProductController extends Controller
     public function show(string $slug)
     {
         $product = Product::visible()->with(['category', 'brand', 'images', 'variants' => fn ($q) => $q->where('is_active', true)->with('images')])->where('slug', $slug)->firstOrFail();
+
         return new ProductResource($product);
     }
 
@@ -65,6 +66,7 @@ class ProductController extends Controller
             if ($variants !== []) {
                 $product->refreshBasePrice();
             }
+
             return $product;
         });
 
@@ -74,12 +76,14 @@ class ProductController extends Controller
     public function update(UpdateProductRequest $request, Product $product)
     {
         $product->update($request->validated());
+
         return new ProductResource($product->fresh(['category', 'brand', 'variants', 'images']));
     }
 
     public function destroy(Product $product)
     {
         $product->delete();
+
         return response()->json(['message' => 'Product deleted.']);
     }
 
@@ -87,6 +91,7 @@ class ProductController extends Controller
     {
         $data = $request->validate(['status' => ['required', Rule::in(['active', 'hidden'])], 'is_featured' => ['sometimes', 'boolean']]);
         $product->update($data);
+
         return new ProductResource($product->fresh(['category', 'brand', 'variants', 'images']));
     }
 
@@ -95,6 +100,7 @@ class ProductController extends Controller
         $data = $request->validate(['sku' => ['required', 'string', 'max:100', 'unique:product_variants,sku'], 'frame_size' => ['nullable', 'string', 'max:30'], 'color' => ['nullable', 'string', 'max:80'], 'price' => ['required', 'integer', 'min:0'], 'sale_price' => ['nullable', 'integer', 'min:0', 'lte:price'], 'is_active' => ['sometimes', 'boolean']]);
         $variant = $product->variants()->create($data);
         $product->refreshBasePrice();
+
         return (new ProductVariantResource($variant))->response()->setStatusCode(201);
     }
 
@@ -109,6 +115,7 @@ class ProductController extends Controller
         }
         $variant->update($data);
         $product->refreshBasePrice();
+
         return new ProductVariantResource($variant->fresh('images'));
     }
 
@@ -117,6 +124,7 @@ class ProductController extends Controller
         abort_unless($variant->product_id === $product->id, 404);
         $variant->delete();
         $product->refreshBasePrice();
+
         return response()->json(['message' => 'Product variant deleted.']);
     }
 
@@ -127,8 +135,10 @@ class ProductController extends Controller
             if ($data['is_primary'] ?? false) {
                 $product->images()->update(['is_primary' => false]);
             }
+
             return $product->images()->create($data);
         });
+
         return (new ProductImageResource($image))->response()->setStatusCode(201);
     }
 
@@ -147,6 +157,7 @@ class ProductController extends Controller
             }
             $image->update($data);
         });
+
         return new ProductImageResource($image);
     }
 
@@ -154,12 +165,13 @@ class ProductController extends Controller
     {
         abort_unless($image->product_id === $product->id, 404);
         $image->delete();
+
         return response()->json(['message' => 'Product image deleted.']);
     }
 
     private function applyFilters($query, array $filters): void
     {
-        $query->when($filters['q'] ?? null, fn ($q, $value) => $q->where(fn ($sub) => $sub->where('name', 'ilike', "%{$value}%")->orWhere('description', 'ilike', "%{$value}%")))
+        $query->when($filters['q'] ?? null, fn ($q, $value) => $q->where(fn ($sub) => $sub->whereLike('name', "%{$value}%", caseSensitive: false)->orWhereLike('description', "%{$value}%", caseSensitive: false)))
             ->when($filters['category'] ?? null, fn ($q, $value) => $q->where('category_id', $value))
             ->when($filters['brand'] ?? null, fn ($q, $value) => $q->where('brand_id', $value))
             ->when($filters['type'] ?? null, fn ($q, $value) => $q->where('bike_type', $value));
@@ -168,16 +180,16 @@ class ProductController extends Controller
             $query->whereHas('variants', function ($variant) use ($filters) {
                 $variant->where('is_active', true);
                 if (isset($filters['price_min'])) {
-                    $variant->whereRaw('COALESCE(sale_price, price) >= ?', [$filters['price_min']]);
+                    $variant->whereRaw('COALESCE(sale_price, price) >= ?', [(int) $filters['price_min']]);
                 }
                 if (isset($filters['price_max'])) {
-                    $variant->whereRaw('COALESCE(sale_price, price) <= ?', [$filters['price_max']]);
+                    $variant->whereRaw('COALESCE(sale_price, price) <= ?', [(int) $filters['price_max']]);
                 }
                 if (isset($filters['frame_size'])) {
                     $variant->where('frame_size', $filters['frame_size']);
                 }
                 if (isset($filters['color'])) {
-                    $variant->where('color', 'ilike', '%'.$filters['color'].'%');
+                    $variant->whereLike('color', '%'.$filters['color'].'%', caseSensitive: false);
                 }
             });
         }

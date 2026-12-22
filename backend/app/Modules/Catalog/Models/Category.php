@@ -13,6 +13,8 @@ class Category extends Model
 
     protected $fillable = ['parent_id', 'name', 'slug', 'description', 'image_url', 'sort_order', 'is_active'];
 
+    protected $attributes = ['sort_order' => 0, 'is_active' => true];
+
     protected function casts(): array
     {
         return ['is_active' => 'boolean', 'sort_order' => 'integer'];

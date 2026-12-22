@@ -161,9 +161,9 @@ Username do hệ thống tự sinh theo chức vụ (`ad001`, `mg001`, `st001`).
 | PUT | `/internal/brands/{id}` | Sửa thương hiệu | Manager |
 | DELETE | `/internal/brands/{id}` | Xóa (chặn nếu còn sản phẩm) | Manager |
 
-### Catalog API đã triển khai (giai đoạn chưa tích hợp authorization)
+### Catalog API đã triển khai
 
-Các route Catalog hiện chạy dưới `/api/v1`. Tất cả route `internal` bên dưới **chưa kiểm tra đăng nhập hoặc vai trò**, để nhóm tích hợp và thử nghiệm API trước. Cần bổ sung middleware Account/RBAC khi tích hợp ứng dụng.
+Các route Catalog chạy dưới `/api/v1`. Route `internal` yêu cầu `auth:sanctum` + middleware `internal` (nhân viên nội bộ, không bị khóa): thao tác đọc dành cho Staff/Manager/Admin, thao tác ghi dành cho Manager/Admin.
 
 | Method | Endpoint | Hành vi hiện tại |
 |---|---|---|

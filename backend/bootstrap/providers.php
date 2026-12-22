@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Catalog\Providers\CatalogServiceProvider;
 use App\Modules\Complaint\Providers\ComplaintServiceProvider;
 use App\Modules\Notify\Providers\NotifyServiceProvider;
 use App\Modules\Promo\Providers\PromoServiceProvider;
@@ -9,6 +10,7 @@ use App\Providers\AppServiceProvider;
 
 return [
     AppServiceProvider::class,
+    CatalogServiceProvider::class,
     NotifyServiceProvider::class,
     PromoServiceProvider::class,
     ReviewServiceProvider::class,

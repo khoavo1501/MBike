@@ -16,6 +16,13 @@ class Product extends Model
         'status', 'is_featured', 'source_url', 'created_by',
     ];
 
+    protected $attributes = [
+        'status' => 'hidden',
+        'is_featured' => false,
+        'avg_rating' => 0,
+        'review_count' => 0,
+    ];
+
     protected function casts(): array
     {
         return ['specs' => 'array', 'base_price' => 'integer', 'is_featured' => 'boolean', 'avg_rating' => 'decimal:2', 'review_count' => 'integer'];
@@ -30,10 +37,25 @@ class Product extends Model
         });
     }
 
-    public function category() { return $this->belongsTo(Category::class); }
-    public function brand() { return $this->belongsTo(Brand::class); }
-    public function variants() { return $this->hasMany(ProductVariant::class); }
-    public function images() { return $this->hasMany(ProductImage::class)->orderBy('sort_order'); }
+    public function category()
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    public function brand()
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    public function variants()
+    {
+        return $this->hasMany(ProductVariant::class);
+    }
+
+    public function images()
+    {
+        return $this->hasMany(ProductImage::class)->orderBy('sort_order');
+    }
 
     public function scopeVisible(Builder $query): Builder
     {

@@ -30,7 +30,9 @@ return new class extends Migration
             $table->index(['category_id', 'brand_id', 'status']);
             $table->index(['status', 'is_featured']);
         });
-        DB::statement("ALTER TABLE products ADD CONSTRAINT products_price_check CHECK (base_price >= 0), ADD CONSTRAINT products_status_check CHECK (status IN ('active', 'hidden'))");
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement("ALTER TABLE products ADD CONSTRAINT products_price_check CHECK (base_price >= 0), ADD CONSTRAINT products_status_check CHECK (status IN ('active', 'hidden'))");
+        }
     }
 
     public function down(): void

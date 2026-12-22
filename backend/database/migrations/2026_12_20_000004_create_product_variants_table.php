@@ -22,7 +22,9 @@ return new class extends Migration
             $table->timestamps();
             $table->index(['product_id', 'is_active']);
         });
-        DB::statement('ALTER TABLE product_variants ADD CONSTRAINT variants_price_check CHECK (price >= 0), ADD CONSTRAINT variants_sale_price_check CHECK (sale_price IS NULL OR (sale_price >= 0 AND sale_price <= price))');
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE product_variants ADD CONSTRAINT variants_price_check CHECK (price >= 0), ADD CONSTRAINT variants_sale_price_check CHECK (sale_price IS NULL OR (sale_price >= 0 AND sale_price <= price))');
+        }
     }
 
     public function down(): void

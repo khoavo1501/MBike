@@ -2,17 +2,21 @@
 
 namespace App\Modules\Catalog\Http\Requests;
 
+use App\Modules\Catalog\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateProductRequest extends FormRequest
 {
-    public function authorize(): bool { return true; }
+    public function authorize(): bool
+    {
+        return true;
+    }
 
     public function rules(): array
     {
         $product = $this->route('product');
-        $id = $product instanceof \App\Modules\Catalog\Models\Product ? $product->id : $product;
+        $id = $product instanceof Product ? $product->id : $product;
 
         return [
             'category_id' => ['sometimes', 'integer', 'exists:categories,id'],
