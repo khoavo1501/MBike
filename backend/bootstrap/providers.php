@@ -1,7 +1,17 @@
 <?php
 
+use App\Modules\Complaint\Providers\ComplaintServiceProvider;
+use App\Modules\Notify\Providers\NotifyServiceProvider;
+use App\Modules\Promo\Providers\PromoServiceProvider;
+use App\Modules\Review\Providers\ReviewServiceProvider;
+use App\Modules\Stats\Providers\StatsServiceProvider;
 use App\Providers\AppServiceProvider;
 
 return [
     AppServiceProvider::class,
+    NotifyServiceProvider::class,
+    PromoServiceProvider::class,
+    ReviewServiceProvider::class,
+    ComplaintServiceProvider::class,
+    StatsServiceProvider::class,
 ];

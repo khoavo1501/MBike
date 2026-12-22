@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Modules\Account\Enums\RoleName;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -15,11 +16,23 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            RoleSeeder::class,
+            AdminSeeder::class,
         ]);
+
+        $customer = User::firstOrCreate(
+            ['email' => 'customer@mbike.local'],
+            [
+                'full_name' => 'Khách hàng mẫu',
+                'phone' => '0901234567',
+                'password' => 'Password123!',
+                'email_verified_at' => now(),
+            ],
+        );
+
+        if (! $customer->hasRole(RoleName::Customer->value)) {
+            $customer->assignRole(RoleName::Customer->value);
+        }
     }
 }

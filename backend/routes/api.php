@@ -16,5 +16,5 @@ Route::prefix('v1')->group(function () {
         'time' => now()->toIso8601String(),
     ]));
 
-    require app_path('Modules/Catalog/Routes/api.php');
+    require app_path('Modules/Account/Routes/api.php');
 });
