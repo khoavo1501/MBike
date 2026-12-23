@@ -21,7 +21,7 @@ class ProductIndexRequest extends FormRequest
             'type' => ['nullable', 'string', 'max:80'],
             'is_featured' => ['nullable', 'boolean'],
             'price_min' => ['nullable', 'integer', 'min:0'],
-            'price_max' => ['nullable', 'integer', 'min:0', 'gte:price_min'],
+            'price_max' => ['nullable', 'integer', 'min:0', ...($this->filled('price_min') ? ['gte:price_min'] : [])],
             'frame_size' => ['nullable', 'string', 'max:30'],
             'color' => ['nullable', 'string', 'max:80'],
             'sort' => ['nullable', Rule::in(['newest', 'price_asc', 'price_desc', 'name_asc'])],

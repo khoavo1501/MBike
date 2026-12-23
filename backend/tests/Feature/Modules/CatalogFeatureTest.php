@@ -82,6 +82,10 @@ class CatalogFeatureTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'data');
 
+        $this->getJson('/api/v1/products?price_max=1200')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+
         $this->getJson('/api/v1/products?frame_size=L&color=blue')
             ->assertOk()
             ->assertJsonCount(1, 'data')
