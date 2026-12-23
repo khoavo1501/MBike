@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { authFlowService } from '../authFlowService.js'
 import AuthShell from '../components/AuthShell.jsx'
 import { useAuthStore } from '../../../store/authStore.js'
+import { validateRegistration } from '../../../lib/form-validation.js'
 
 export default function RegisterPage() {
   const [loading, setLoading] = useState(false),
@@ -16,8 +17,15 @@ export default function RegisterPage() {
     const form = new FormData(event.currentTarget),
       password = form.get('password'),
       confirmation = form.get('password_confirmation')
-    if (password !== confirmation) {
-      setError('Mật khẩu xác nhận chưa khớp.')
+    const validationErrors = validateRegistration({
+      full_name: form.get('full_name'),
+      email: form.get('email'),
+      phone: form.get('phone'),
+      password,
+      password_confirmation: confirmation,
+    })
+    if (Object.keys(validationErrors).length) {
+      setError(Object.values(validationErrors)[0])
       setLoading(false)
       return
     }

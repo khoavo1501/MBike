@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { authFlowService } from '../authFlowService.js'
 import AuthShell from '../components/AuthShell.jsx'
+import { validatePasswordReset } from '../../../lib/form-validation.js'
 
 export default function ResetPasswordPage() {
   const params = new URLSearchParams(useLocation().search)
@@ -17,8 +18,9 @@ export default function ResetPasswordPage() {
       password = form.get('password'),
       confirmation = form.get('password_confirmation')
     setError('')
-    if (password !== confirmation) {
-      setError('Mật khẩu xác nhận chưa khớp.')
+    const validationErrors = validatePasswordReset({ password, password_confirmation: confirmation })
+    if (Object.keys(validationErrors).length) {
+      setError(Object.values(validationErrors)[0])
       return
     }
     setLoading(true)
