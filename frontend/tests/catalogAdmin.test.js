@@ -6,11 +6,14 @@ import { flattenCategories, productPayload, variantPayload } from '../src/featur
 
 test('validates product and variant form values', () => {
   assert.throws(() => variantPayload({ sku: 'A', price: '100', sale_price: '101' }))
+  assert.throws(() => variantPayload({ sku: 'A', price: '' }))
+  assert.throws(() => variantPayload({ sku: 'A', price: '9007199254740992' }))
   assert.equal(variantPayload({ sku: ' A ', price: '100', sale_price: '80', is_active: true }).sale_price, 80)
   const form = { name: 'Bike', slug: '', category_id: '1', brand_id: '2', base_price: '100',
     specs: '{"Frame":"Aluminium"}', bike_type: '', description: '', source_url: '', is_featured: false }
   assert.equal(productPayload(form).category_id, 1)
   assert.throws(() => productPayload({ ...form, specs: '[]' }))
+  assert.throws(() => productPayload({ ...form, base_price: null }))
   assert.equal(flattenCategories([{ id: 1, children: [{ id: 2 }] }])[1].depth, 1)
 })
 

@@ -8,6 +8,7 @@ export function readCatalogFilters(params) {
     if (!value) continue
     if (['category', 'brand', 'page'].includes(key) && !/^[1-9]\d*$/.test(value)) continue
     if (['price_min', 'price_max'].includes(key) && !/^\d+$/.test(value)) continue
+    if (['category', 'brand', 'page', 'price_min', 'price_max'].includes(key) && !Number.isSafeInteger(Number(value))) continue
     if (key === 'sort' && !sorts.includes(value)) continue
     filters[key] = value
   }
@@ -31,7 +32,7 @@ export function productGallery(product, variant) {
   const shared = all.filter((image) => image.variant_id == null)
     .sort((a, b) => Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)))
   const ordered = [...specific, ...shared]
-  if (!ordered.length) ordered.push(...all)
+  if (!ordered.length && !variant) ordered.push(...all)
   const seen = new Set()
   return ordered.filter((image) => {
     if (!image?.url || seen.has(image.url)) return false
