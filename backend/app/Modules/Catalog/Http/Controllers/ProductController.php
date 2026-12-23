@@ -176,6 +176,10 @@ class ProductController extends Controller
             ->when($filters['brand'] ?? null, fn ($q, $value) => $q->where('brand_id', $value))
             ->when($filters['type'] ?? null, fn ($q, $value) => $q->where('bike_type', $value));
 
+        if (isset($filters['is_featured'])) {
+            $query->where('is_featured', (bool) $filters['is_featured']);
+        }
+
         if (array_intersect_key($filters, array_flip(['price_min', 'price_max', 'frame_size', 'color']))) {
             $query->whereHas('variants', function ($variant) use ($filters) {
                 $variant->where('is_active', true);

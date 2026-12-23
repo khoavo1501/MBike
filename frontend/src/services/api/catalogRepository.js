@@ -15,6 +15,7 @@ function productParams(filters) {
     category: filters.category || undefined,
     brand: filters.brand || undefined,
     type: !type || type === 'tất cả' ? undefined : typeFilters[type] || type,
+    is_featured: filters.is_featured ?? undefined,
     price_min: filters.price_min ?? undefined,
     price_max: filters.price_max ?? undefined,
     frame_size: filters.frame_size || undefined,

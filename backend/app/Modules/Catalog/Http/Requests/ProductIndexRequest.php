@@ -19,6 +19,7 @@ class ProductIndexRequest extends FormRequest
             'category' => ['nullable', 'integer', 'exists:categories,id'],
             'brand' => ['nullable', 'integer', 'exists:brands,id'],
             'type' => ['nullable', 'string', 'max:80'],
+            'is_featured' => ['nullable', 'boolean'],
             'price_min' => ['nullable', 'integer', 'min:0'],
             'price_max' => ['nullable', 'integer', 'min:0', 'gte:price_min'],
             'frame_size' => ['nullable', 'string', 'max:30'],

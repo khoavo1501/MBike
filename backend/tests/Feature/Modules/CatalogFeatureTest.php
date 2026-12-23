@@ -119,6 +119,24 @@ class CatalogFeatureTest extends TestCase
         $this->getJson('/api/v1/products')->assertJsonMissing(['slug' => 'secret-bike']);
     }
 
+    public function test_public_catalog_filters_featured_products(): void
+    {
+        $category = Category::create(['name' => 'Road', 'slug' => 'road']);
+        $brand = Brand::create(['name' => 'Giant', 'slug' => 'giant']);
+        $base = ['category_id' => $category->id, 'brand_id' => $brand->id, 'base_price' => 1000];
+        Product::create($base + ['name' => 'Featured', 'slug' => 'featured', 'status' => 'active', 'is_featured' => true]);
+        Product::create($base + ['name' => 'Regular', 'slug' => 'regular', 'status' => 'active', 'is_featured' => false]);
+        Product::create($base + ['name' => 'Hidden', 'slug' => 'hidden', 'status' => 'hidden', 'is_featured' => true]);
+
+        $this->getJson('/api/v1/products?is_featured=1&per_page=4')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', 'featured');
+        $this->getJson('/api/v1/products?is_featured=0')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', 'regular');
+        $this->getJson('/api/v1/products')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/products?is_featured=invalid')
+            ->assertUnprocessable()->assertJsonValidationErrors(['is_featured']);
+    }
+
     public function test_internal_catalog_endpoints_require_auth_and_roles(): void
     {
         $payload = [

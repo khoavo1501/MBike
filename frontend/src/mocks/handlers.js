@@ -162,7 +162,8 @@ export const handlers = [
           brands.find((item) => item.name === product.brand)?.id === brandId) &&
         (!params.has('category') ||
           categories.find((item) => item.name === product.type)?.id === categoryId) &&
-        (!params.has('type') || bikeTypeOf(product) === params.get('type')),
+        (!params.has('type') || bikeTypeOf(product) === params.get('type')) &&
+        (!params.has('is_featured') || Boolean(product.featured) === ['1', 'true'].includes(params.get('is_featured'))),
     )
     result = result.filter((product) => {
       const variants = product.variants.filter((variant) =>
