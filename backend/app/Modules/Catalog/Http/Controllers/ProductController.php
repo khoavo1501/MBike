@@ -46,6 +46,47 @@ class ProductController extends Controller
         return new ProductResource($product);
     }
 
+    public function related(int $id)
+    {
+        $product = Product::visible()->findOrFail($id);
+        $query = Product::visible()->whereKeyNot($product->id)
+            ->where(function ($query) use ($product) {
+                $query->where('category_id', $product->category_id)->orWhere('brand_id', $product->brand_id);
+                if ($product->bike_type) {
+                    $query->orWhere('bike_type', $product->bike_type);
+                }
+            })
+            ->with(['category', 'brand', 'images', 'variants' => fn ($q) => $q->where('is_active', true)])
+            ->orderByRaw('CASE WHEN category_id = ? THEN 0 WHEN brand_id = ? THEN 1 ELSE 2 END', [
+                $product->category_id, $product->brand_id,
+            ])
+            ->orderByRaw('CASE WHEN brand_id = ? THEN 0 ELSE 1 END', [$product->brand_id])
+            ->orderByDesc('id')->limit(4);
+
+        return ProductResource::collection($query->get());
+    }
+
+    public function suggest(Request $request)
+    {
+        $input = $request->validate(['q' => ['nullable', 'string', 'max:150']]);
+        $term = trim($input['q'] ?? '');
+        if (mb_strlen($term) < 2) {
+            return response()->json(['data' => []]);
+        }
+
+        $products = Product::visible()->with(['brand', 'images'])
+            ->where(function ($query) use ($term) {
+                $query->whereLike('name', "%{$term}%", caseSensitive: false)
+                    ->orWhereHas('brand', fn ($brand) => $brand->whereLike('name', "%{$term}%", caseSensitive: false));
+            })->orderBy('name')->orderBy('id')->limit(6)->get();
+
+        return response()->json(['data' => $products->map(fn (Product $product) => [
+            'id' => $product->id, 'name' => $product->name, 'slug' => $product->slug,
+            'brand' => $product->brand?->name, 'base_price' => $product->base_price,
+            'image' => $product->images->firstWhere('is_primary', true)?->url ?? $product->images->first()?->url,
+        ])]);
+    }
+
     public function internalShow(Product $product)
     {
         return new ProductResource($product->load(['category', 'brand', 'images', 'variants' => fn ($q) => $q->with('images')]));
@@ -171,7 +212,7 @@ class ProductController extends Controller
 
     private function applyFilters($query, array $filters): void
     {
-        $query->when($filters['q'] ?? null, fn ($q, $value) => $q->where(fn ($sub) => $sub->whereLike('name', "%{$value}%", caseSensitive: false)->orWhereLike('description', "%{$value}%", caseSensitive: false)))
+        $query->when($filters['q'] ?? null, fn ($q, $value) => $q->where(fn ($sub) => $sub->whereLike('name', "%{$value}%", caseSensitive: false)->orWhereLike('description', "%{$value}%", caseSensitive: false)->orWhereHas('brand', fn ($brand) => $brand->whereLike('name', "%{$value}%", caseSensitive: false))))
             ->when($filters['category'] ?? null, fn ($q, $value) => $q->where('category_id', $value))
             ->when($filters['brand'] ?? null, fn ($q, $value) => $q->where('brand_id', $value))
             ->when($filters['type'] ?? null, fn ($q, $value) => $q->where('bike_type', $value));

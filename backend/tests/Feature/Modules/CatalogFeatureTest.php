@@ -123,6 +123,24 @@ class CatalogFeatureTest extends TestCase
         $this->getJson('/api/v1/products')->assertJsonMissing(['slug' => 'secret-bike']);
     }
 
+    public function test_related_products_and_search_suggestions(): void
+    {
+        $category = Category::create(['name' => 'Road', 'slug' => 'road']);
+        $otherCategory = Category::create(['name' => 'MTB', 'slug' => 'mtb']);
+        $brand = Brand::create(['name' => 'Giant', 'slug' => 'giant']);
+        $base = ['category_id' => $category->id, 'brand_id' => $brand->id, 'base_price' => 1000, 'status' => 'active'];
+        $current = Product::create($base + ['name' => 'Escape', 'slug' => 'escape']);
+        $related = Product::create($base + ['name' => 'Talon', 'slug' => 'talon']);
+        Product::create(['category_id' => $otherCategory->id, 'status' => 'hidden'] + $base + ['name' => 'Hidden', 'slug' => 'hidden']);
+
+        $this->getJson("/api/v1/products/{$current->id}/related")
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $related->id);
+        $this->getJson('/api/v1/products/suggest?q=g')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/products/suggest?q=giant')->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonMissing(['slug' => 'hidden']);
+        $this->getJson('/api/v1/products?q=giant')->assertOk()->assertJsonCount(2, 'data');
+    }
+
     public function test_public_catalog_filters_featured_products(): void
     {
         $category = Category::create(['name' => 'Road', 'slug' => 'road']);

@@ -56,6 +56,14 @@ export const catalogRepository = {
     const { data } = await client.get(`/products/${encodeURIComponent(productSlug)}`)
     return mapProduct(unwrap(data))
   },
+  async getRelatedProducts(id) {
+    const { data } = await client.get('/products/' + encodeURIComponent(id) + '/related')
+    return list(unwrap(data)).map(mapProduct)
+  },
+  async getSuggestions(q) {
+    const { data } = await client.get('/products/suggest', { params: { q } })
+    return list(unwrap(data))
+  },
   getCategories: () => getOptions('/categories'),
   getBrands: () => getOptions('/brands'),
 }

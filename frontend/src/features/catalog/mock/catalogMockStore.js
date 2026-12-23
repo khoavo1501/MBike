@@ -77,7 +77,7 @@ export function createCatalogMockStore() {
   function productPage(params, internal = false) {
     let rows = products.filter((p) => (internal || p.status === 'active') &&
       (!internal || !params.get('status') || p.status === params.get('status')) &&
-      (!params.get('q') || (p.name + ' ' + (p.description || '')).toLowerCase().includes(params.get('q').toLowerCase())) &&
+      (!params.get('q') || (p.name + ' ' + (p.description || '') + ' ' + (brands.find((b) => b.id === p.brand_id)?.name || '')).toLowerCase().includes(params.get('q').toLowerCase())) &&
       (!params.get('category') || String(p.category_id) === params.get('category')) &&
       (!params.get('brand') || String(p.brand_id) === params.get('brand')) &&
       (!params.get('type') || p.bike_type === params.get('type')) &&
@@ -123,7 +123,29 @@ export function createCatalogMockStore() {
     }
     return deleting ? { message: 'Đã xóa.' } : item
   }
-  return { find, tree, tables, save, remove, productPage, relation, expanded }
+  function related(id) {
+    const current = find('products', id)
+    if (current.status !== 'active') throw new CatalogMockError('Không tìm thấy sản phẩm.', 404)
+    const rank = (p) => (p.category_id === current.category_id ? 0 : p.brand_id === current.brand_id ? 1 : 2)
+    return products.filter((p) => p.id !== current.id && p.status === 'active' &&
+      (p.category_id === current.category_id || p.brand_id === current.brand_id ||
+        (current.bike_type && p.bike_type === current.bike_type)))
+      .sort((a, b) => rank(a) - rank(b) ||
+        Number(b.brand_id === current.brand_id) - Number(a.brand_id === current.brand_id) || b.id - a.id)
+      .slice(0, 4).map(expanded)
+  }
+  function suggest(term) {
+    const q = (term || '').trim().toLowerCase()
+    if (q.length > 150) throw new CatalogMockError('Từ khóa quá dài.')
+    if (q.length < 2) return []
+    return products.filter((p) => p.status === 'active' &&
+      (p.name + ' ' + (brands.find((b) => b.id === p.brand_id)?.name || '')).toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id).slice(0, 6).map((p) => ({
+        id: p.id, name: p.name, slug: p.slug, brand: brands.find((b) => b.id === p.brand_id)?.name,
+        base_price: p.base_price, image: p.images.find((image) => image.is_primary)?.url || p.images[0]?.url || null,
+      }))
+  }
+  return { find, tree, tables, save, remove, productPage, relation, expanded, related, suggest }
 }
 
 export const catalogMockStore = createCatalogMockStore()

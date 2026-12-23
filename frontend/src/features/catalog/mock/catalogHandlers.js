@@ -38,6 +38,8 @@ export const catalogHandlers = [
     http.delete(new RegExp('/internal/' + table + '/\\d+$'), handle(({ request }) => store.remove(table, idFrom(request)))),
   ]),
   http.get(/\/products$/, handle(({ request }) => store.productPage(paramsOf(request)))),
+  http.get(/\/products\/suggest$/, handle(({ request }) => data(store.suggest(paramsOf(request).get('q'))))),
+  http.get(/\/products\/\d+\/related$/, handle(({ request }) => data(store.related(idFrom(request, 2))))),
   http.get(/\/products\/[^/]+$/, handle(({ request }) => {
     const slug = decodeURIComponent(idFrom(request))
     const product = store.tables.products.find((item) => item.slug === slug && item.status === 'active')

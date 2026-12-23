@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Minus, Plus, ShoppingBag, Star } from 'lucide-react'
 import ProductGallery from '../components/storefront/ProductGallery.jsx'
+import RelatedProducts from '../components/storefront/RelatedProducts.jsx'
 import VariantSelector from '../components/storefront/VariantSelector.jsx'
 import { catalogService } from '../services/repositories.js'
 import { mockRepository } from '../services/mock/repository.js'
@@ -105,5 +106,6 @@ function ProductContent({ product }) {
         </div>)}
       </dl> : <p className="mt-3 text-sm text-muted-foreground">Chưa có thông số kỹ thuật.</p>}
     </section>
+    <RelatedProducts productId={product.id} />
   </main>
 }
