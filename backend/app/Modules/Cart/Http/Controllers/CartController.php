@@ -15,7 +15,10 @@ class CartController extends Controller
 {
     public function show(Request $request): JsonResponse
     {
-        $cart = $this->cart($request)->load('items.variant.product');
+        $cart = $this->cart($request)->load([
+            'items.variant.product.brand',
+            'items.variant.product.images',
+        ]);
 
         return response()->json(['data' => $cart]);
     }
