@@ -1,7 +1,7 @@
 <?php
 
-use App\Modules\Catalog\Providers\CatalogServiceProvider;
 use App\Modules\Cart\Providers\CartServiceProvider;
+use App\Modules\Catalog\Providers\CatalogServiceProvider;
 use App\Modules\Chat\Providers\ChatServiceProvider;
 use App\Modules\Complaint\Providers\ComplaintServiceProvider;
 use App\Modules\Notify\Providers\NotifyServiceProvider;
