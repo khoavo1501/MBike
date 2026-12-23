@@ -48,7 +48,7 @@ class ProductController extends Controller
 
     public function internalShow(Product $product)
     {
-        return new ProductResource($product->load(['category', 'brand', 'images', 'variants' => fn ($q) => $q->withTrashed()->with('images')]));
+        return new ProductResource($product->load(['category', 'brand', 'images', 'variants' => fn ($q) => $q->with('images')]));
     }
 
     public function store(StoreProductRequest $request)
