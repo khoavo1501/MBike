@@ -375,6 +375,191 @@ paths:
         '200':
           description: Danh sách sản phẩm phân trang
 
+  /cart:
+    get:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Xem giỏ hàng hiện tại'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Giỏ hàng và các dòng hàng
+        '401':
+          description: Chưa đăng nhập
+    delete:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Xóa toàn bộ giỏ hàng'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Đã xóa giỏ hàng
+
+  /cart/items:
+    post:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Thêm biến thể vào giỏ hàng'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [variant_id, quantity]
+              properties:
+                variant_id: { type: integer }
+                quantity: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: Đã thêm biến thể
+        '422':
+          description: Dữ liệu không hợp lệ
+
+  /cart/items/{id}:
+    put:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Đổi số lượng dòng giỏ hàng'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Dòng hàng đã cập nhật
+        '404':
+          description: Không tìm thấy dòng thuộc giỏ của khách
+    delete:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Xóa dòng khỏi giỏ hàng'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Đã xóa dòng hàng
+
+  /cart/merge:
+    post:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Gộp giỏ local sau khi đăng nhập'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [variant_id, quantity]
+                    properties:
+                      variant_id: { type: integer }
+                      quantity: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Giỏ sau khi gộp
+
+  /cart/coupon:
+    post:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Áp coupon cho giỏ hàng'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string }
+      responses:
+        '200':
+          description: Coupon được áp dụng
+        '422':
+          description: Coupon không hợp lệ
+    delete:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Gỡ coupon khỏi giỏ'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Đã gỡ coupon
+
+  /wishlist:
+    get:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Danh sách sản phẩm yêu thích'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Danh sách yêu thích
+
+  /wishlist/{productId}:
+    post:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Thêm sản phẩm vào yêu thích'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: integer }
+      responses:
+        '201':
+          description: Đã thêm sản phẩm
+    delete:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Bỏ sản phẩm khỏi yêu thích'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Đã bỏ sản phẩm
+
   /checkout/quote:
     post:
       tags: [Cart & Order]

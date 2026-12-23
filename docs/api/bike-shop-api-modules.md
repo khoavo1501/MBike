@@ -201,6 +201,12 @@ Giỏ hàng của khách vãng lai lưu ở local (frontend); sau khi đăng nh�
 | POST | `/wishlist/{productId}` | Thêm vào yêu thích | User |
 | DELETE | `/wishlist/{productId}` | Bỏ yêu thích | User |
 
+### Cart & Wishlist API đã triển khai (P1)
+
+Các endpoint trên chạy dưới `/api/v1`, yêu cầu Sanctum và vai trò `customer`. `POST /cart/merge` nhận `items: [{variant_id, quantity}]`; biến thể không còn hoạt động/không hiển thị sẽ bị bỏ qua. Dòng trùng biến thể được cộng số lượng. Giá không được lưu trong `cart_items`; quote luôn đọc `sale_price ?? price` hiện tại từ `product_variants`.
+
+`POST /checkout/quote` nhận tùy chọn `coupon_code`, trả `items`, `subtotal`, `shipping_fee`, `discount_total`, `grand_total` và kết quả coupon. Phí vận chuyển hiện là 0 cho khung P1. Kiểm tra tồn kho khả dụng và reserve được tích hợp khi `InventoryService` của module Inventory sẵn sàng; không có số tồn kho giả trong Cart.
+
 ---
 
 ## 4. Order
