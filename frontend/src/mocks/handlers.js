@@ -44,13 +44,15 @@ const resource = (product) => ({
   bike_type: bikeTypeOf(product),
   brand: brands.find((item) => item.name === product.brand),
   category: categories.find((item) => item.name === product.type),
-  images: [{ url: product.image, is_primary: true }],
+  is_featured: product.featured,
+  images: [{ id: Number(product.id.replace('bike-', '')), url: product.image, is_primary: true, variant_id: null, sort_order: 0 }],
   avg_rating: product.rating,
   review_count: product.reviews,
   stock: product.stock,
   specs: product.specs,
   variants: product.variants.map((variant) => ({
     id: variant.id,
+    sku: `MOCK-${variant.id}`,
     frame_size: variant.size,
     color: variant.color,
     price: product.price,
@@ -162,12 +164,37 @@ export const handlers = [
           categories.find((item) => item.name === product.type)?.id === categoryId) &&
         (!params.has('type') || bikeTypeOf(product) === params.get('type')),
     )
+    result = result.filter((product) => {
+      const variants = product.variants.filter((variant) =>
+        (!params.has('frame_size') || variant.size === params.get('frame_size')) &&
+        (!params.has('color') || String(variant.color).toLowerCase().includes(params.get('color').toLowerCase())) &&
+        (!params.has('price_min') || product.price >= Number(params.get('price_min'))) &&
+        (!params.has('price_max') || product.price <= Number(params.get('price_max'))),
+      )
+      return variants.length > 0
+    })
     const sort = params.get('sort')
     if (sort === 'price_asc') result.sort((a, b) => a.price - b.price)
     if (sort === 'price_desc') result.sort((a, b) => b.price - a.price)
     if (sort === 'name_asc') result.sort((a, b) => a.name.localeCompare(b.name))
     if (sort === 'newest') result.reverse()
-    return HttpResponse.json({ data: result.map(resource) })
+    const perPage = Math.max(1, Math.min(100, Number(params.get('per_page')) || 20))
+    const page = Math.max(1, Number(params.get('page')) || 1)
+    const lastPage = Math.max(1, Math.ceil(result.length / perPage))
+    const pageUrl = (number) => {
+      const url = new URL(request.url)
+      url.searchParams.set('page', String(number))
+      return url.toString()
+    }
+    return HttpResponse.json({
+      data: result.slice((page - 1) * perPage, page * perPage).map(resource),
+      meta: { current_page: page, last_page: lastPage, per_page: perPage, total: result.length },
+      links: {
+        first: pageUrl(1), last: pageUrl(lastPage),
+        prev: page > 1 ? pageUrl(page - 1) : null,
+        next: page < lastPage ? pageUrl(page + 1) : null,
+      },
+    })
   }),
   http.get(/\/products\/([^/]+)$/, ({ request }) => {
     const slug = decodeURIComponent(new URL(request.url).pathname.split('/').at(-1))
