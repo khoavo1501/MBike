@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, Minus, Plus, ShieldCheck, ShoppingBag, Star, Truck } from 'lucide-react'
 import { catalogService } from '../services/repositories.js'
 import { mockRepository } from '../services/mock/repository.js'
-import { EmptyState, ErrorState, LoadingState } from '../components/AsyncState.jsx'
 
 const money = (n) =>
   new Intl.NumberFormat('vi-VN', {
@@ -15,16 +14,11 @@ export default function ProductDetailPage() {
   const { slug } = useParams()
   const [product, setProduct] = useState(null),
     [loading, setLoading] = useState(true),
-    [error, setError] = useState(''),
-    [reloadKey, setReloadKey] = useState(0),
     [variant, setVariant] = useState(0),
     [qty, setQty] = useState(1),
     [added, setAdded] = useState(false)
-  const retry = useCallback(() => setReloadKey((key) => key + 1), [])
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setError('')
     catalogService
       .getProduct(slug)
       .then((value) => {
@@ -34,10 +28,7 @@ export default function ProductDetailPage() {
         }
       })
       .catch(() => {
-        if (active) {
-          setProduct(null)
-          setError('Khong the tai thong tin san pham. Vui long thu lai.')
-        }
+        if (active) setProduct(null)
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -45,15 +36,16 @@ export default function ProductDetailPage() {
     return () => {
       active = false
     }
-  }, [slug, reloadKey])
-  if (loading) return <main className="mx-auto max-w-7xl px-4 py-12"><LoadingState message="Dang tai san pham..." /></main>
+  }, [slug])
+  if (loading) return <main className="mx-auto max-w-7xl px-4 py-20">Đang tải sản phẩm…</main>
   if (!product)
     return (
-      <main className="mx-auto max-w-7xl px-4 py-12">
-        {error ? <ErrorState message={error} onRetry={retry} /> : (
-          <EmptyState title="Khong tim thay san pham" description="San pham co the khong con kinh doanh hoac duong dan khong hop le." action={<Link className="text-primary underline" to="/products">Quay lai danh sach xe</Link>} />
-        )}
-      </main>
+      <div className="mx-auto max-w-7xl px-4 py-20">
+        Không tìm thấy sản phẩm.{' '}
+        <Link className="text-primary underline" to="/products">
+          Quay lại danh sách
+        </Link>
+      </div>
     )
   const selected = product.variants[variant]
   const add = () => {

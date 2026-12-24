@@ -19,33 +19,45 @@ export default function OperationsWorkspacePage({ resource, role }) {
   const isInventory = resource === 'inventory'
   const dashboardPath = `/${role}/dashboard`
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      if (isInventory) {
-        const stockRows = await Promise.all(products.map(async (product) => {
-          const stock = await InventoryService.getStock(product.id)
-          return { ...product, available: stock.available, reserved: stock.reserved }
-        }))
-        setRows(stockRows)
-      } else {
-        setRows(mockRepository.getOrders())
-      }
-    } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Kh\u00f4ng th\u1ec3 t\u1ea3i d\u1eef li\u1ec7u.')
-    } finally {
-      setLoading(false)
+  const fetchRows = useCallback(async () => {
+    if (isInventory) {
+      return Promise.all(products.map(async (product) => {
+        const stock = await InventoryService.getStock(product.id)
+        return { ...product, available: stock.available, reserved: stock.reserved }
+      }))
     }
+    return mockRepository.getOrders()
   }, [isInventory])
 
-  useEffect(() => { load() }, [load, reloadKey])
+  useEffect(() => {
+    let active = true
+    fetchRows().then(
+      (nextRows) => {
+        if (!active) return
+        setRows(nextRows)
+        setError('')
+        setLoading(false)
+      },
+      (err) => {
+        if (!active) return
+        setError(err.response?.data?.message || err.message || 'Kh\u00f4ng th\u1ec3 t\u1ea3i d\u1eef li\u1ec7u.')
+        setLoading(false)
+      },
+    )
+    return () => { active = false }
+  }, [fetchRows, reloadKey])
+
+  const reload = () => {
+    setLoading(true)
+    setError('')
+    setReloadKey((key) => key + 1)
+  }
 
   const updateOrder = async (order, status) => {
     setBusyId(order.id)
     try {
       mockRepository.updateOrderStatus(order.id, status)
-      await load()
+      reload()
     } catch (err) {
       setError(err.message || 'Kh\u00f4ng th\u1ec3 c\u1eadp nh\u1eadt \u0111\u01a1n h\u00e0ng.')
     } finally {
@@ -59,7 +71,7 @@ export default function OperationsWorkspacePage({ resource, role }) {
     setBusyId(product.id)
     try {
       await InventoryService.adjust(product.id, delta, '\u0110i\u1ec1u ch\u1ec9nh t\u1eeb portal demo')
-      await load()
+      reload()
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Kh\u00f4ng th\u1ec3 \u0111i\u1ec1u ch\u1ec9nh t\u1ed3n kho.')
     } finally {
@@ -81,7 +93,7 @@ export default function OperationsWorkspacePage({ resource, role }) {
           <h1 className="mt-2 text-xl font-semibold">{isInventory ? 'Qu\u1ea3n l\u00fd kho' : 'Qu\u1ea3n l\u00fd \u0111\u01a1n h\u00e0ng'}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{isInventory ? 'T\u1ed3n kho v\u00e0 s\u1ed1 l\u01b0\u1ee3ng \u0111ang \u0111\u01b0\u1ee3c \u0111\u1eb7t gi\u1eef' : 'Theo d\u00f5i v\u00e0 c\u1eadp nh\u1eadt \u0111\u01a1n h\u00e0ng demo'}</p>
         </div>
-        <button onClick={() => setReloadKey((key) => key + 1)} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-white px-3 text-sm font-medium">
+        <button onClick={reload} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-white px-3 text-sm font-medium">
           <RefreshCw className="size-4" />{'T\u1ea3i l\u1ea1i'}
         </button>
       </header>
@@ -92,7 +104,7 @@ export default function OperationsWorkspacePage({ resource, role }) {
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="T\u00ecm theo m\u00e3, t\u00ean xe ho\u1eb7c tr\u1ea1ng th\u00e1i" className="h-11 w-full text-sm outline-none" />
         </label>
         {loading ? <LoadingState message={isInventory ? '\u0110ang t\u1ea3i t\u1ed3n kho...' : '\u0110ang t\u1ea3i \u0111\u01a1n h\u00e0ng...'} /> : error ? (
-          <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />
+          <ErrorState message={error} onRetry={reload} />
         ) : visibleRows.length === 0 ? (
           <EmptyState icon={Package} title={isInventory ? 'Kh\u00f4ng c\u00f3 d\u1eef li\u1ec7u kho' : 'Ch\u01b0a c\u00f3 \u0111\u01a1n h\u00e0ng'} description="D\u1eef li\u1ec7u s\u1ebd hi\u1ec3n th\u1ecb t\u1ea1i \u0111\u00e2y khi c\u00f3 b\u1ea3n ghi ph\u00f9 h\u1ee3p." />
         ) : (
