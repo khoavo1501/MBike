@@ -20,4 +20,3 @@ class OrderStatusChanged
         public readonly string $toStatus,
     ) {}
 }
-

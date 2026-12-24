@@ -18,4 +18,3 @@ class OrderPlaced
         public readonly array $order,
     ) {}
 }
-

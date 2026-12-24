@@ -111,4 +111,3 @@ class NotifyEventsTest extends TestCase
         Mail::assertSent(ComplaintUpdatedMail::class, 2);
     }
 }
-

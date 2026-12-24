@@ -19,4 +19,3 @@ class ComplaintUpdated
         public readonly string $note = '',
     ) {}
 }
-
