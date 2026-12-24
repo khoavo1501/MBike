@@ -3,7 +3,14 @@
 namespace App\Modules\Notify\Providers;
 
 use App\Modules\Notify\Contracts\MailServiceInterface;
+use App\Modules\Notify\Events\ComplaintUpdated;
+use App\Modules\Notify\Events\OrderPlaced;
+use App\Modules\Notify\Events\OrderStatusChanged;
+use App\Modules\Notify\Listeners\SendComplaintUpdatedNotification;
+use App\Modules\Notify\Listeners\SendOrderPlacedNotification;
+use App\Modules\Notify\Listeners\SendOrderStatusChangedNotification;
 use App\Modules\Notify\Services\MailService;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,6 +24,10 @@ class NotifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');
+
+        Event::listen(OrderPlaced::class, SendOrderPlacedNotification::class);
+        Event::listen(OrderStatusChanged::class, SendOrderStatusChangedNotification::class);
+        Event::listen(ComplaintUpdated::class, SendComplaintUpdatedNotification::class);
 
         Route::prefix('api/v1')
             ->middleware('api')
