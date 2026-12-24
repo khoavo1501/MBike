@@ -31,30 +31,44 @@ class NotificationService
      */
     public function notifyOrderPlaced(int $userId, string $email, array $order): AppNotification
     {
-        $this->mailService->sendOrderConfirmation($email, $order);
+        if ($email !== '') {
+            $this->mailService->sendOrderConfirmation($email, $order);
+        }
 
         return $this->notifyUser(
             $userId,
             'order_status',
             'Đặt hàng thành công',
-            sprintf('Đơn hàng %s đã được ghi nhận và đang chờ xác nhận.', $order['code'] ?? '#'),
-            ['order_id' => $order['id'] ?? null, 'order_code' => $order['code'] ?? null]
+            sprintf('Đơn hàng %s đã được ghi nhận và đang chờ xác nhận.', $order['code'] ?? $order['order_code'] ?? '#'),
+            ['order_id' => $order['id'] ?? null, 'order_code' => $order['code'] ?? $order['order_code'] ?? null]
         );
     }
 
     /**
      * @param  array<string, mixed>  $order
      */
-    public function notifyOrderStatusChanged(int $userId, string $email, array $order, string $newStatus): AppNotification
-    {
-        $this->mailService->sendOrderStatusChanged($email, $order, $newStatus);
+    public function notifyOrderStatusChanged(
+        int $userId,
+        string $email,
+        array $order,
+        string $newStatus,
+        string $fromStatus = ''
+    ): AppNotification {
+        if ($email !== '') {
+            $this->mailService->sendOrderStatusChanged($email, $order, $fromStatus, $newStatus);
+        }
 
         return $this->notifyUser(
             $userId,
             'order_status',
             'Cập nhật trạng thái đơn hàng',
-            sprintf('Đơn hàng %s đã chuyển sang trạng thái: %s.', $order['code'] ?? '#', $newStatus),
-            ['order_id' => $order['id'] ?? null, 'order_code' => $order['code'] ?? null, 'status' => $newStatus]
+            sprintf('Đơn hàng %s đã chuyển sang trạng thái: %s.', $order['code'] ?? $order['order_code'] ?? '#', $newStatus),
+            [
+                'order_id' => $order['id'] ?? null,
+                'order_code' => $order['code'] ?? $order['order_code'] ?? null,
+                'from_status' => $fromStatus,
+                'status' => $newStatus,
+            ]
         );
     }
 
@@ -63,14 +77,22 @@ class NotificationService
      */
     public function notifyComplaintUpdated(int $userId, string $email, array $complaint, string $note = ''): AppNotification
     {
-        $this->mailService->sendComplaintUpdated($email, $complaint, $note);
+        $complaintData = $note !== '' ? [...$complaint, 'note' => $note] : $complaint;
+
+        if ($email !== '') {
+            $this->mailService->sendComplaintUpdated($email, $complaintData);
+        }
 
         return $this->notifyUser(
             $userId,
             'complaint_update',
             'Cập nhật khiếu nại',
             sprintf('Khiếu nại %s vừa có cập nhật mới.', $complaint['code'] ?? '#'),
-            ['complaint_id' => $complaint['id'] ?? null, 'complaint_code' => $complaint['code'] ?? null]
+            [
+                'complaint_id' => $complaint['id'] ?? null,
+                'complaint_code' => $complaint['code'] ?? null,
+                'status' => $complaint['status'] ?? null,
+            ]
         );
     }
 }
