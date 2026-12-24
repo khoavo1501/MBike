@@ -3,9 +3,11 @@
 namespace App\Modules\Complaint\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Complaint\Models\Complaint;
 use App\Modules\Complaint\Models\ComplaintAction;
 use App\Modules\Complaint\Models\ComplaintMessage;
+use App\Modules\Notify\Events\ComplaintUpdated;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -123,6 +125,7 @@ class ComplaintController extends Controller
         $complaint->update(['status' => $validated['status']]);
 
         $this->logAction($complaint->id, (int) $request->user()->id, 'status_change', $fromStatus, $validated['status'], $validated['note'] ?? null);
+        $this->dispatchComplaintUpdated($complaint->fresh(), $validated['note'] ?? '');
 
         return response()->json(['data' => $complaint->fresh()->load(['messages', 'actions'])]);
     }
@@ -149,6 +152,7 @@ class ComplaintController extends Controller
         ]);
 
         $this->logAction($complaint->id, (int) $request->user()->id, 'escalate', $fromStatus, 'escalated', $validated['note'] ?? null);
+        $this->dispatchComplaintUpdated($complaint->fresh(), $validated['note'] ?? '');
 
         return response()->json(['data' => $complaint->fresh()->load(['messages', 'actions'])]);
     }
@@ -170,6 +174,7 @@ class ComplaintController extends Controller
         ]);
 
         $this->logAction($complaint->id, (int) $request->user()->id, 'resolve', $fromStatus, $validated['status'], $validated['resolution']);
+        $this->dispatchComplaintUpdated($complaint->fresh(), $validated['resolution']);
 
         return response()->json(['data' => $complaint->fresh()->load(['messages', 'actions'])]);
     }
@@ -204,5 +209,24 @@ class ComplaintController extends Controller
             'note' => $note,
             'created_at' => now(),
         ]);
+    }
+
+    private function dispatchComplaintUpdated(Complaint $complaint, string $note = ''): void
+    {
+        $owner = User::query()->find($complaint->user_id);
+        if (! $owner) {
+            return;
+        }
+
+        ComplaintUpdated::dispatch(
+            (int) $owner->id,
+            (string) ($owner->email ?? ''),
+            [
+                'id' => $complaint->id,
+                'code' => $complaint->code,
+                'status' => $complaint->status,
+            ],
+            $note
+        );
     }
 }
