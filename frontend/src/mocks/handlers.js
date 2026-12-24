@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { mockInventoryStore } from '../features/inventory/mock/inventoryStore.js'
 import { promoHandlers } from '../features/promo/mock/promoHandlers.js'
-import { products } from '../data/products.js'
+import { catalogHandlers } from '../features/catalog/mock/catalogHandlers.js'
 
 const staffAccounts = {
   ad001: { role: 'admin', full_name: 'Nguyễn Minh Anh', password: 'Admin123!' },
@@ -22,42 +22,6 @@ let userSequence = 1,
   tokenSequence = 0
 const tokenFrom = (request) => request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
 const fail = (message, status = 400) => HttpResponse.json({ message }, { status })
-const brands = [...new Set(products.map((product) => product.brand))].map((name, index) => ({
-  id: index + 1,
-  name,
-  slug: name.toLowerCase(),
-}))
-const categories = ['Road', 'Mountain', 'Gravel', 'Hybrid'].map((name, index) => ({
-  id: index + 1,
-  name,
-  slug: name.toLowerCase(),
-}))
-// Same mapping as catalogRepository: UI label -> backend bike_type value
-const BIKE_TYPES = { Road: 'road', Mountain: 'mtb', Gravel: 'gravel', Hybrid: 'hybrid' }
-const bikeTypeOf = (product) => BIKE_TYPES[product.type] || product.type.toLowerCase()
-const resource = (product) => ({
-  id: Number(product.id.replace('bike-', '')),
-  slug: product.slug,
-  name: product.name,
-  description: product.description,
-  base_price: product.price,
-  bike_type: bikeTypeOf(product),
-  brand: brands.find((item) => item.name === product.brand),
-  category: categories.find((item) => item.name === product.type),
-  images: [{ url: product.image, is_primary: true }],
-  avg_rating: product.rating,
-  review_count: product.reviews,
-  stock: product.stock,
-  specs: product.specs,
-  variants: product.variants.map((variant) => ({
-    id: variant.id,
-    frame_size: variant.size,
-    color: variant.color,
-    price: product.price,
-    sale_price: null,
-  })),
-})
-
 export const handlers = [
   http.post(/\/internal\/auth\/login$/, async ({ request }) => {
     const { username, password } = await request.json()
@@ -148,36 +112,7 @@ export const handlers = [
     resetTokens.delete(reset_token)
     return HttpResponse.json({ message: 'Đã cập nhật mật khẩu.' })
   }),
-  http.get(/\/products$/, ({ request }) => {
-    const params = new URL(request.url).searchParams,
-      q = (params.get('q') || '').toLowerCase(),
-      brandId = Number(params.get('brand')),
-      categoryId = Number(params.get('category'))
-    let result = products.filter(
-      (product) =>
-        (!q || `${product.name} ${product.brand}`.toLowerCase().includes(q)) &&
-        (!params.has('brand') ||
-          brands.find((item) => item.name === product.brand)?.id === brandId) &&
-        (!params.has('category') ||
-          categories.find((item) => item.name === product.type)?.id === categoryId) &&
-        (!params.has('type') || bikeTypeOf(product) === params.get('type')),
-    )
-    const sort = params.get('sort')
-    if (sort === 'price_asc') result.sort((a, b) => a.price - b.price)
-    if (sort === 'price_desc') result.sort((a, b) => b.price - a.price)
-    if (sort === 'name_asc') result.sort((a, b) => a.name.localeCompare(b.name))
-    if (sort === 'newest') result.reverse()
-    return HttpResponse.json({ data: result.map(resource) })
-  }),
-  http.get(/\/products\/([^/]+)$/, ({ request }) => {
-    const slug = decodeURIComponent(new URL(request.url).pathname.split('/').at(-1))
-    const product = products.find((item) => item.slug === slug)
-    return product
-      ? HttpResponse.json({ data: resource(product) })
-      : fail('Không tìm thấy sản phẩm.', 404)
-  }),
-  http.get(/\/categories$/, () => HttpResponse.json({ data: categories })),
-  http.get(/\/brands$/, () => HttpResponse.json({ data: brands })),
+  ...catalogHandlers,
   http.get(/\/inventory\/([^/]+)$/, ({ request }) => {
     const id = decodeURIComponent(new URL(request.url).pathname.split('/').at(-1)),
       stock = mockInventoryStore.getStock(id)

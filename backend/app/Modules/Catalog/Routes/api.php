@@ -6,6 +6,8 @@ use App\Modules\Catalog\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('products', [ProductController::class, 'index']);
+Route::get('products/suggest', [ProductController::class, 'suggest']);
+Route::get('products/{id}/related', [ProductController::class, 'related'])->whereNumber('id');
 Route::get('products/{slug}', [ProductController::class, 'show'])->where('slug', '[A-Za-z0-9-]+');
 Route::get('categories', [CategoryController::class, 'index']);
 Route::get('brands', [BrandController::class, 'index']);

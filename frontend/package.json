@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
+    "test:catalog": "node --test tests/catalog*.test.js",
     "format": "prettier --write ."
   },
   "dependencies": {

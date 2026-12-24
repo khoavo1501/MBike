@@ -82,6 +82,10 @@ class CatalogFeatureTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'data');
 
+        $this->getJson('/api/v1/products?price_max=1200')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+
         $this->getJson('/api/v1/products?frame_size=L&color=blue')
             ->assertOk()
             ->assertJsonCount(1, 'data')
@@ -117,6 +121,42 @@ class CatalogFeatureTest extends TestCase
 
         $this->getJson('/api/v1/products/secret-bike')->assertNotFound();
         $this->getJson('/api/v1/products')->assertJsonMissing(['slug' => 'secret-bike']);
+    }
+
+    public function test_related_products_and_search_suggestions(): void
+    {
+        $category = Category::create(['name' => 'Road', 'slug' => 'road']);
+        $otherCategory = Category::create(['name' => 'MTB', 'slug' => 'mtb']);
+        $brand = Brand::create(['name' => 'Giant', 'slug' => 'giant']);
+        $base = ['category_id' => $category->id, 'brand_id' => $brand->id, 'base_price' => 1000, 'status' => 'active'];
+        $current = Product::create($base + ['name' => 'Escape', 'slug' => 'escape']);
+        $related = Product::create($base + ['name' => 'Talon', 'slug' => 'talon']);
+        Product::create(['category_id' => $otherCategory->id, 'status' => 'hidden'] + $base + ['name' => 'Hidden', 'slug' => 'hidden']);
+
+        $this->getJson("/api/v1/products/{$current->id}/related")
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $related->id);
+        $this->getJson('/api/v1/products/suggest?q=g')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/products/suggest?q=giant')->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonMissing(['slug' => 'hidden']);
+        $this->getJson('/api/v1/products?q=giant')->assertOk()->assertJsonCount(2, 'data');
+    }
+
+    public function test_public_catalog_filters_featured_products(): void
+    {
+        $category = Category::create(['name' => 'Road', 'slug' => 'road']);
+        $brand = Brand::create(['name' => 'Giant', 'slug' => 'giant']);
+        $base = ['category_id' => $category->id, 'brand_id' => $brand->id, 'base_price' => 1000];
+        Product::create($base + ['name' => 'Featured', 'slug' => 'featured', 'status' => 'active', 'is_featured' => true]);
+        Product::create($base + ['name' => 'Regular', 'slug' => 'regular', 'status' => 'active', 'is_featured' => false]);
+        Product::create($base + ['name' => 'Hidden', 'slug' => 'hidden', 'status' => 'hidden', 'is_featured' => true]);
+
+        $this->getJson('/api/v1/products?is_featured=1&per_page=4')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', 'featured');
+        $this->getJson('/api/v1/products?is_featured=0')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', 'regular');
+        $this->getJson('/api/v1/products')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/products?is_featured=invalid')
+            ->assertUnprocessable()->assertJsonValidationErrors(['is_featured']);
     }
 
     public function test_internal_catalog_endpoints_require_auth_and_roles(): void

@@ -20,6 +20,9 @@ import PublicContentPage from './features/promo/pages/PublicContentPage.jsx'
 import ContactPage from './features/promo/pages/ContactPage.jsx'
 import ManagerBannersPage from './features/promo/pages/ManagerBannersPage.jsx'
 import ManagerContentPage from './features/promo/pages/ManagerContentPage.jsx'
+import ManagerProductsPage from './features/catalog/pages/ManagerProductsPage.jsx'
+import ManagerProductFormPage from './features/catalog/pages/ManagerProductFormPage.jsx'
+import ManagerTaxonomyPage from './features/catalog/pages/ManagerTaxonomyPage.jsx'
 const admin = [
   'dashboard',
   'accounts',
@@ -36,11 +39,6 @@ const admin = [
 ]
 const manager = [
   'dashboard',
-  'products',
-  'products/create',
-  'products/:id',
-  'categories',
-  'brands',
   'orders',
   'orders/:id',
   'special-approvals',
@@ -127,6 +125,11 @@ export const router = createBrowserRouter([
     children: [
       { path: '/manager/banners', element: <ManagerBannersPage /> },
       { path: '/manager/content', element: <ManagerContentPage /> },
+      { path: '/manager/products', element: <ManagerProductsPage /> },
+      { path: '/manager/products/create', element: <ManagerProductFormPage /> },
+      { path: '/manager/products/:id', element: <ManagerProductFormPage /> },
+      { path: '/manager/categories', element: <ManagerTaxonomyPage resource="categories" /> },
+      { path: '/manager/brands', element: <ManagerTaxonomyPage resource="brands" /> },
       ...portalRoutes('/manager', manager),
     ],
   },
