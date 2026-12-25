@@ -107,6 +107,78 @@ class InternalAuthService
         );
     }
 
+    public function changePassword(
+        User $user,
+        string $currentPassword,
+        string $newPassword,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): void {
+        if ($user->password === null || ! Hash::check($currentPassword, $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => ['Mật khẩu hiện tại không chính xác.'],
+            ]);
+        }
+
+        $user->forceFill([
+            'password' => $newPassword,
+            'must_change_password' => false,
+            'failed_login_count' => 0,
+            'locked_until' => null,
+        ])->save();
+
+        $currentTokenId = $user->currentAccessToken()?->id;
+
+        if ($currentTokenId !== null) {
+            $user->tokens()->where('id', '!=', $currentTokenId)->delete();
+        }
+
+        $this->auditLogService->record(
+            actor: $user,
+            action: 'internal_change_password',
+            targetType: 'users',
+            targetId: $user->id,
+            ipAddress: $ipAddress,
+            userAgent: $userAgent,
+        );
+    }
+
+    /**
+     * @param  array{full_name: string, phone?: string|null}  $data
+     */
+    public function updateProfile(
+        User $user,
+        array $data,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): User {
+        $oldValues = [
+            'full_name' => $user->full_name,
+            'phone' => $user->phone,
+        ];
+
+        $user->forceFill([
+            'full_name' => $data['full_name'],
+            'phone' => $data['phone'] ?? null,
+        ])->save();
+
+        $this->auditLogService->record(
+            actor: $user,
+            action: 'internal_update_profile',
+            targetType: 'users',
+            targetId: $user->id,
+            oldValues: $oldValues,
+            newValues: [
+                'full_name' => $user->full_name,
+                'phone' => $user->phone,
+            ],
+            ipAddress: $ipAddress,
+            userAgent: $userAgent,
+        );
+
+        return $user->load(['roles', 'staffProfile']);
+    }
+
     private function recordFailedLoginAttempt(User $user): void
     {
         $attempts = $user->failed_login_count + 1;

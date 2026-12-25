@@ -64,7 +64,14 @@ Route::prefix('internal')->group(function () {
     Route::middleware(['auth:sanctum', 'internal'])->group(function () {
         Route::post('/auth/logout', [InternalAuthController::class, 'logout'])
             ->name('internal.auth.logout');
+        Route::post('/auth/change-password', [InternalAuthController::class, 'changePassword'])
+            ->name('internal.auth.change-password');
         Route::get('/me', [InternalAuthController::class, 'me'])
             ->name('internal.me');
+
+        Route::middleware('password.changed')->group(function () {
+            Route::put('/me', [InternalAuthController::class, 'updateMe'])
+                ->name('internal.me.update');
+        });
     });
 });
