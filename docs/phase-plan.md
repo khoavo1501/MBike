@@ -93,11 +93,13 @@ Mỗi người làm **cả API và giao diện** của service mình: BE đặt 
 | Hà | Banner + trang nội dung (FAQ, bảo hành, đổi trả): API công khai + CRUD; UI quản lý banner/trang nội dung (Manager); cập nhật Swagger/docs/api cùng PR | 🟡 |
 
 **Cổng P1 (22/12)**
-- [ ] Đăng ký/đăng nhập khách và nội bộ chạy, phân quyền đúng
-- [ ] Duyệt/lọc/tìm/xem chi tiết sản phẩm với dữ liệu thật
-- [ ] Manager CRUD được sản phẩm
-- [ ] Seed ≥ 80 sản phẩm
-- [ ] Base FE + design system đã dùng chung, UI các service chạy trên đó
+- [x] Đăng ký/đăng nhập khách và nội bộ chạy, phân quyền đúng — đạt phần cốt lõi; đã bù nợ Account qua PR #14 (merge `develop` 25/12). Còn nợ: nối Google OAuth FE khi có credentials
+- [x] Duyệt/lọc/tìm/xem chi tiết sản phẩm với dữ liệu thật
+- [x] Manager CRUD được sản phẩm
+- [x] Seed ≥ 80 sản phẩm (95 sản phẩm, 388 biến thể)
+- [x] Base FE + design system đã dùng chung, UI các service chạy trên đó
+
+> **Ghi chú P1 (cập nhật 25/12):** 4/5 cổng đạt đầy đủ, cổng 1 đạt phần cốt lõi; P1 trễ 2 ngày so với mốc 22/12. Nợ còn lại chuyển sang P2: nối Google OAuth FE (chờ credentials), bổ sung test Cart/Wishlist/Checkout quote, áp dụng đúng quy trình review + Squash merge cho toàn bộ PR P2.
 
 ---
 
