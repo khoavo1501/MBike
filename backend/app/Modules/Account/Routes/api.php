@@ -2,6 +2,7 @@
 
 use App\Modules\Account\Enums\SocialProvider;
 use App\Modules\Account\Http\Controllers\AuthController;
+use App\Modules\Account\Http\Controllers\EmailVerificationController;
 use App\Modules\Account\Http\Controllers\InternalAuthController;
 use App\Modules\Account\Http\Controllers\PasswordResetController;
 use App\Modules\Account\Http\Controllers\SocialAuthController;
@@ -11,6 +12,14 @@ Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register'])
         ->middleware('throttle:10,1')
         ->name('auth.register');
+
+    Route::post('/verify-email', [EmailVerificationController::class, 'verify'])
+        ->middleware('throttle:10,1')
+        ->name('auth.verify-email');
+
+    Route::post('/resend-verification', [EmailVerificationController::class, 'resend'])
+        ->middleware('throttle:5,1')
+        ->name('auth.resend-verification');
 
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:10,1')
