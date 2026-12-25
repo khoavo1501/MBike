@@ -23,6 +23,10 @@ import ManagerContentPage from './features/promo/pages/ManagerContentPage.jsx'
 import ManagerProductsPage from './features/catalog/pages/ManagerProductsPage.jsx'
 import ManagerProductFormPage from './features/catalog/pages/ManagerProductFormPage.jsx'
 import ManagerTaxonomyPage from './features/catalog/pages/ManagerTaxonomyPage.jsx'
+import VerifyEmailPage from './features/account/pages/VerifyEmailPage.jsx'
+import SocialCallbackPage from './features/account/pages/SocialCallbackPage.jsx'
+import InternalChangePasswordPage from './features/account/pages/InternalChangePasswordPage.jsx'
+
 const admin = [
   'dashboard',
   'accounts',
@@ -90,9 +94,11 @@ const storefrontChildren = [
   { path: '/login', element: <LoginPage /> },
   { path: '/internal/login', element: <LoginPage internal /> },
   { path: '/register', element: <RegisterPage /> },
+  { path: '/verify-email', element: <VerifyEmailPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/verify-otp', element: <VerifyOtpPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
+  { path: '/auth/social/callback', element: <SocialCallbackPage /> },
   { path: '/403', element: <ForbiddenPage /> },
   { path: '/wishlist', element: <AccountPage /> },
   { path: '/about', element: <PublicContentPage fixedSlug="about" /> },
@@ -118,6 +124,10 @@ export const router = createBrowserRouter([
   {
     element: <RouteGuard roles={['customer']} />,
     children: customerPaths.map((path) => ({ path, element: <AccountPage /> })),
+  },
+  {
+    element: <RouteGuard roles={['staff', 'manager', 'admin']} />,
+    children: [{ path: '/internal/change-password', element: <InternalChangePasswordPage /> }],
   },
   { element: <RouteGuard roles={['admin']} />, children: portalRoutes('/admin', admin) },
   {
