@@ -56,16 +56,19 @@ Route::prefix('auth')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me'])->name('auth.me');
-    Route::put('/me', [ProfileController::class, 'update'])->name('me.update');
-    Route::put('/me/password', [ProfileController::class, 'changePassword'])->name('me.password');
-    Route::post('/me/avatar', [ProfileController::class, 'uploadAvatar'])->name('me.avatar');
 
-    Route::prefix('me/addresses')->group(function () {
-        Route::get('/', [AddressController::class, 'index'])->name('me.addresses.index');
-        Route::post('/', [AddressController::class, 'store'])->name('me.addresses.store');
-        Route::put('/{id}', [AddressController::class, 'update'])->whereNumber('id')->name('me.addresses.update');
-        Route::delete('/{id}', [AddressController::class, 'destroy'])->whereNumber('id')->name('me.addresses.destroy');
-        Route::patch('/{id}/default', [AddressController::class, 'setDefault'])->whereNumber('id')->name('me.addresses.default');
+    Route::middleware('role:customer')->group(function () {
+        Route::put('/me', [ProfileController::class, 'update'])->name('me.update');
+        Route::put('/me/password', [ProfileController::class, 'changePassword'])->name('me.password');
+        Route::post('/me/avatar', [ProfileController::class, 'uploadAvatar'])->name('me.avatar');
+
+        Route::prefix('me/addresses')->group(function () {
+            Route::get('/', [AddressController::class, 'index'])->name('me.addresses.index');
+            Route::post('/', [AddressController::class, 'store'])->name('me.addresses.store');
+            Route::put('/{id}', [AddressController::class, 'update'])->whereNumber('id')->name('me.addresses.update');
+            Route::delete('/{id}', [AddressController::class, 'destroy'])->whereNumber('id')->name('me.addresses.destroy');
+            Route::patch('/{id}/default', [AddressController::class, 'setDefault'])->whereNumber('id')->name('me.addresses.default');
+        });
     });
 });
 
@@ -81,10 +84,7 @@ Route::prefix('internal')->group(function () {
             ->name('internal.auth.change-password');
         Route::get('/me', [InternalAuthController::class, 'me'])
             ->name('internal.me');
-
-        Route::middleware('password.changed')->group(function () {
-            Route::put('/me', [InternalAuthController::class, 'updateMe'])
-                ->name('internal.me.update');
-        });
+        Route::put('/me', [InternalAuthController::class, 'updateMe'])
+            ->name('internal.me.update');
     });
 });

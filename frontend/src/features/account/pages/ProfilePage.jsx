@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore.js'
 import { accountApi, extractApiError } from '../api/accountApi.js'
 import AddressBookPanel from '../components/AddressBookPanel.jsx'
@@ -7,11 +7,17 @@ import '../styles/account.css'
 
 export default function ProfilePage() {
   const location = useLocation()
+  const navigate = useNavigate()
   const token = useAuthStore((s) => s.token)
   const storedUser = useAuthStore((s) => s.user)
   const setAuth = useAuthStore((s) => s.setAuth)
 
-  const [activeTab, setActiveTab] = useState('profile')
+  const activeTab = location.pathname.endsWith('/addresses')
+    ? 'addresses'
+    : location.pathname.endsWith('/security')
+      ? 'password'
+      : 'profile'
+
   const [user, setUser] = useState(storedUser)
   const [fullName, setFullName] = useState(storedUser?.full_name || '')
   const [phone, setPhone] = useState(storedUser?.phone || '')
@@ -24,6 +30,22 @@ export default function ProfilePage() {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+
+  const selectTab = (tab) => {
+    const target =
+      tab === 'addresses'
+        ? '/account/addresses'
+        : tab === 'password'
+          ? '/account/security'
+          : '/account/profile'
+
+    setError('')
+    setNotice('')
+
+    if (location.pathname !== target) {
+      navigate(target)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -142,6 +164,9 @@ export default function ProfilePage() {
     <section className="card stack account-card account-card--wide">
       <div className="account-links">
         <div>
+          <Link to="/account" className="account-link">
+            ← Về tổng quan tài khoản
+          </Link>
           <h1>Tài khoản của tôi</h1>
           <p className="muted">Quản lý thông tin cá nhân, bảo mật và sổ địa chỉ giao hàng.</p>
         </div>
@@ -156,33 +181,21 @@ export default function ProfilePage() {
         <button
           type="button"
           className={`account-tab ${activeTab === 'profile' ? 'account-tab--active' : ''}`}
-          onClick={() => {
-            setActiveTab('profile')
-            setError('')
-            setNotice('')
-          }}
+          onClick={() => selectTab('profile')}
         >
           Hồ sơ cá nhân
         </button>
         <button
           type="button"
           className={`account-tab ${activeTab === 'password' ? 'account-tab--active' : ''}`}
-          onClick={() => {
-            setActiveTab('password')
-            setError('')
-            setNotice('')
-          }}
+          onClick={() => selectTab('password')}
         >
           Đổi mật khẩu
         </button>
         <button
           type="button"
           className={`account-tab ${activeTab === 'addresses' ? 'account-tab--active' : ''}`}
-          onClick={() => {
-            setActiveTab('addresses')
-            setError('')
-            setNotice('')
-          }}
+          onClick={() => selectTab('addresses')}
         >
           Sổ địa chỉ
         </button>

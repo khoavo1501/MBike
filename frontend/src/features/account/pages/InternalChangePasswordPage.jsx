@@ -5,9 +5,9 @@ import { accountApi, extractApiError } from '../api/accountApi.js'
 import '../styles/account.css'
 
 function getPortalHomeByRole(role) {
-  if (role === 'admin') return '/admin'
-  if (role === 'manager') return '/manager'
-  if (role === 'staff') return '/staff'
+  if (role === 'admin') return '/admin/dashboard'
+  if (role === 'manager') return '/manager/dashboard'
+  if (role === 'staff') return '/staff/dashboard'
   return '/'
 }
 

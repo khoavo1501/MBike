@@ -33,10 +33,18 @@ class InternalAccountFlowTest extends TestCase
         $token = $staff->createToken('internal-auth', ['internal'])->plainTextToken;
 
         $this->withToken($token)
+            ->getJson('/api/v1/internal/me')
+            ->assertOk();
+
+        $this->withToken($token)
             ->putJson('/api/v1/internal/me', [
                 'full_name' => 'Staff Updated',
                 'phone' => '0911222333',
             ])
+            ->assertForbidden();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/internal/products')
             ->assertForbidden();
 
         $this->withToken($token)
@@ -62,10 +70,42 @@ class InternalAccountFlowTest extends TestCase
             ->assertJsonPath('data.full_name', 'Staff Updated')
             ->assertJsonPath('data.phone', '0911222333');
 
+        $this->withToken($token)
+            ->getJson('/api/v1/internal/products')
+            ->assertOk();
+
         $this->assertDatabaseHas('audit_logs', [
             'actor_id' => $staff->id,
             'action' => 'internal_update_profile',
         ]);
+    }
+
+    public function test_internal_user_cannot_use_customer_profile_or_address_routes(): void
+    {
+        $staff = User::factory()->create([
+            'username' => 'st050',
+            'email' => null,
+            'password' => 'Secret123!',
+            'must_change_password' => false,
+        ]);
+        $staff->assignRole(RoleName::Staff->value);
+
+        $token = $staff->createToken('internal-auth', ['internal'])->plainTextToken;
+
+        $this->withToken($token)
+            ->putJson('/api/v1/me', [
+                'full_name' => 'Staff Updated',
+                'phone' => '0911222333',
+            ])
+            ->assertForbidden();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/me/addresses')
+            ->assertForbidden();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/me')
+            ->assertOk();
     }
 
     public function test_username_generator_increments_and_never_reuses_soft_deleted_usernames(): void

@@ -30,6 +30,18 @@ class EnsureInternalUser
             ], 403);
         }
 
+        $canChangePassword = $request->routeIs(
+            'internal.auth.logout',
+            'internal.auth.change-password',
+            'internal.me',
+        );
+
+        if ($user->must_change_password && ! $canChangePassword) {
+            return response()->json([
+                'message' => 'Bạn cần đổi mật khẩu ở lần đăng nhập đầu tiên trước khi tiếp tục.',
+            ], 403);
+        }
+
         return $next($request);
     }
 }

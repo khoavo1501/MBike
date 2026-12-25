@@ -36,7 +36,7 @@ export default function VerifyEmailPage() {
         })
       }
 
-      navigate(token ? '/account' : '/login', {
+      navigate(token ? '/account/profile' : '/login', {
         replace: true,
         state: { notice: 'Xác thực email thành công!' },
       })
@@ -111,7 +111,7 @@ export default function VerifyEmailPage() {
         <button type="button" className="btn" onClick={handleResend} disabled={resending}>
           {resending ? 'Đang gửi...' : 'Gửi lại mã'}
         </button>
-        <Link to={token ? '/account' : '/login'} className="account-link">
+        <Link to={token ? '/account/profile' : '/login'} className="account-link">
           {token ? 'Về trang hồ sơ' : 'Quay lại đăng nhập'}
         </Link>
       </div>

@@ -6,14 +6,11 @@ import ProductsPage from './pages/ProductsPage.jsx'
 import ProductDetailPage from './pages/ProductDetailPage.jsx'
 import CartPage from './pages/CartPage.jsx'
 import CheckoutPage from './pages/CheckoutPage.jsx'
-import LoginPage from './features/auth/pages/LoginPage.jsx'
 import AccountPage from './pages/AccountPage.jsx'
 import PortalPage from './pages/PortalPage.jsx'
 import PosPage from './pages/PosPage.jsx'
 import ForbiddenPage from './pages/ForbiddenPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
-import RegisterPage from './features/auth/pages/RegisterPage.jsx'
-import ForgotPasswordPage from './features/auth/pages/ForgotPasswordPage.jsx'
 import VerifyOtpPage from './features/auth/pages/VerifyOtpPage.jsx'
 import ResetPasswordPage from './features/auth/pages/ResetPasswordPage.jsx'
 import PublicContentPage from './features/promo/pages/PublicContentPage.jsx'
@@ -23,9 +20,14 @@ import ManagerContentPage from './features/promo/pages/ManagerContentPage.jsx'
 import ManagerProductsPage from './features/catalog/pages/ManagerProductsPage.jsx'
 import ManagerProductFormPage from './features/catalog/pages/ManagerProductFormPage.jsx'
 import ManagerTaxonomyPage from './features/catalog/pages/ManagerTaxonomyPage.jsx'
+import CustomerLoginPage from './features/account/pages/CustomerLoginPage.jsx'
+import InternalLoginPage from './features/account/pages/InternalLoginPage.jsx'
+import RegisterPage from './features/account/pages/RegisterPage.jsx'
+import ForgotPasswordPage from './features/account/pages/ForgotPasswordPage.jsx'
 import VerifyEmailPage from './features/account/pages/VerifyEmailPage.jsx'
 import SocialCallbackPage from './features/account/pages/SocialCallbackPage.jsx'
 import InternalChangePasswordPage from './features/account/pages/InternalChangePasswordPage.jsx'
+import ProfilePage from './features/account/pages/ProfilePage.jsx'
 
 const admin = [
   'dashboard',
@@ -91,8 +93,8 @@ const storefrontChildren = [
   { path: '/cart', element: <CartPage /> },
   { path: '/checkout', element: <CheckoutPage /> },
   { path: '/checkout/success', element: <AccountPage /> },
-  { path: '/login', element: <LoginPage /> },
-  { path: '/internal/login', element: <LoginPage internal /> },
+  { path: '/login', element: <CustomerLoginPage /> },
+  { path: '/internal/login', element: <InternalLoginPage /> },
   { path: '/register', element: <RegisterPage /> },
   { path: '/verify-email', element: <VerifyEmailPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
@@ -108,8 +110,6 @@ const storefrontChildren = [
 ]
 const customerPaths = [
   '/account',
-  '/account/profile',
-  '/account/addresses',
   '/account/orders',
   '/account/orders/:id',
   '/account/wishlist',
@@ -117,13 +117,16 @@ const customerPaths = [
   '/account/complaints',
   '/account/complaints/:id',
   '/account/notifications',
-  '/account/security',
 ]
+const customerProfilePaths = ['/account/profile', '/account/addresses', '/account/security']
 export const router = createBrowserRouter([
   { element: <StorefrontLayout />, children: storefrontChildren },
   {
     element: <RouteGuard roles={['customer']} />,
-    children: customerPaths.map((path) => ({ path, element: <AccountPage /> })),
+    children: [
+      ...customerPaths.map((path) => ({ path, element: <AccountPage /> })),
+      ...customerProfilePaths.map((path) => ({ path, element: <ProfilePage /> })),
+    ],
   },
   {
     element: <RouteGuard roles={['staff', 'manager', 'admin']} />,
