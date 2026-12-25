@@ -15,6 +15,7 @@ const money = (value) =>
 
 const menu = [
   [UserRound, 'Tổng quan', '/account'],
+  [UserRound, 'Hồ sơ cá nhân', '/account/profile'],
   [PackageCheck, 'Đơn hàng', '/account/orders'],
   [MapPin, 'Địa chỉ', '/account/addresses'],
   [Heart, 'Yêu thích', '/account/wishlist'],

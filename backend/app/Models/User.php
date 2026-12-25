@@ -108,4 +108,16 @@ class User extends Authenticatable
     {
         return ! $this->isInternal() && $this->hasRole(RoleName::Customer->value);
     }
+
+    public function primaryRole(): ?RoleName
+    {
+        $roleName = $this->roles->first()?->name ?? $this->getRoleNames()->first();
+
+        return is_string($roleName) ? RoleName::tryFrom($roleName) : null;
+    }
+
+    public function roleLevel(): int
+    {
+        return $this->primaryRole()?->level() ?? PHP_INT_MAX;
+    }
 }

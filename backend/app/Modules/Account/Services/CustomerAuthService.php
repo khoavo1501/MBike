@@ -19,6 +19,10 @@ class CustomerAuthService
 
     public const TOKEN_NAME = 'customer-auth';
 
+    public function __construct(
+        private readonly EmailVerificationService $emailVerificationService,
+    ) {}
+
     /**
      * @param  array{full_name: string, email: string, password: string, phone?: string|null}  $data
      * @return array{user: User, token: string, token_type: string}
@@ -46,6 +50,8 @@ class CustomerAuthService
 
             return $user;
         });
+
+        $this->emailVerificationService->sendCode($user, ignoreErrors: true);
 
         $token = $user->createToken(self::TOKEN_NAME, ['customer'])->plainTextToken;
 
@@ -104,6 +110,8 @@ class CustomerAuthService
             'locked_until' => null,
             'last_login_at' => now(),
         ])->save();
+
+        $this->emailVerificationService->sendCode($user, ignoreErrors: true);
 
         $token = $user->createToken(self::TOKEN_NAME, ['customer'])->plainTextToken;
 

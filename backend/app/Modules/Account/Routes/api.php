@@ -1,9 +1,12 @@
 <?php
 
 use App\Modules\Account\Enums\SocialProvider;
+use App\Modules\Account\Http\Controllers\AddressController;
 use App\Modules\Account\Http\Controllers\AuthController;
+use App\Modules\Account\Http\Controllers\EmailVerificationController;
 use App\Modules\Account\Http\Controllers\InternalAuthController;
 use App\Modules\Account\Http\Controllers\PasswordResetController;
+use App\Modules\Account\Http\Controllers\ProfileController;
 use App\Modules\Account\Http\Controllers\SocialAuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -11,6 +14,14 @@ Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register'])
         ->middleware('throttle:10,1')
         ->name('auth.register');
+
+    Route::post('/verify-email', [EmailVerificationController::class, 'verify'])
+        ->middleware('throttle:10,1')
+        ->name('auth.verify-email');
+
+    Route::post('/resend-verification', [EmailVerificationController::class, 'resend'])
+        ->middleware('throttle:5,1')
+        ->name('auth.resend-verification');
 
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:10,1')
@@ -45,6 +56,20 @@ Route::prefix('auth')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me'])->name('auth.me');
+
+    Route::middleware('role:customer')->group(function () {
+        Route::put('/me', [ProfileController::class, 'update'])->name('me.update');
+        Route::put('/me/password', [ProfileController::class, 'changePassword'])->name('me.password');
+        Route::post('/me/avatar', [ProfileController::class, 'uploadAvatar'])->name('me.avatar');
+
+        Route::prefix('me/addresses')->group(function () {
+            Route::get('/', [AddressController::class, 'index'])->name('me.addresses.index');
+            Route::post('/', [AddressController::class, 'store'])->name('me.addresses.store');
+            Route::put('/{id}', [AddressController::class, 'update'])->whereNumber('id')->name('me.addresses.update');
+            Route::delete('/{id}', [AddressController::class, 'destroy'])->whereNumber('id')->name('me.addresses.destroy');
+            Route::patch('/{id}/default', [AddressController::class, 'setDefault'])->whereNumber('id')->name('me.addresses.default');
+        });
+    });
 });
 
 Route::prefix('internal')->group(function () {
@@ -55,7 +80,11 @@ Route::prefix('internal')->group(function () {
     Route::middleware(['auth:sanctum', 'internal'])->group(function () {
         Route::post('/auth/logout', [InternalAuthController::class, 'logout'])
             ->name('internal.auth.logout');
+        Route::post('/auth/change-password', [InternalAuthController::class, 'changePassword'])
+            ->name('internal.auth.change-password');
         Route::get('/me', [InternalAuthController::class, 'me'])
             ->name('internal.me');
+        Route::put('/me', [InternalAuthController::class, 'updateMe'])
+            ->name('internal.me.update');
     });
 });

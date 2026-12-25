@@ -3,7 +3,9 @@
 namespace App\Modules\Account\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Account\Http\Requests\InternalChangePasswordRequest;
 use App\Modules\Account\Http\Requests\InternalLoginRequest;
+use App\Modules\Account\Http\Requests\InternalUpdateProfileRequest;
 use App\Modules\Account\Http\Resources\UserResource;
 use App\Modules\Account\Services\InternalAuthService;
 use Illuminate\Http\JsonResponse;
@@ -49,5 +51,32 @@ class InternalAuthController extends Controller
         $user = $request->user()->load(['roles', 'staffProfile']);
 
         return $this->success(new UserResource($user));
+    }
+
+    public function changePassword(InternalChangePasswordRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+
+        $this->internalAuthService->changePassword(
+            $request->user(),
+            $data['current_password'],
+            $data['password'],
+            $request->ip(),
+            $request->userAgent(),
+        );
+
+        return $this->success(null, 'Đổi mật khẩu thành công.');
+    }
+
+    public function updateMe(InternalUpdateProfileRequest $request): JsonResponse
+    {
+        $user = $this->internalAuthService->updateProfile(
+            $request->user(),
+            $request->validated(),
+            $request->ip(),
+            $request->userAgent(),
+        );
+
+        return $this->success(new UserResource($user), 'Cập nhật thông tin cá nhân thành công.');
     }
 }
