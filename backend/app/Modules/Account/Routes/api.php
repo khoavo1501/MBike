@@ -5,6 +5,7 @@ use App\Modules\Account\Http\Controllers\AuthController;
 use App\Modules\Account\Http\Controllers\EmailVerificationController;
 use App\Modules\Account\Http\Controllers\InternalAuthController;
 use App\Modules\Account\Http\Controllers\PasswordResetController;
+use App\Modules\Account\Http\Controllers\ProfileController;
 use App\Modules\Account\Http\Controllers\SocialAuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -54,6 +55,9 @@ Route::prefix('auth')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me'])->name('auth.me');
+    Route::put('/me', [ProfileController::class, 'update'])->name('me.update');
+    Route::put('/me/password', [ProfileController::class, 'changePassword'])->name('me.password');
+    Route::post('/me/avatar', [ProfileController::class, 'uploadAvatar'])->name('me.avatar');
 });
 
 Route::prefix('internal')->group(function () {
