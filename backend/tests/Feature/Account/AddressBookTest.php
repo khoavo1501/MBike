@@ -77,6 +77,8 @@ class AddressBookTest extends TestCase
             ->assertCreated()
             ->json('data.id');
 
+        $this->app['auth']->forgetGuards();
+
         $this->withToken($otherToken)
             ->putJson("/api/v1/me/addresses/{$addressId}", $this->payload('Hacker'))
             ->assertNotFound();
