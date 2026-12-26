@@ -22,9 +22,11 @@ class ChatMessageController extends Controller
 
         $messages = ChatMessage::query()
             ->where('session_id', $session->id)
-            ->orderBy('id')
+            ->orderByDesc('id')
             ->limit(200)
-            ->get();
+            ->get()
+            ->reverse()
+            ->values();
 
         return ChatMessageResource::collection($messages);
     }
@@ -63,7 +65,7 @@ class ChatMessageController extends Controller
 
         $token = $request->header('X-Chat-Token') ?? $request->input('guest_token');
 
-        if ($session->guest_token !== null && is_string($token) && $token !== '' && hash_equals($session->guest_token, $token)) {
+        if ($session->guest_token !== null && is_string($token) && $token !== '' && hash_equals($session->guest_token, hash('sha256', $token))) {
             return;
         }
 

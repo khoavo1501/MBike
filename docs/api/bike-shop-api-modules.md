@@ -381,7 +381,7 @@ Trạng thái: `Mới → Đã nhận → Đang xử lý → Đã giải quyết
 
 **Đã triển khai ở P2 (27/12):**
 
-- Tạo phiên: khách nhận `data.token` (64 ký tự, lưu localStorage phía FE) và gửi kèm header `X-Chat-Token` (hoặc field `guest_token`) cho các request sau; user đã đăng nhập dùng Bearer Sanctum, phiên gắn `user_id`. Sai token/không phải chủ phiên trả `403`; phiên không tồn tại trả `404`; phiên đã đóng trả `422`.
+- Tạo phiên: khách nhận `data.token` (64 ký tự, lưu localStorage phía FE) và gửi kèm header `X-Chat-Token` (hoặc field `guest_token`) cho các request sau; server chỉ lưu hash SHA-256 của token trong `chat_sessions.guest_token`. User đã đăng nhập dùng Bearer Sanctum, phiên gắn `user_id`. Sai token/không phải chủ phiên trả `403`; phiên không tồn tại trả `404`; phiên đã đóng trả `422`. Lịch sử trả tối đa 200 tin nhắn mới nhất (sắp theo thời gian tăng dần).
 - `reply.sources[]` gồm `chunk_id`, `document_id`, `title`, `source_type`, `product_id`, `slug`, `base_price`, `score` (cosine).
 - Khi thiếu `AI_API_KEY` hoặc AI lỗi/quá tải: API vẫn trả `201` với câu trả lời dự phòng trích từ chunk tìm được và `is_unanswered=true`; không có chunk đạt `min_score` thì trả lời chưa tìm thấy thông tin và không gọi LLM.
 - Giới hạn tốc độ: tạo phiên 20/phút, gửi tin 30/phút, đọc lịch sử 60/phút.

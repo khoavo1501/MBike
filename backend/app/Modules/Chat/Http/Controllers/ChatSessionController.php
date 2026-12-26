@@ -18,7 +18,8 @@ class ChatSessionController extends Controller
 
         $session = ChatSession::query()->create([
             'user_id' => $user?->id,
-            'guest_token' => $token,
+            // Chỉ lưu hash SHA-256 của token phiên khách, không lưu token gốc.
+            'guest_token' => $token === null ? null : hash('sha256', $token),
             'status' => 'bot',
             'created_at' => now(),
         ]);

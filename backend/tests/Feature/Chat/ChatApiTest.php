@@ -51,9 +51,10 @@ class ChatApiTest extends TestCase
         $this->assertDatabaseHas('chat_sessions', [
             'id' => $sessionId,
             'user_id' => null,
-            'guest_token' => $token,
+            'guest_token' => hash('sha256', $token),
             'status' => 'bot',
         ]);
+        $this->assertDatabaseMissing('chat_sessions', ['guest_token' => $token]);
 
         $this->postJson(
             "/api/v1/chat/sessions/{$sessionId}/messages",

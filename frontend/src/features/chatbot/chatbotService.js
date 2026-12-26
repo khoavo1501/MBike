@@ -1,7 +1,8 @@
 import client from '../../api/client.js'
 
 const STORAGE_KEY = 'mbike.chat.session'
-const MESSAGE_TIMEOUT = 45000
+// Lớn hơn AI_TIMEOUT backend (45s) cộng thời gian tạo embedding câu hỏi để FE không cắt ngang khi máy chủ còn đang xử lý.
+const MESSAGE_TIMEOUT = 65000
 
 const formatTime = (value) => {
   const date = value ? new Date(value) : new Date()
