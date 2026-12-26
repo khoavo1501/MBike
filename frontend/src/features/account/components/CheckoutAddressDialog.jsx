@@ -13,7 +13,6 @@ const emptyAddress = {
   receiver_name: '',
   receiver_phone: '',
   province: '',
-  district: '',
   ward: '',
   street: '',
   is_default: false,
@@ -39,7 +38,6 @@ export default function CheckoutAddressDialog({
             receiver_name: address.receiver_name || '',
             receiver_phone: address.receiver_phone || '',
             province: address.province || '',
-            district: address.district || '',
             ward: address.ward || '',
             street: address.street || '',
             is_default: Boolean(address.is_default),
@@ -55,7 +53,7 @@ export default function CheckoutAddressDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto rounded-2xl p-6 sm:max-w-4xl sm:p-8">
         <DialogHeader>
           <DialogTitle>{isEditing ? 'Sửa địa chỉ giao hàng' : 'Thêm địa chỉ giao hàng'}</DialogTitle>
           <DialogDescription>Nhập thông tin người nhận và địa chỉ giao hàng.</DialogDescription>
