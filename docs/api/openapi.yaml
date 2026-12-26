@@ -340,6 +340,389 @@ paths:
         '403':
           description: Không có quyền truy cập cổng nội bộ
 
+  /internal/staff-accounts:
+    get:
+      tags: [Account]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Danh sách tài khoản nội bộ (Manager chỉ thấy Staff của mình)'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+        - in: query
+          name: role
+          schema:
+            type: string
+            enum: [admin, manager, staff]
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, locked]
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Danh sách tài khoản nội bộ phân trang
+        '403':
+          description: Không đủ quyền
+    post:
+      tags: [Account]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Tạo tài khoản nội bộ (Manager chỉ tạo được Staff)'
+      description: |
+        Trả về `username` và `temporary_password` một lần; lần đăng nhập đầu bắt buộc đổi mật khẩu.
+        Admin có thể gán `manager_id` (Manager trực tiếp) cho Staff; Manager tạo Staff thì Manager đó tự là người quản lý.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name, role]
+              properties:
+                full_name:
+                  type: string
+                  example: Nguyễn Văn B
+                phone:
+                  type: string
+                  nullable: true
+                  example: '0912345678'
+                role:
+                  type: string
+                  enum: [manager, staff]
+                manager_id:
+                  type: integer
+                  nullable: true
+      responses:
+        '201':
+          description: Đã tạo tài khoản (kèm temporary_password)
+        '403':
+          description: Không đủ quyền
+        '422':
+          description: Dữ liệu không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /internal/staff-accounts/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Account]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Chi tiết tài khoản nội bộ'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Chi tiết tài khoản
+        '403':
+          description: Không đủ quyền
+        '404':
+          description: Không tìm thấy tài khoản
+    put:
+      tags: [Account]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Cập nhật họ tên, SĐT (Admin: thêm vai trò và Manager trực tiếp)'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name]
+              properties:
+                full_name:
+                  type: string
+                phone:
+                  type: string
+                  nullable: true
+                role:
+                  type: string
+                  enum: [manager, staff]
+                manager_id:
+                  type: integer
+                  nullable: true
+      responses:
+        '200':
+          description: Đã cập nhật tài khoản
+        '403':
+          description: Không đủ quyền
+        '422':
+          description: Dữ liệu không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Account]
+      x-roles: [Admin]
+      summary: '[Admin] Xóa mềm tài khoản nội bộ (username không tái sử dụng)'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Đã xóa mềm tài khoản
+        '403':
+          description: Không đủ quyền
+
+  /internal/staff-accounts/{id}/reset-password:
+    post:
+      tags: [Account]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Đặt lại mật khẩu tạm, buộc đổi mật khẩu ở lần đăng nhập sau'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Mật khẩu tạm mới (chỉ trả một lần) và thu hồi token cũ
+        '403':
+          description: Không đủ quyền
+
+  /internal/staff-accounts/{id}/status:
+    patch:
+      tags: [Account]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Khóa/mở khóa tài khoản nội bộ'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [active, locked]
+      responses:
+        '200':
+          description: Đã cập nhật trạng thái
+        '403':
+          description: Không đủ quyền
+        '422':
+          description: Dữ liệu không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /internal/customers:
+    get:
+      tags: [Account]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Danh sách khách hàng (tìm kiếm, lọc trạng thái)'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, locked, pending_verification]
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Danh sách khách hàng phân trang
+        '403':
+          description: Không đủ quyền
+
+  /internal/customers/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Account]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Chi tiết khách hàng (kèm danh sách địa chỉ)'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Chi tiết khách hàng
+        '403':
+          description: Không đủ quyền
+        '404':
+          description: Không tìm thấy khách hàng
+    put:
+      tags: [Account]
+      x-roles: [Admin]
+      summary: '[Admin] Cập nhật thông tin khách hàng'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name]
+              properties:
+                full_name:
+                  type: string
+                phone:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: Đã cập nhật khách hàng
+        '403':
+          description: Không đủ quyền
+        '422':
+          description: Dữ liệu không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Account]
+      x-roles: [Admin]
+      summary: '[Admin] Xóa mềm tài khoản khách hàng'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Đã xóa mềm khách hàng
+        '403':
+          description: Không đủ quyền
+
+  /internal/customers/{id}/status:
+    patch:
+      tags: [Account]
+      x-roles: [Admin]
+      summary: '[Admin] Khóa/mở khóa tài khoản khách hàng'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [active, locked]
+      responses:
+        '200':
+          description: Đã cập nhật trạng thái
+        '403':
+          description: Không đủ quyền
+        '422':
+          description: Dữ liệu không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /internal/audit-logs:
+    get:
+      tags: [Account]
+      x-roles: [Admin]
+      summary: '[Admin] Nhật ký thao tác tài khoản (lọc theo người thao tác, hành động, thời gian)'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: actor_id
+          schema:
+            type: integer
+        - in: query
+          name: action
+          schema:
+            type: string
+        - in: query
+          name: target_type
+          schema:
+            type: string
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: q
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Danh sách audit log phân trang
+        '403':
+          description: Không đủ quyền
+
   /products:
     get:
       tags: [Catalog]

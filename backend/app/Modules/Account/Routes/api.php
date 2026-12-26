@@ -2,12 +2,15 @@
 
 use App\Modules\Account\Enums\SocialProvider;
 use App\Modules\Account\Http\Controllers\AddressController;
+use App\Modules\Account\Http\Controllers\AuditLogController;
 use App\Modules\Account\Http\Controllers\AuthController;
+use App\Modules\Account\Http\Controllers\CustomerManagementController;
 use App\Modules\Account\Http\Controllers\EmailVerificationController;
 use App\Modules\Account\Http\Controllers\InternalAuthController;
 use App\Modules\Account\Http\Controllers\PasswordResetController;
 use App\Modules\Account\Http\Controllers\ProfileController;
 use App\Modules\Account\Http\Controllers\SocialAuthController;
+use App\Modules\Account\Http\Controllers\StaffAccountController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
@@ -86,5 +89,56 @@ Route::prefix('internal')->group(function () {
             ->name('internal.me');
         Route::put('/me', [InternalAuthController::class, 'updateMe'])
             ->name('internal.me.update');
+
+        Route::prefix('staff-accounts')
+            ->middleware('role:admin|manager')
+            ->group(function () {
+                Route::get('/', [StaffAccountController::class, 'index'])
+                    ->name('internal.staff-accounts.index');
+                Route::post('/', [StaffAccountController::class, 'store'])
+                    ->name('internal.staff-accounts.store');
+                Route::get('/{id}', [StaffAccountController::class, 'show'])
+                    ->whereNumber('id')
+                    ->name('internal.staff-accounts.show');
+                Route::put('/{id}', [StaffAccountController::class, 'update'])
+                    ->whereNumber('id')
+                    ->name('internal.staff-accounts.update');
+                Route::post('/{id}/reset-password', [StaffAccountController::class, 'resetPassword'])
+                    ->whereNumber('id')
+                    ->name('internal.staff-accounts.reset-password');
+                Route::patch('/{id}/status', [StaffAccountController::class, 'updateStatus'])
+                    ->whereNumber('id')
+                    ->name('internal.staff-accounts.status');
+                Route::delete('/{id}', [StaffAccountController::class, 'destroy'])
+                    ->whereNumber('id')
+                    ->middleware('role:admin')
+                    ->name('internal.staff-accounts.destroy');
+            });
+
+        Route::prefix('customers')
+            ->middleware('role:admin|manager')
+            ->group(function () {
+                Route::get('/', [CustomerManagementController::class, 'index'])
+                    ->name('internal.customers.index');
+                Route::get('/{id}', [CustomerManagementController::class, 'show'])
+                    ->whereNumber('id')
+                    ->name('internal.customers.show');
+
+                Route::middleware('role:admin')->group(function () {
+                    Route::put('/{id}', [CustomerManagementController::class, 'update'])
+                        ->whereNumber('id')
+                        ->name('internal.customers.update');
+                    Route::patch('/{id}/status', [CustomerManagementController::class, 'updateStatus'])
+                        ->whereNumber('id')
+                        ->name('internal.customers.status');
+                    Route::delete('/{id}', [CustomerManagementController::class, 'destroy'])
+                        ->whereNumber('id')
+                        ->name('internal.customers.destroy');
+                });
+            });
+
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])
+            ->middleware('role:admin')
+            ->name('internal.audit-logs.index');
     });
 });

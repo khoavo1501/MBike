@@ -58,4 +58,27 @@ export const accountApi = {
     client.post('/internal/auth/change-password', payload).then((r) => r.data),
   internalMe: () => client.get('/internal/me').then((r) => r.data),
   internalUpdateMe: (payload) => client.put('/internal/me', payload).then((r) => r.data),
+
+  listStaffAccounts: (params) =>
+    client.get('/internal/staff-accounts', { params }).then((r) => r.data),
+  createStaffAccount: (payload) =>
+    client.post('/internal/staff-accounts', payload).then((r) => r.data),
+  updateStaffAccount: (id, payload) =>
+    client.put(`/internal/staff-accounts/${id}`, payload).then((r) => r.data),
+  resetStaffPassword: (id) =>
+    client.post(`/internal/staff-accounts/${id}/reset-password`).then((r) => r.data),
+  updateStaffStatus: (id, status) =>
+    client.patch(`/internal/staff-accounts/${id}/status`, { status }).then((r) => r.data),
+  deleteStaffAccount: (id) =>
+    client.delete(`/internal/staff-accounts/${id}`).then((r) => r.data),
+
+  listCustomers: (params) => client.get('/internal/customers', { params }).then((r) => r.data),
+  getCustomer: (id) => client.get(`/internal/customers/${id}`).then((r) => r.data),
+  updateCustomer: (id, payload) =>
+    client.put(`/internal/customers/${id}`, payload).then((r) => r.data),
+  updateCustomerStatus: (id, status) =>
+    client.patch(`/internal/customers/${id}/status`, { status }).then((r) => r.data),
+  deleteCustomer: (id) => client.delete(`/internal/customers/${id}`).then((r) => r.data),
+
+  listAuditLogs: (params) => client.get('/internal/audit-logs', { params }).then((r) => r.data),
 }
