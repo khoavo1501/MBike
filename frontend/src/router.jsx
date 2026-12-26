@@ -28,14 +28,15 @@ import VerifyEmailPage from './features/account/pages/VerifyEmailPage.jsx'
 import SocialCallbackPage from './features/account/pages/SocialCallbackPage.jsx'
 import InternalChangePasswordPage from './features/account/pages/InternalChangePasswordPage.jsx'
 import ProfilePage from './features/account/pages/ProfilePage.jsx'
+import StaffAccountsPage from './features/account/pages/StaffAccountsPage.jsx'
+import CustomersPage from './features/account/pages/CustomersPage.jsx'
+import AuditLogsPage from './features/account/pages/AuditLogsPage.jsx'
 
 const admin = [
   'dashboard',
   'accounts',
   'accounts/staff',
-  'accounts/staff/:id',
   'accounts/customers',
-  'accounts/customers/:id',
   'reports',
   'reports/:id',
   'audit-logs',
@@ -132,10 +133,20 @@ export const router = createBrowserRouter([
     element: <RouteGuard roles={['staff', 'manager', 'admin']} />,
     children: [{ path: '/internal/change-password', element: <InternalChangePasswordPage /> }],
   },
-  { element: <RouteGuard roles={['admin']} />, children: portalRoutes('/admin', admin) },
+  {
+    element: <RouteGuard roles={['admin']} />,
+    children: [
+      { path: '/admin/accounts', element: <StaffAccountsPage /> },
+      { path: '/admin/accounts/staff', element: <StaffAccountsPage /> },
+      { path: '/admin/accounts/customers', element: <CustomersPage /> },
+      { path: '/admin/audit-logs', element: <AuditLogsPage /> },
+      ...portalRoutes('/admin', admin),
+    ],
+  },
   {
     element: <RouteGuard roles={['manager']} />,
     children: [
+      { path: '/manager/staff', element: <StaffAccountsPage /> },
       { path: '/manager/banners', element: <ManagerBannersPage /> },
       { path: '/manager/content', element: <ManagerContentPage /> },
       { path: '/manager/products', element: <ManagerProductsPage /> },
