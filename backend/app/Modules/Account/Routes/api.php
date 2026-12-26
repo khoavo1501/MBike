@@ -3,6 +3,7 @@
 use App\Modules\Account\Enums\SocialProvider;
 use App\Modules\Account\Http\Controllers\AddressController;
 use App\Modules\Account\Http\Controllers\AuthController;
+use App\Modules\Account\Http\Controllers\CustomerManagementController;
 use App\Modules\Account\Http\Controllers\EmailVerificationController;
 use App\Modules\Account\Http\Controllers\InternalAuthController;
 use App\Modules\Account\Http\Controllers\PasswordResetController;
@@ -111,6 +112,28 @@ Route::prefix('internal')->group(function () {
                     ->whereNumber('id')
                     ->middleware('role:admin')
                     ->name('internal.staff-accounts.destroy');
+            });
+
+        Route::prefix('customers')
+            ->middleware('role:admin|manager')
+            ->group(function () {
+                Route::get('/', [CustomerManagementController::class, 'index'])
+                    ->name('internal.customers.index');
+                Route::get('/{id}', [CustomerManagementController::class, 'show'])
+                    ->whereNumber('id')
+                    ->name('internal.customers.show');
+
+                Route::middleware('role:admin')->group(function () {
+                    Route::put('/{id}', [CustomerManagementController::class, 'update'])
+                        ->whereNumber('id')
+                        ->name('internal.customers.update');
+                    Route::patch('/{id}/status', [CustomerManagementController::class, 'updateStatus'])
+                        ->whereNumber('id')
+                        ->name('internal.customers.status');
+                    Route::delete('/{id}', [CustomerManagementController::class, 'destroy'])
+                        ->whereNumber('id')
+                        ->name('internal.customers.destroy');
+                });
             });
     });
 });
