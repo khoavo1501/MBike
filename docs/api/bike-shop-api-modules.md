@@ -374,10 +374,18 @@ Trạng thái: `Mới → Đã nhận → Đang xử lý → Đã giải quyết
 
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
-| POST | `/chat/sessions` | Tạo phiên chat | Public |
-| POST | `/chat/sessions/{id}/messages` | Gửi tin; server truy xuất RAG (top-k từ pgvector), gọi AI API, trả lời (hỗ trợ stream SSE) | Public |
-| GET | `/chat/sessions/{id}/messages` | Lịch sử phiên | Public (theo token phiên) |
-| POST | `/chat/sessions/{id}/handoff` | Chuyển sang nhân viên khi bot không trả lời được | User |
+| POST | `/chat/sessions` | Tạo phiên chat (`data.id`, `data.status`, `data.token` cho khách) | Public |
+| POST | `/chat/sessions/{id}/messages` | Gửi tin `{ "content": "..." }`; server truy xuất RAG (top-k từ pgvector), gọi AI API, trả `user_message` + `reply` kèm `sources`, `is_unanswered` (chưa stream) | Public (token phiên hoặc Bearer chủ phiên) |
+| GET | `/chat/sessions/{id}/messages` | Lịch sử phiên (sắp theo thời gian) | Public (token phiên hoặc Bearer chủ phiên) |
+| POST | `/chat/sessions/{id}/handoff` | Chuyển sang nhân viên khi bot không trả lời được (P3) | User |
+
+**Đã triển khai ở P2 (27/12):**
+
+- Tạo phiên: khách nhận `data.token` (64 ký tự, lưu localStorage phía FE) và gửi kèm header `X-Chat-Token` (hoặc field `guest_token`) cho các request sau; user đã đăng nhập dùng Bearer Sanctum, phiên gắn `user_id`. Sai token/không phải chủ phiên trả `403`; phiên không tồn tại trả `404`; phiên đã đóng trả `422`.
+- `reply.sources[]` gồm `chunk_id`, `document_id`, `title`, `source_type`, `product_id`, `slug`, `base_price`, `score` (cosine).
+- Khi thiếu `AI_API_KEY` hoặc AI lỗi/quá tải: API vẫn trả `201` với câu trả lời dự phòng trích từ chunk tìm được và `is_unanswered=true`; không có chunk đạt `min_score` thì trả lời chưa tìm thấy thông tin và không gọi LLM.
+- Giới hạn tốc độ: tạo phiên 20/phút, gửi tin 30/phút, đọc lịch sử 60/phút.
+- Trang test FE: `/chat-test` (gọi API thật, hiển thị nguồn truy xuất và điểm cosine); widget chatbot ở Storefront dùng cùng API.
 
 ### 10.2. Chat với nhân viên
 
@@ -403,6 +411,13 @@ Tin nhắn realtime dùng WebSocket (Laravel Reverb hoặc Pusher). Các endpoin
 | GET | `/internal/knowledge/unanswered` | Câu hỏi bot không trả lời được hoặc bị đánh giá sai | Manager |
 
 **Pipeline RAG (job nội bộ):** đồng bộ dữ liệu sản phẩm và tài liệu tri thức → chia đoạn (chunking) → tạo embedding → lưu `knowledge_chunks` (pgvector) → khi có câu hỏi: embedding câu hỏi → truy xuất top-k → ghép ngữ cảnh → gọi AI API.
+
+- Lệnh đồng bộ (chạy qua `docker compose exec backend php artisan ...`):
+  - `knowledge:sync-pages`: chuẩn hóa trang `pages` (hoặc file dự phòng) thành `knowledge_documents`.
+  - `knowledge:sync-products {--force}`: sản phẩm `active` → `knowledge_documents` (`source_type=product`), sản phẩm ẩn/xóa → `archived`; chia đoạn + embedding `RETRIEVAL_DOCUMENT` (1536 chiều).
+  - `knowledge:reindex {--source=product|faq|policy|manual} {--force}`: chia đoạn + embedding lại cho tài liệu đang `active`.
+- Cấu hình `backend/.env`: `AI_API_KEY`, `AI_CHAT_MODEL=gemini-3.5-flash-lite`, `AI_EMBEDDING_MODEL=gemini-embedding-001`, `AI_EMBEDDING_DIMENSIONS=1536`, `AI_CHAT_TOP_K=5`, `AI_CHAT_MIN_SCORE=0.15`, `AI_CHAT_HISTORY_LIMIT=8`, `AI_EMBEDDING_BATCH_SIZE=12`, `AI_EMBEDDING_BATCH_DELAY_MS=20000` (free tier Gemini giới hạn token/phút nên batch nhỏ và nghỉ giữa các batch để tránh HTTP 429).
+- Truy xuất dùng pgvector (`<=>` cosine, index HNSW) trên PostgreSQL; test SQLite dùng fallback cosine trong PHP.
 
 ---
 

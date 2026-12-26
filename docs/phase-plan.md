@@ -117,7 +117,7 @@ Mỗi người làm **cả API và giao diện** của service mình: BE đặt 
 **Cổng P2 (27/12, tag `v0.1.0`)**
 - [ ] Khách đăng ký → xem sản phẩm → giỏ → đặt COD → Staff xác nhận và đổi trạng thái → khách xem timeline
 - [ ] Tồn kho giữ/trừ/hoàn đúng
-- [ ] Chatbot trả lời được câu hỏi sản phẩm qua API
+- [x] Chatbot trả lời được câu hỏi sản phẩm qua API
 - [ ] UI mua hàng và xử lý đơn chạy trên base FE
 
 ---

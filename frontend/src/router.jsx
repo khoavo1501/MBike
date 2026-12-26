@@ -28,6 +28,7 @@ import VerifyEmailPage from './features/account/pages/VerifyEmailPage.jsx'
 import SocialCallbackPage from './features/account/pages/SocialCallbackPage.jsx'
 import InternalChangePasswordPage from './features/account/pages/InternalChangePasswordPage.jsx'
 import ProfilePage from './features/account/pages/ProfilePage.jsx'
+import ChatTestPage from './features/chatbot/pages/ChatTestPage.jsx'
 
 const admin = [
   'dashboard',
@@ -107,6 +108,7 @@ const storefrontChildren = [
   { path: '/contact', element: <ContactPage /> },
   { path: '/faq', element: <PublicContentPage fixedSlug="faq" /> },
   { path: '/policies/:slug', element: <PublicContentPage /> },
+  { path: '/chat-test', element: <ChatTestPage /> },
 ]
 const customerPaths = [
   '/account',

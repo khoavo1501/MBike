@@ -27,6 +27,8 @@ tags:
     description: Đánh giá sản phẩm, khiếu nại và báo cáo vi phạm (Hà)
   - name: Statistics & Export
     description: Thống kê và xuất dữ liệu CSV/Excel (Hà)
+  - name: Chatbot / RAG
+    description: Phiên chat, tin nhắn và trả lời câu hỏi sản phẩm dựa trên kho tri thức (Khoa)
 
 components:
   securitySchemes:
@@ -1472,3 +1474,91 @@ paths:
           description: Không đủ quyền
         '422':
           description: Loại dữ liệu xuất không hợp lệ
+
+  /chat/sessions:
+    post:
+      tags: [Chatbot / RAG]
+      summary: '[Public] Tạo phiên chat (khách vãng lai hoặc user đã đăng nhập)'
+      description: |
+        Khách vãng lai nhận `data.token` (64 ký tự) để gửi kèm header `X-Chat-Token` cho các request sau.
+        User đã đăng nhập (Bearer Sanctum, không bắt buộc) được gắn `user_id` vào phiên và không nhận token.
+      responses:
+        '201':
+          description: Phiên chat vừa tạo
+          content:
+            application/json:
+              example:
+                data:
+                  id: 1
+                  status: bot
+                  token: 64-char-random-token
+                  created_at: '2026-12-27T09:00:00+00:00'
+        '429':
+          description: Gửi quá nhiều yêu cầu (20/phút)
+
+  /chat/sessions/{id}/messages:
+    get:
+      tags: [Chatbot / RAG]
+      summary: '[Public] Lịch sử tin nhắn của phiên chat'
+      description: Truy cập bằng `X-Chat-Token` của khách hoặc Bearer của chủ phiên đã đăng nhập.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: header
+          name: X-Chat-Token
+          required: false
+          schema:
+            type: string
+          description: Token phiên trả về khi tạo phiên khách (hoặc field `guest_token`)
+      responses:
+        '200':
+          description: Danh sách tin nhắn (user/bot) kèm `sources` và `is_unanswered`
+        '403':
+          description: Sai token phiên hoặc không phải chủ phiên
+        '404':
+          description: Không tìm thấy phiên
+    post:
+      tags: [Chatbot / RAG]
+      summary: '[Public] Gửi tin nhắn, nhận câu trả lời RAG (chưa stream)'
+      description: |
+        Server tạo embedding câu hỏi → truy xuất top-k chunk pgvector → ghép ngữ cảnh → gọi `AI_CHAT_MODEL`.
+        Nếu AI lỗi hoặc thiếu key, trả lời dự phòng trích từ chunk tìm được (`is_unanswered=true`);
+        nếu không có chunk đạt `min_score`, trả lời chưa tìm thấy thông tin và không gọi LLM.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: header
+          name: X-Chat-Token
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                  example: Tư vấn xe đạp địa hình dưới 6 triệu
+      responses:
+        '201':
+          description: Tin nhắn người dùng (`user_message`) và câu trả lời (`reply` có `content`, `sources`, `is_unanswered`)
+        '403':
+          description: Sai token phiên hoặc không phải chủ phiên
+        '404':
+          description: Không tìm thấy phiên
+        '422':
+          description: Nội dung trống/quá 2000 ký tự hoặc phiên đã đóng
+        '429':
+          description: Gửi quá nhiều yêu cầu (30/phút)
