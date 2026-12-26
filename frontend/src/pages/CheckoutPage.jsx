@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
   Check,
   CreditCard,
+  ChevronDown,
   MapPin,
   PackageCheck,
-  Pencil,
   Plus,
   ShoppingBag,
   Truck,
-  X,
 } from 'lucide-react'
 import { cartService } from '../services/cartService.js'
 import { useAuthStore } from '../store/authStore.js'
+import { accountApi, extractApiError } from '../features/account/api/accountApi.js'
+import CheckoutAddressDialog from '../features/account/components/CheckoutAddressDialog.jsx'
 
 const money = (value) =>
   new Intl.NumberFormat('vi-VN', {
@@ -23,29 +24,20 @@ const money = (value) =>
   }).format(value)
 
 export default function CheckoutPage() {
-  const user = useAuthStore((state) => state.user)
+  const token = useAuthStore((state) => state.token)
+  const role = useAuthStore((state) => state.role)
+  const navigate = useNavigate()
+  const location = useLocation()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
-  const [addresses, setAddresses] = useState([
-    {
-      id: 'home',
-      label: 'Nhà riêng',
-      receiver: user?.full_name || '',
-      phone: user?.phone || '',
-      address: '12 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
-    },
-    {
-      id: 'office',
-      label: 'Cơ quan',
-      receiver: user?.full_name || '',
-      phone: user?.phone || '',
-      address: '85 Lê Lợi, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh',
-    },
-  ])
-  const [selectedAddressId, setSelectedAddressId] = useState('home')
-  const [receiverName, setReceiverName] = useState(user?.full_name || '')
-  const [receiverPhone, setReceiverPhone] = useState(user?.phone || '')
+  const [addresses, setAddresses] = useState([])
+  const [addressesLoading, setAddressesLoading] = useState(true)
+  const [addressError, setAddressError] = useState('')
+  const [addressSaveError, setAddressSaveError] = useState('')
+  const [addressSaving, setAddressSaving] = useState(false)
+  const [selectedAddressId, setSelectedAddressId] = useState(null)
+  const [showAllAddresses, setShowAllAddresses] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('cod')
   const [discountCode, setDiscountCode] = useState('')
   const [appliedDiscount, setAppliedDiscount] = useState(null)
@@ -56,43 +48,91 @@ export default function CheckoutPage() {
   const [addressDialog, setAddressDialog] = useState(null)
 
   const addAddress = () => {
-    setAddressDialog({
-      mode: 'add',
-      label: 'Địa chỉ mới',
-      receiver: receiverName,
-      phone: receiverPhone,
-      address: '',
-    })
+    if (!token || role !== 'customer') {
+      navigate('/login', {
+        state: { from: `${location.pathname}${location.search}${location.hash}` },
+      })
+      return
+    }
+
+    setAddressSaveError('')
+    setAddressDialog({ mode: 'add', address: null })
     setNotice('')
   }
 
   const editAddress = (address) => {
-    setAddressDialog({ mode: 'edit', ...address })
+    setAddressSaveError('')
+    setAddressDialog({ mode: 'edit', address })
     setNotice('')
   }
 
-  const saveAddress = (event) => {
-    event.preventDefault()
-
-    const address = {
-      id: addressDialog.mode === 'add' ? `address-${Date.now()}` : addressDialog.id,
-      label: addressDialog.label.trim(),
-      receiver: addressDialog.receiver.trim(),
-      phone: addressDialog.phone.trim(),
-      address: addressDialog.address.trim(),
-    }
-
-    if (addressDialog.mode === 'add') {
-      setAddresses((current) => [...current, address])
-    } else {
-      setAddresses((current) => current.map((item) => (item.id === address.id ? address : item)))
-    }
-
-    setSelectedAddressId(address.id)
-    setReceiverName(address.receiver)
-    setReceiverPhone(address.phone)
-    setAddressDialog(null)
+  const loadAddresses = async () => {
+    const response = await accountApi.listAddresses()
+    const list = response?.data ?? []
+    setAddresses(list)
+    setSelectedAddressId((current) => {
+      if (list.some((address) => String(address.id) === String(current))) return current
+      return list.find((address) => address.is_default)?.id ?? list[0]?.id ?? null
+    })
+    return list
   }
+
+  const saveAddress = async (form) => {
+    if (!addressDialog) return
+    setAddressSaving(true)
+    setAddressSaveError('')
+
+    try {
+      const response = addressDialog.mode === 'edit'
+        ? await accountApi.updateAddress(addressDialog.address.id, form)
+        : await accountApi.createAddress(form)
+      const savedAddress = response?.data?.data ?? response?.data ?? response
+      const nextAddresses = await loadAddresses()
+      setSelectedAddressId(
+        nextAddresses.find((address) => String(address.id) === String(savedAddress?.id))?.id ??
+          nextAddresses.find((address) => address.is_default)?.id ??
+          nextAddresses[0]?.id ??
+          null,
+      )
+      setAddressDialog(null)
+    } catch (error) {
+      setAddressSaveError(extractApiError(error, 'Không thể lưu địa chỉ giao hàng.'))
+    } finally {
+      setAddressSaving(false)
+    }
+  }
+
+  useEffect(() => {
+    let active = true
+
+    const fetchAddresses = async () => {
+      setAddressesLoading(true)
+      setAddressError('')
+      if (!token || role !== 'customer') {
+        setAddresses([])
+        setAddressesLoading(false)
+        return
+      }
+
+      try {
+        const response = await accountApi.listAddresses()
+        if (!active) return
+        const list = response?.data ?? []
+        setAddresses(list)
+        setSelectedAddressId(list.find((address) => address.is_default)?.id ?? list[0]?.id ?? null)
+        setAddressError('')
+      } catch (error) {
+        if (active) setAddressError(extractApiError(error, 'Không tải được sổ địa chỉ.'))
+      } finally {
+        if (active) setAddressesLoading(false)
+      }
+    }
+
+    void fetchAddresses()
+    return () => {
+      active = false
+    }
+  }, [role, token])
 
   useEffect(() => {
     let active = true
@@ -240,58 +280,87 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {addresses.map((address) => {
-                const selected = selectedAddressId === address.id
+            {addressesLoading ? (
+              <p className="mt-5 text-sm text-muted-foreground">Đang tải sổ địa chỉ...</p>
+            ) : addressError ? (
+              <p role="alert" className="mt-5 rounded-xl border border-destructive/30 bg-white p-4 text-sm text-destructive">
+                {addressError}
+              </p>
+            ) : addresses.length === 0 ? (
+              <p className="mt-5 text-sm text-muted-foreground">
+                {token && role === 'customer'
+                  ? 'Bạn chưa có địa chỉ giao hàng nào.'
+                  : 'Đăng nhập để sử dụng sổ địa chỉ giao hàng.'}
+              </p>
+            ) : (
+              <div className="mt-5 divide-y rounded-xl border">
+                {(showAllAddresses ? addresses : addresses.slice(0, 3)).map((address) => {
+                  const selected = String(selectedAddressId) === String(address.id)
+                  const fullAddress = [address.street, address.ward, address.district, address.province]
+                    .filter(Boolean)
+                    .join(', ')
 
-                return (
-                  <div
-                    key={address.id}
-                    className={`relative rounded-xl border transition ${selected ? 'border-primary bg-secondary/40' : 'hover:border-primary/50'}`}
-                  >
-                    <button
-                      type="button"
-                      aria-label={`Sửa địa chỉ ${address.label}`}
-                      onClick={() => editAddress(address)}
-                      className="absolute right-3 top-3 grid size-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-white hover:text-primary"
+                  return (
+                    <div
+                      key={address.id}
+                      className={`flex items-start gap-3 p-4 transition ${selected ? 'bg-secondary/30' : 'hover:bg-muted/40'}`}
                     >
-                      <Pencil className="size-4" />
-                    </button>
-                    <label className="flex min-h-32 cursor-pointer items-start gap-3 p-4 pr-14">
-                      <input
-                        type="radio"
-                        name="saved-address"
-                        value={address.id}
-                        checked={selected}
-                        onChange={() => {
-                          setSelectedAddressId(address.id)
-                          setReceiverName(address.receiver)
-                          setReceiverPhone(address.phone)
-                        }}
-                        className="mt-1 accent-primary"
-                      />
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold">{address.label}</span>
-                        <span className="mt-2 block text-xs leading-5 text-muted-foreground">
-                          {address.receiver}
-                          {address.phone ? ` · ${address.phone}` : ''}
+                      <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+                        <input
+                          type="radio"
+                          name="saved-address"
+                          value={address.id}
+                          checked={selected}
+                          onChange={() => setSelectedAddressId(address.id)}
+                          className="mt-1 accent-primary"
+                        />
+                        <span className="min-w-0">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
+                            {address.receiver_name}
+                            <span className="font-normal text-muted-foreground">· {address.receiver_phone}</span>
+                            {address.is_default && (
+                              <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-primary">
+                                Mặc định
+                              </span>
+                            )}
+                          </span>
+                          <span className="mt-1 block text-sm leading-6 text-muted-foreground">
+                            {fullAddress}
+                          </span>
                         </span>
-                        <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                          {address.address}
-                        </span>
-                      </span>
-                    </label>
-                  </div>
-                )
-              })}
-            </div>
+                      </label>
+                      <button
+                        type="button"
+                        aria-label={`Sửa địa chỉ của ${address.receiver_name}`}
+                        onClick={() => editAddress(address)}
+                        className="shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-primary hover:bg-white"
+                      >
+                        Sửa
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {addresses.length > 3 && !addressError && !addressesLoading && (
+              <button
+                type="button"
+                onClick={() => setShowAllAddresses((current) => !current)}
+                className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-primary/80"
+              >
+                {showAllAddresses ? 'Thu gọn' : 'Xem thêm'}
+                <ChevronDown className={`size-4 transition-transform ${showAllAddresses ? 'rotate-180' : ''}`} />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={addAddress}
               className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:text-primary/80"
             >
               <Plus className="size-4" />
-              Thêm địa chỉ mới
+              {token && role === 'customer' ? 'Thêm địa chỉ mới' : 'Đăng nhập để thêm địa chỉ'}
             </button>
           </section>
 
@@ -455,7 +524,8 @@ export default function CheckoutPage() {
 
           <button
             type="submit"
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground transition hover:bg-primary/90"
+            disabled={addressesLoading || addresses.length === 0 || !selectedAddressId}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Check className="size-4" />
             Đặt hàng
@@ -463,111 +533,17 @@ export default function CheckoutPage() {
         </aside>
       </form>
 
-      {addressDialog && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setAddressDialog(null)
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="address-dialog-title"
-            className="w-full max-w-lg rounded-2xl border bg-white p-5 shadow-2xl sm:p-6"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 id="address-dialog-title" className="text-xl font-semibold">
-                  {addressDialog.mode === 'add' ? 'Thêm địa chỉ mới' : 'Cập nhật địa chỉ'}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">Nhập thông tin nhận hàng</p>
-              </div>
-              <button
-                type="button"
-                aria-label="Đóng form địa chỉ"
-                onClick={() => setAddressDialog(null)}
-                className="grid size-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
-
-            <form onSubmit={saveAddress} className="mt-5 space-y-4">
-              <label className="grid gap-2 text-sm font-medium">
-                Tên địa chỉ
-                <input
-                  value={addressDialog.label}
-                  onChange={(event) =>
-                    setAddressDialog((current) => ({ ...current, label: event.target.value }))
-                  }
-                  required
-                  autoFocus
-                  className="h-11 rounded-xl border px-3 font-normal outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  placeholder="Ví dụ: Nhà riêng, Cơ quan"
-                />
-              </label>
-              <label className="grid gap-2 text-sm font-medium">
-                Người nhận
-                <input
-                  value={addressDialog.receiver}
-                  onChange={(event) =>
-                    setAddressDialog((current) => ({ ...current, receiver: event.target.value }))
-                  }
-                  autoComplete="name"
-                  required
-                  className="h-11 rounded-xl border px-3 font-normal outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  placeholder="Họ và tên người nhận"
-                />
-              </label>
-              <label className="grid gap-2 text-sm font-medium">
-                Số điện thoại
-                <input
-                  type="tel"
-                  value={addressDialog.phone}
-                  onChange={(event) =>
-                    setAddressDialog((current) => ({ ...current, phone: event.target.value }))
-                  }
-                  autoComplete="tel"
-                  pattern="[0-9+() .-]{8,20}"
-                  required
-                  className="h-11 rounded-xl border px-3 font-normal outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  placeholder="Nhập số điện thoại"
-                />
-              </label>
-              <label className="grid gap-2 text-sm font-medium">
-                Địa chỉ nhận hàng
-                <textarea
-                  value={addressDialog.address}
-                  onChange={(event) =>
-                    setAddressDialog((current) => ({ ...current, address: event.target.value }))
-                  }
-                  autoComplete="street-address"
-                  required
-                  rows={3}
-                  className="resize-y rounded-xl border px-3 py-2.5 font-normal outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành"
-                />
-              </label>
-              <div className="flex justify-end gap-3 border-t pt-4">
-                <button
-                  type="button"
-                  onClick={() => setAddressDialog(null)}
-                  className="h-11 rounded-xl border px-4 text-sm font-semibold transition hover:bg-muted"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
-                >
-                  Lưu địa chỉ
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
+      <CheckoutAddressDialog
+        open={Boolean(addressDialog)}
+        address={addressDialog?.address}
+        isFirstAddress={addressDialog?.mode === 'add' && addresses.length === 0}
+        saving={addressSaving}
+        error={addressSaveError}
+        onOpenChange={(open) => {
+          if (!open && !addressSaving) setAddressDialog(null)
+        }}
+        onSave={saveAddress}
+      />
     </main>
   )
 }
