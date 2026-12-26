@@ -16,7 +16,11 @@ export default function RouteGuard({ roles }) {
       <Navigate
         to={internal ? '/internal/login' : '/login'}
         replace
-        state={{ from: location.pathname }}
+        state={{
+          from: internal
+            ? location.pathname
+            : `${location.pathname}${location.search}${location.hash}`,
+        }}
       />
     )
   }

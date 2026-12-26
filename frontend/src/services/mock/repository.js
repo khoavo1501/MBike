@@ -67,6 +67,4 @@ export const mockRepository = {
     write('mbike-orders', [saved, ...orders])
     return saved
   },
-  getWishlist: () => read('mbike-wishlist', []),
-  setWishlist: (items) => write('mbike-wishlist', items),
 }

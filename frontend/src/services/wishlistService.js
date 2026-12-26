@@ -1,6 +1,4 @@
 import client from '../api/client.js'
-import { products } from '../data/products.js'
-import { mockRepository } from './mock/repository.js'
 import { useAuthStore } from '../store/authStore.js'
 
 const unwrap = (response) => response.data?.data ?? response.data
@@ -8,6 +6,12 @@ const unwrap = (response) => response.data?.data ?? response.data
 function isCustomerSession() {
   const { token, role } = useAuthStore.getState()
   return Boolean(token && role === 'customer')
+}
+
+function requireCustomerSession() {
+  if (!isCustomerSession()) {
+    throw new Error('Please sign in to use your wishlist.')
+  }
 }
 
 let productIdsRequest
@@ -34,7 +38,7 @@ function mapProduct(product) {
 
 export const wishlistService = {
   async getProductIds() {
-    if (!isCustomerSession()) return mockRepository.getWishlist()
+    requireCustomerSession()
 
     if (!productIdsRequest) {
       productIdsRequest = client
@@ -55,16 +59,7 @@ export const wishlistService = {
   },
 
   async toggle(product) {
-    if (!isCustomerSession()) {
-      const current = mockRepository.getWishlist()
-      const exists = current.some((id) => String(id) === String(product.id))
-      mockRepository.setWishlist(
-        exists
-          ? current.filter((id) => String(id) !== String(product.id))
-          : [...current, product.id],
-      )
-      return !exists
-    }
+    requireCustomerSession()
 
     if (!Number.isInteger(Number(product.id))) {
       throw new Error('Sản phẩm chưa có ID hợp lệ trên hệ thống.')
@@ -79,10 +74,7 @@ export const wishlistService = {
   },
 
   async getProducts() {
-    if (!isCustomerSession()) {
-      const ids = mockRepository.getWishlist()
-      return products.filter((product) => ids.some((id) => String(id) === String(product.id)))
-    }
+    requireCustomerSession()
 
     const response = await client.get('/wishlist')
     const items = unwrap(response) ?? []

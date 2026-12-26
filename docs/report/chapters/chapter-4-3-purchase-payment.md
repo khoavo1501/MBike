@@ -10,7 +10,7 @@ Với khách chưa đăng nhập, giao diện giữ giỏ hàng trong local stor
 
 Khi thêm hoặc thay đổi số lượng, backend cần kiểm tra số lượng hợp lệ và tồn khả dụng `on_hand - reserved`. Cart không lưu bản sao giá. Quote tải biến thể cùng sản phẩm, tính tiền hàng từ giá hiện tại, áp dụng phí giao hàng và mã giảm giá ở phía server.
 
-Wishlist dùng `GET /api/v1/wishlist`, `POST /api/v1/wishlist/{productId}` và `DELETE /api/v1/wishlist/{productId}`. Cơ sở dữ liệu đặt khóa chính ghép `(user_id, product_id)` để một customer không lưu trùng sản phẩm. Frontend gọi API cho customer; khách chưa đăng nhập giữ lựa chọn trong mock repository của trình duyệt.
+Wishlist dùng `GET /api/v1/wishlist`, `POST /api/v1/wishlist/{productId}` và `DELETE /api/v1/wishlist/{productId}`. Cơ sở dữ liệu đặt khóa chính ghép `(user_id, product_id)` để một customer không lưu trùng sản phẩm. Chức năng yêu thích yêu cầu đăng nhập; khách chưa đăng nhập bấm yêu thích sẽ được chuyển đến trang đăng nhập.
 
 ## 4.3.3. Checkout và báo giá
 
