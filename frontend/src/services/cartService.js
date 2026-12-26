@@ -3,6 +3,7 @@ import { useAuthStore } from '../store/authStore.js'
 import { mockRepository } from './mock/repository.js'
 
 const cartUpdatedEvent = 'mbike:cart-updated'
+let guestCartMergeRequest
 
 function notifyCartUpdated() {
   window.dispatchEvent(new Event(cartUpdatedEvent))
@@ -47,11 +48,47 @@ function unwrap(response) {
 }
 
 export const cartService = {
+  async mergeGuestCart() {
+    if (!isCustomerSession()) {
+      throw new Error('A customer session is required to merge the guest cart.')
+    }
+
+    if (guestCartMergeRequest) return guestCartMergeRequest
+
+    const mergeRequest = (async () => {
+      const guestItems = mockRepository.getCart()
+      if (guestItems.length === 0) return false
+
+      const items = guestItems.map((item) => {
+        const variantId = Number(item.variantId ?? item.variant?.id)
+        const quantity = Number(item.quantity)
+
+        if (!Number.isInteger(variantId) || !Number.isInteger(quantity) || quantity < 1) {
+          throw new Error('A guest cart item has an invalid variant or quantity.')
+        }
+
+        return { variant_id: variantId, quantity }
+      })
+
+      await client.post('/cart/merge', { items })
+      mockRepository.setCart([])
+      return true
+    })()
+
+    guestCartMergeRequest = mergeRequest
+    try {
+      return await mergeRequest
+    } finally {
+      if (guestCartMergeRequest === mergeRequest) guestCartMergeRequest = undefined
+    }
+  },
+
   async getItems() {
     if (!isCustomerSession()) {
       return mockRepository.getCart()
     }
 
+    await this.mergeGuestCart()
     const cart = unwrap(await client.get('/cart'))
     return (cart.items ?? []).map(mapApiItem)
   },

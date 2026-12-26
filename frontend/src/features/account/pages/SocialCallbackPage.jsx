@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore.js'
+import { cartService } from '../../../services/cartService.js'
 import { accountApi, extractApiError } from '../api/accountApi.js'
 import '../styles/account.css'
 
@@ -38,6 +39,11 @@ export default function SocialCallbackPage() {
           user,
           role: user?.role || 'customer',
         })
+        try {
+          await cartService.mergeGuestCart()
+        } catch (mergeError) {
+          console.error('Guest cart merge failed; the local cart was kept.', mergeError)
+        }
         navigate('/', { replace: true })
       } catch (err) {
         if (!cancelled) {
