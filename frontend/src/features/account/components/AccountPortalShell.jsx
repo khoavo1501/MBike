@@ -55,7 +55,7 @@ export default function AccountPortalShell({ title, subtitle, actions, children 
   const role = useAuthStore((s) => s.role)
   const navigate = useNavigate()
 
-  const menu = MENUS[role] || MENUS.admin
+  const menu = MENUS[role] || []
 
   return (
     <div className="min-h-screen bg-muted/50 lg:flex">

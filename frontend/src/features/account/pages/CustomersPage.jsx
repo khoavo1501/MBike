@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Lock, Pencil, Search, Trash2, Unlock, Users, X } from 'lucide-react'
 import { useAuthStore } from '../../../store/authStore.js'
 import { accountApi, extractApiError } from '../api/accountApi.js'
@@ -14,6 +14,7 @@ export default function CustomersPage() {
   const [notice, setNotice] = useState('')
 
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
 
@@ -22,55 +23,40 @@ export default function CustomersPage() {
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
 
+  const requestIdRef = useRef(0)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [query])
+
   const fetchCustomers = useCallback(async () => {
+    const requestId = ++requestIdRef.current
     setLoading(true)
     setError('')
     try {
       const res = await accountApi.listCustomers({
-        q: query.trim() || undefined,
+        q: debouncedQuery || undefined,
         status: statusFilter || undefined,
         page,
         per_page: 15,
       })
+      if (requestId !== requestIdRef.current) return
       setCustomers(res?.data ?? [])
       setMeta(res?.meta ?? { current_page: 1, last_page: 1, total: 0 })
     } catch (err) {
+      if (requestId !== requestIdRef.current) return
       setError(extractApiError(err, 'Không thể tải danh sách khách hàng.'))
     } finally {
-      setLoading(false)
+      if (requestId === requestIdRef.current) setLoading(false)
     }
-  }, [page, query, statusFilter])
+  }, [page, debouncedQuery, statusFilter])
 
   useEffect(() => {
-    let cancelled = false
-
-    const load = async () => {
-      try {
-        const res = await accountApi.listCustomers({
-          q: query.trim() || undefined,
-          status: statusFilter || undefined,
-          page,
-          per_page: 15,
-        })
-        if (!cancelled) {
-          setCustomers(res?.data ?? [])
-          setMeta(res?.meta ?? { current_page: 1, last_page: 1, total: 0 })
-          setError('')
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(extractApiError(err, 'Không thể tải danh sách khách hàng.'))
-        }
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }
-
-    load()
-    return () => {
-      cancelled = true
-    }
-  }, [page, query, statusFilter])
+    // Đẩy lệnh gọi sang macrotask để không setState đồng bộ ngay trong effect.
+    const timer = setTimeout(() => fetchCustomers(), 0)
+    return () => clearTimeout(timer)
+  }, [fetchCustomers])
 
   const openEdit = (customer) => {
     setEditingCustomer(customer)

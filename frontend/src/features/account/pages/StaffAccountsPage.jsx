@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Check,
   Copy,
@@ -20,6 +20,7 @@ const EMPTY_FORM = {
   full_name: '',
   phone: '',
   role: 'staff',
+  manager_id: '',
 }
 
 export default function StaffAccountsPage() {
@@ -36,9 +37,12 @@ export default function StaffAccountsPage() {
   const [copied, setCopied] = useState(false)
 
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
+
+  const [managers, setManagers] = useState([])
 
   const [formOpen, setFormOpen] = useState(false)
   const [editingAccount, setEditingAccount] = useState(null)
@@ -46,61 +50,61 @@ export default function StaffAccountsPage() {
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
 
+  const requestIdRef = useRef(0)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [query])
+
+  useEffect(() => {
+    if (!isAdmin) return undefined
+    let cancelled = false
+    accountApi
+      .listStaffAccounts({ role: 'manager', per_page: 100 })
+      .then((res) => {
+        if (!cancelled) setManagers(res?.data ?? [])
+      })
+      .catch(() => {
+        if (!cancelled) setManagers([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isAdmin])
+
   const fetchAccounts = useCallback(async () => {
+    const requestId = ++requestIdRef.current
     setLoading(true)
     setError('')
     try {
       const res = await accountApi.listStaffAccounts({
-        q: query.trim() || undefined,
+        q: debouncedQuery || undefined,
         role: roleFilter || undefined,
         status: statusFilter || undefined,
         page,
         per_page: 15,
       })
+      if (requestId !== requestIdRef.current) return
       setAccounts(res?.data ?? [])
       setMeta(res?.meta ?? { current_page: 1, last_page: 1, total: 0 })
     } catch (err) {
+      if (requestId !== requestIdRef.current) return
       setError(extractApiError(err, 'Không thể tải danh sách tài khoản nội bộ.'))
     } finally {
-      setLoading(false)
+      if (requestId === requestIdRef.current) setLoading(false)
     }
-  }, [page, query, roleFilter, statusFilter])
+  }, [page, debouncedQuery, roleFilter, statusFilter])
 
   useEffect(() => {
-    let cancelled = false
-
-    const load = async () => {
-      try {
-        const res = await accountApi.listStaffAccounts({
-          q: query.trim() || undefined,
-          role: roleFilter || undefined,
-          status: statusFilter || undefined,
-          page,
-          per_page: 15,
-        })
-        if (!cancelled) {
-          setAccounts(res?.data ?? [])
-          setMeta(res?.meta ?? { current_page: 1, last_page: 1, total: 0 })
-          setError('')
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(extractApiError(err, 'Không thể tải danh sách tài khoản nội bộ.'))
-        }
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }
-
-    load()
-    return () => {
-      cancelled = true
-    }
-  }, [page, query, roleFilter, statusFilter])
+    // Đẩy lệnh gọi sang macrotask để không setState đồng bộ ngay trong effect.
+    const timer = setTimeout(() => fetchAccounts(), 0)
+    return () => clearTimeout(timer)
+  }, [fetchAccounts])
 
   const openCreate = () => {
     setEditingAccount(null)
-    setForm({ full_name: '', phone: '', role: 'staff' })
+    setForm(EMPTY_FORM)
     setFormError('')
     setFormOpen(true)
   }
@@ -111,6 +115,9 @@ export default function StaffAccountsPage() {
       full_name: account.full_name || '',
       phone: account.phone || '',
       role: account.role || 'staff',
+      manager_id: account.staff_profile?.manager_id
+        ? String(account.staff_profile.manager_id)
+        : '',
     })
     setFormError('')
     setFormOpen(true)
@@ -123,11 +130,14 @@ export default function StaffAccountsPage() {
     setNotice('')
 
     try {
+      const managerId =
+        isAdmin && form.role === 'staff' && form.manager_id ? Number(form.manager_id) : null
+
       if (editingAccount) {
         await accountApi.updateStaffAccount(editingAccount.id, {
           full_name: form.full_name.trim(),
           phone: form.phone.trim() || null,
-          ...(isAdmin ? { role: form.role } : {}),
+          ...(isAdmin ? { role: form.role, manager_id: managerId } : {}),
         })
         setNotice(`Đã cập nhật tài khoản ${editingAccount.username}.`)
       } else {
@@ -135,6 +145,7 @@ export default function StaffAccountsPage() {
           full_name: form.full_name.trim(),
           phone: form.phone.trim() || null,
           role: isAdmin ? form.role : 'staff',
+          ...(isAdmin ? { manager_id: managerId } : {}),
         })
         const created = res?.data
         setIssuedCredential({
@@ -364,6 +375,27 @@ export default function StaffAccountsPage() {
                 <option value="staff">Staff (st...)</option>
               </select>
             </div>
+
+            {isAdmin && form.role === 'staff' && (
+              <div>
+                <label className="block text-sm font-medium">Người quản lý trực tiếp</label>
+                <select
+                  value={form.manager_id}
+                  onChange={(e) => setForm((p) => ({ ...p, manager_id: e.target.value }))}
+                  className="mt-1.5 h-10 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-primary"
+                >
+                  <option value="">Chưa gán (chỉ Admin quản lý)</option>
+                  {managers.map((manager) => (
+                    <option key={manager.id} value={manager.id}>
+                      {manager.full_name} ({manager.username})
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Manager được chọn sẽ quản lý tài khoản Staff này.
+                </p>
+              </div>
+            )}
 
             <div className="flex justify-end gap-2 sm:col-span-3">
               <button
