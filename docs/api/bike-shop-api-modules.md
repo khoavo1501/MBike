@@ -224,6 +224,10 @@ Các endpoint trên chạy dưới `/api/v1`, yêu cầu Sanctum và vai trò `c
 | POST | `/orders/{id}/cancel` | Hủy đơn khi còn "Chờ xác nhận". Sau xác nhận, hệ thống chuyển thành yêu cầu hủy chờ duyệt | User |
 | POST | `/orders/{id}/return-request` | Yêu cầu đổi/trả/hoàn tiền | User |
 
+`POST /orders` yêu cầu `auth:sanctum` và vai trò `customer`. Request gồm `address_id` thuộc chính customer, `payment_method` hiện nhận `cod`, cùng `coupon_code` và `note` tùy chọn. Backend đọc lại giỏ và giá hiện hành, chụp thông tin sản phẩm/địa chỉ, tạo đơn `pending`, ghi lịch sử trạng thái, gọi `InventoryServiceInterface` để giữ kho, ghi usage coupon qua `CouponServiceInterface`, rồi xóa giỏ trong cùng transaction. Contract Inventory hiện chưa có implementation thật trong nhánh này; local/testing dùng fake không kiểm tra hay giữ tồn.
+
+Các API đọc đơn luôn truy vấn theo `user_id` của customer hiện tại; `GET /orders` hỗ trợ `status`, `page`, `per_page`, còn chi tiết trả kèm `order_items`. `PUT /orders/{id}` chỉ sửa địa chỉ, số điện thoại hoặc phương thức thanh toán khi đơn còn `pending`. `POST /orders/{id}/cancel` khóa dòng đơn trong transaction trước khi kiểm tra trạng thái; nếu hợp lệ, cập nhật trạng thái, ghi timeline, gọi Inventory nhả reservation và CouponService hoàn usage.
+
 ### 4.2. Xử lý đơn nội bộ
 
 | Method | Endpoint | Mô tả | Quyền |

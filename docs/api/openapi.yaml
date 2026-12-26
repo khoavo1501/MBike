@@ -583,6 +583,200 @@ paths:
         '200':
           description: Kết quả tạm tính
 
+  /orders:
+    post:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Tạo đơn COD từ giỏ hàng hiện tại'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address_id, payment_method]
+              properties:
+                address_id:
+                  type: integer
+                  description: Địa chỉ giao hàng thuộc customer đang đăng nhập
+                payment_method:
+                  type: string
+                  enum: [cod]
+                coupon_code:
+                  type: string
+                  nullable: true
+                  maxLength: 100
+                note:
+                  type: string
+                  nullable: true
+                  maxLength: 2000
+      responses:
+        '201':
+          description: Đã tạo đơn và xóa giỏ hàng trong transaction
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: { type: integer }
+                      order_code: { type: string }
+                      status: { type: string, example: pending }
+                      payment_status: { type: string, example: unpaid }
+                      payment_method: { type: string, example: cod }
+                      subtotal: { type: integer }
+                      shipping_fee: { type: integer }
+                      discount_total: { type: integer }
+                      grand_total: { type: integer }
+                      order_items:
+                        type: array
+                        items:
+                          type: object
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có vai trò customer
+        '422':
+          description: Địa chỉ, coupon hoặc giỏ hàng không hợp lệ
+
+    get:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Xem lịch sử đơn của chính mình'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, confirmed, packing, shipping, delivered, completed, rejected, cancelled]
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 100, default: 15 }
+      responses:
+        '200':
+          description: Lịch sử đơn có phân trang
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có vai trò customer
+        '422':
+          description: Bộ lọc không hợp lệ
+
+  /orders/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Xem chi tiết đơn của chính mình'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Chi tiết đơn kèm order_items
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có vai trò customer
+        '404':
+          description: Không tìm thấy đơn thuộc customer hiện tại
+    put:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Sửa đơn đang chờ xác nhận'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                address_id: { type: integer }
+                receiver_phone: { type: string, minLength: 8, maxLength: 20 }
+                payment_method: { type: string, enum: [cod] }
+      responses:
+        '200':
+          description: Đơn đã cập nhật
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có vai trò customer
+        '404':
+          description: Không tìm thấy đơn thuộc customer hiện tại
+        '409':
+          description: Đơn không còn ở trạng thái pending
+        '422':
+          description: Thông tin cập nhật không hợp lệ
+
+  /orders/{id}/timeline:
+    get:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Xem lịch sử trạng thái đơn của chính mình'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Timeline đọc từ order_status_histories
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có vai trò customer
+        '404':
+          description: Không tìm thấy đơn thuộc customer hiện tại
+
+  /orders/{id}/cancel:
+    post:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Hủy đơn đang chờ xác nhận'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 1000, nullable: true }
+      responses:
+        '200':
+          description: Đơn đã hủy, lịch sử được ghi, reservation và coupon usage được nhả
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có vai trò customer
+        '404':
+          description: Không tìm thấy đơn thuộc customer hiện tại
+        '409':
+          description: Đơn không còn ở trạng thái pending
+
   /banners:
     get:
       tags: [Promo & Content]
