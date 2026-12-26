@@ -2,6 +2,7 @@
 
 use App\Modules\Account\Enums\SocialProvider;
 use App\Modules\Account\Http\Controllers\AddressController;
+use App\Modules\Account\Http\Controllers\AuditLogController;
 use App\Modules\Account\Http\Controllers\AuthController;
 use App\Modules\Account\Http\Controllers\CustomerManagementController;
 use App\Modules\Account\Http\Controllers\EmailVerificationController;
@@ -135,5 +136,9 @@ Route::prefix('internal')->group(function () {
                         ->name('internal.customers.destroy');
                 });
             });
+
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])
+            ->middleware('role:admin')
+            ->name('internal.audit-logs.index');
     });
 });
