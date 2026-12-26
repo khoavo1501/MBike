@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { accountApi, extractApiError } from '../api/accountApi.js'
+import AddressFormFields from './AddressFormFields.jsx'
 
 const EMPTY_FORM = {
   receiver_name: '',
@@ -140,61 +141,7 @@ export default function AddressBookPanel() {
 
       <form className="stack" onSubmit={handleSubmit}>
         <h3>{editingId ? 'Cập nhật địa chỉ' : 'Thêm địa chỉ giao hàng mới'}</h3>
-        <div className="form-grid">
-          <label className="field">
-            <span>Tên người nhận</span>
-            <input
-              type="text"
-              value={form.receiver_name}
-              onChange={handleField('receiver_name')}
-              required
-            />
-          </label>
-          <label className="field">
-            <span>Số điện thoại</span>
-            <input
-              type="tel"
-              value={form.receiver_phone}
-              onChange={handleField('receiver_phone')}
-              required
-            />
-          </label>
-          <label className="field">
-            <span>Tỉnh / Thành phố</span>
-            <input
-              type="text"
-              value={form.province}
-              onChange={handleField('province')}
-              required
-            />
-          </label>
-          <label className="field">
-            <span>Quận / Huyện</span>
-            <input
-              type="text"
-              value={form.district}
-              onChange={handleField('district')}
-              required
-            />
-          </label>
-          <label className="field">
-            <span>Phường / Xã</span>
-            <input type="text" value={form.ward} onChange={handleField('ward')} required />
-          </label>
-          <label className="field">
-            <span>Số nhà, tên đường</span>
-            <input type="text" value={form.street} onChange={handleField('street')} required />
-          </label>
-        </div>
-
-        <label className="checkbox-row">
-          <input
-            type="checkbox"
-            checked={form.is_default}
-            onChange={handleField('is_default')}
-          />
-          <span>Đặt làm địa chỉ mặc định</span>
-        </label>
+        <AddressFormFields form={form} onFieldChange={handleField} className="form-grid" />
 
         <div className="address-actions">
           <button type="submit" className="btn primary" disabled={saving}>
