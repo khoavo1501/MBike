@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore.js'
+import { cartService } from '../../../services/cartService.js'
 import { accountApi, extractApiError } from '../api/accountApi.js'
 import SocialLoginButtons from '../components/SocialLoginButtons.jsx'
 import '../styles/account.css'
@@ -31,6 +32,12 @@ export default function CustomerLoginPage() {
         user: payload.user,
         role: payload.user?.role || 'customer',
       })
+
+      try {
+        await cartService.mergeGuestCart()
+      } catch (mergeError) {
+        console.error('Guest cart merge failed; the local cart was kept.', mergeError)
+      }
 
       navigate(redirectTo, { replace: true })
     } catch (err) {
