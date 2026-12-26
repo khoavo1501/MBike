@@ -4,6 +4,7 @@ namespace Tests\Feature\Modules;
 
 use App\Models\User;
 use App\Modules\Account\Enums\RoleName;
+use App\Modules\Notify\Contracts\MailServiceInterface;
 use App\Modules\Notify\Events\ComplaintUpdated;
 use App\Modules\Notify\Events\OrderPlaced;
 use App\Modules\Notify\Events\OrderStatusChanged;
@@ -109,5 +110,39 @@ class NotifyEventsTest extends TestCase
         // Direct event dispatch works as well
         ComplaintUpdated::dispatch($customer->id, 'c@example.com', ['id' => $complaintId, 'code' => 'KN123', 'status' => 'resolved'], 'Hoàn tất');
         Mail::assertSent(ComplaintUpdatedMail::class, 2);
+    }
+
+    public function test_mail_failure_does_not_break_notification_creation(): void
+    {
+        $customer = User::factory()->create(['email' => 'c@example.com']);
+
+        $this->app->instance(MailServiceInterface::class, new class implements MailServiceInterface
+        {
+            public function sendOtp(string $toEmail, string $otpCode, string $purpose = 'reset_password', int $expiresInMinutes = 10): void {}
+
+            public function sendEmailVerification(string $toEmail, string $userName, string $verificationUrlOrToken): void {}
+
+            public function sendOrderConfirmation(string $toEmail, array $orderData): void
+            {
+                throw new \RuntimeException('SMTP down');
+            }
+
+            public function sendOrderStatusChanged(string $toEmail, array $orderData, string $fromStatus, string $toStatus): void
+            {
+                throw new \RuntimeException('SMTP down');
+            }
+
+            public function sendComplaintUpdated(string $toEmail, array $complaintData): void
+            {
+                throw new \RuntimeException('SMTP down');
+            }
+        });
+
+        ComplaintUpdated::dispatch($customer->id, 'c@example.com', ['id' => 7, 'code' => 'KN007', 'status' => 'processing'], 'Đang xử lý');
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $customer->id,
+            'type' => 'complaint_update',
+        ]);
     }
 }

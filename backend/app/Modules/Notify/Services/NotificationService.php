@@ -4,6 +4,7 @@ namespace App\Modules\Notify\Services;
 
 use App\Modules\Notify\Contracts\MailServiceInterface;
 use App\Modules\Notify\Models\AppNotification;
+use Throwable;
 
 class NotificationService
 {
@@ -32,7 +33,12 @@ class NotificationService
     public function notifyOrderPlaced(int $userId, string $email, array $order): AppNotification
     {
         if ($email !== '') {
-            $this->mailService->sendOrderConfirmation($email, $order);
+            try {
+                $this->mailService->sendOrderConfirmation($email, $order);
+            } catch (Throwable $e) {
+                // Lỗi SMTP không được làm hỏng request đặt hàng.
+                report($e);
+            }
         }
 
         return $this->notifyUser(
@@ -55,7 +61,12 @@ class NotificationService
         string $fromStatus = ''
     ): AppNotification {
         if ($email !== '') {
-            $this->mailService->sendOrderStatusChanged($email, $order, $fromStatus, $newStatus);
+            try {
+                $this->mailService->sendOrderStatusChanged($email, $order, $fromStatus, $newStatus);
+            } catch (Throwable $e) {
+                // Lỗi SMTP không được làm hỏng request đổi trạng thái đơn.
+                report($e);
+            }
         }
 
         return $this->notifyUser(
@@ -80,7 +91,12 @@ class NotificationService
         $complaintData = $note !== '' ? [...$complaint, 'note' => $note] : $complaint;
 
         if ($email !== '') {
-            $this->mailService->sendComplaintUpdated($email, $complaintData);
+            try {
+                $this->mailService->sendComplaintUpdated($email, $complaintData);
+            } catch (Throwable $e) {
+                // Lỗi SMTP không được làm hỏng request cập nhật khiếu nại.
+                report($e);
+            }
         }
 
         return $this->notifyUser(
