@@ -6,7 +6,6 @@ const EMPTY_FORM = {
   receiver_name: '',
   receiver_phone: '',
   province: '',
-  district: '',
   ward: '',
   street: '',
   is_default: false,
@@ -98,7 +97,6 @@ export default function AddressBookPanel() {
       receiver_name: address.receiver_name || '',
       receiver_phone: address.receiver_phone || '',
       province: address.province || '',
-      district: address.district || '',
       ward: address.ward || '',
       street: address.street || '',
       is_default: Boolean(address.is_default),
@@ -174,7 +172,7 @@ export default function AddressBookPanel() {
                 </div>
                 <p className="muted">{address.receiver_phone}</p>
                 <p>
-                  {address.street}, {address.ward}, {address.district}, {address.province}
+                  {[address.street, address.ward, address.district, address.province].filter(Boolean).join(', ')}
                 </p>
                 <div className="address-actions">
                   <button type="button" className="btn" onClick={() => handleEdit(address)}>
