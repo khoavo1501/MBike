@@ -20,6 +20,12 @@ client.interceptors.response.use(
   (error) => {
     const status = error.response?.status
     const path = window.location.pathname
+    const requestUrl = String(error.config?.url || '')
+
+    // Chat khách dùng token phiên riêng, lỗi 401/403/404 ở đây không phải lỗi đăng nhập toàn cục.
+    if (requestUrl.startsWith('/chat') || requestUrl.includes('/api/v1/chat')) {
+      return Promise.reject(error)
+    }
 
     if (status === 401) {
       useAuthStore.getState().logout()

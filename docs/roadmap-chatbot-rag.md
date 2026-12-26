@@ -150,11 +150,13 @@ docker compose exec backend php artisan migrate:fresh --seed
 
 ### P2 — Mua hàng online COD (23–27/12) — RAG v1
 
-- Đồng bộ sản phẩm → chia đoạn (chunking) → gọi Gemini embedding (`RETRIEVAL_DOCUMENT`, 1536 chiều) → lưu `knowledge_chunks` (pgvector).
-- Truy xuất top-k theo cosine; prompt hệ thống; gọi `AI_CHAT_MODEL`.
-- API: `POST /chat/sessions`, `POST /chat/sessions/{id}/messages` (chưa stream), `GET /chat/sessions/{id}/messages` (theo token phiên).
-- Trang test chat cơ bản.
-- Cổng P2 (27/12, tag `v0.1.0`): chatbot trả lời được câu hỏi sản phẩm qua API.
+- [x] Đồng bộ sản phẩm → chia đoạn (chunking) → gọi Gemini embedding (`RETRIEVAL_DOCUMENT`, 1536 chiều) → lưu `knowledge_chunks` (pgvector): `knowledge:sync-products {--force}`, `knowledge:reindex {--source=} {--force}`, `ProductKnowledgeSynchronizer`, `ProductKnowledgeNormalizer`, `TextChunker`, `ChunkIndexer`, `EmbeddingService`.
+- [x] Truy xuất top-k theo cosine (`KnowledgeRetriever`, pgvector khi PostgreSQL + fallback PHP cho test SQLite); prompt hệ thống + lịch sử hội thoại (`RagChatService`, `GeminiChatClient`); gọi `AI_CHAT_MODEL`, fallback trả lời trích từ chunk khi AI lỗi/thiếu key.
+- [x] API: `POST /chat/sessions`, `POST /chat/sessions/{id}/messages` (chưa stream), `GET /chat/sessions/{id}/messages` (theo token phiên hoặc Bearer chủ phiên); throttle 20/30/60 request mỗi phút.
+- [x] Trang test chat cơ bản `/chat-test` (`ChatTestPage`) + nối `ChatbotWidget` sang API thật (`chatbotService`, lưu phiên localStorage, hiển thị nguồn, tự tạo phiên mới khi 403/404).
+- [x] Cổng P2 (27/12, tag `v0.1.0`): chatbot trả lời được câu hỏi sản phẩm qua API.
+- Kết quả kiểm chứng (27/12): `php artisan test tests/Feature/Chat` 16 test pass (51 assertion, dùng `Http::fake`); chạy thật `knowledge:sync-products` + `knowledge:reindex` ra 95 sản phẩm/97 chunk + 4 trang/4 chunk = 101 chunk `vector(1536)`; gọi thật `POST /chat/sessions` → `POST /messages` câu hỏi địa hình dưới 6 triệu trả lời có nguồn sản phẩm, câu hỏi bảo hành ra top-1 `Chính sách bảo hành` (score 0.82); `GET` lịch sử trả đủ 2 tin. FE `npm run lint` (0 lỗi) + `npm run build` pass.
+- Ghi chú vận hành: free tier Gemini giới hạn token/phút nên mặc định `AI_EMBEDDING_BATCH_SIZE=12` và nghỉ `AI_EMBEDDING_BATCH_DELAY_MS=20000` giữa các batch embedding; thêm `.env.example` nếu cần chỉnh. Chưa làm: stream SSE, handoff, CRUD kho tri thức (P3–P4).
 
 ### P3 — Thanh toán, Kho, Coupon (28–31/12)
 

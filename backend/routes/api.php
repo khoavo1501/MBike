@@ -17,4 +17,5 @@ Route::prefix('v1')->group(function () {
     ]));
 
     require app_path('Modules/Account/Routes/api.php');
+    require app_path('Modules/Chat/Routes/api.php');
 });

@@ -2,7 +2,9 @@
 
 namespace App\Modules\Chat\Providers;
 
+use App\Modules\Chat\Console\Commands\ReindexKnowledgeCommand;
 use App\Modules\Chat\Console\Commands\SyncPageKnowledgeCommand;
+use App\Modules\Chat\Console\Commands\SyncProductKnowledgeCommand;
 use Illuminate\Support\ServiceProvider;
 
 class ChatServiceProvider extends ServiceProvider
@@ -11,6 +13,8 @@ class ChatServiceProvider extends ServiceProvider
     {
         $this->commands([
             SyncPageKnowledgeCommand::class,
+            SyncProductKnowledgeCommand::class,
+            ReindexKnowledgeCommand::class,
         ]);
     }
 }
