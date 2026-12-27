@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             AdminSeeder::class,
             PromoSeeder::class,
             CatalogSeeder::class,
+            InventorySeeder::class,
             KnowledgeSeeder::class,
         ]);
 
