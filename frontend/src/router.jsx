@@ -8,6 +8,7 @@ const ProductsPage = lazy(() => import('./pages/ProductsPage.jsx'))
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage.jsx'))
 const CartPage = lazy(() => import('./pages/CartPage.jsx'))
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage.jsx'))
+const OrderSuccessPage = lazy(() => import('./pages/OrderSuccessPage.jsx'))
 const AccountPage = lazy(() => import('./pages/AccountPage.jsx'))
 const PortalPage = lazy(() => import('./pages/PortalPage.jsx'))
 const PosPage = lazy(() => import('./pages/PosPage.jsx'))
@@ -100,7 +101,7 @@ const storefrontChildren = [
   { path: '/search', element: page(ProductsPage) },
   { path: '/cart', element: page(CartPage) },
   { path: '/checkout', element: page(CheckoutPage) },
-  { path: '/checkout/success', element: page(AccountPage) },
+  { path: '/checkout/success', element: page(OrderSuccessPage) },
   { path: '/login', element: page(CustomerLoginPage) },
   { path: '/internal/login', element: page(InternalLoginPage) },
   { path: '/register', element: page(RegisterPage) },
