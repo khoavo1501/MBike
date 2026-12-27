@@ -304,6 +304,8 @@ Các thao tác giữ hàng (reserve), trừ kho (commit), hoàn kho (release) do
 
 **Quy tắc tồn kho:** giữ hàng khi đặt → trừ khi xác nhận → hoàn lại khi hủy hoặc từ chối.
 
+Hai endpoint xem kho yêu cầu đăng nhập nội bộ (`staff`, `manager`, `admin`). Danh sách tồn kho hỗ trợ `q` (tên sản phẩm hoặc SKU), `brand_id`, `category_id`, `per_page` (mặc định 20, tối đa 100). Danh sách sắp hết hàng hỗ trợ cùng bộ lọc và `threshold` (mặc định 5), so sánh trên số lượng khả dụng `on_hand - reserved`. Cả hai trả về paginator với thông tin sản phẩm, biến thể, `on_hand`, `reserved` và `available`.
+
 ---
 
 ## 8. Review, Khiếu nại & Báo cáo
