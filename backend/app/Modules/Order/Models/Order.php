@@ -57,6 +57,11 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function actions(): HasMany
+    {
+        return $this->hasMany(OrderAction::class);
+    }
+
     public function scopeSearch(Builder $query, string $term): Builder
     {
         $term = trim($term);

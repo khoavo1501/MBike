@@ -3,9 +3,16 @@
 namespace App\Modules\Order\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Order\Exceptions\OrderWorkflowException;
+use App\Modules\Order\Http\Requests\EscalateOrderRequest;
 use App\Modules\Order\Http\Requests\InternalOrderIndexRequest;
+use App\Modules\Order\Http\Requests\RejectOrderRequest;
+use App\Modules\Order\Http\Requests\UpdateInternalOrderStatusRequest;
 use App\Modules\Order\Http\Resources\OrderResource;
 use App\Modules\Order\Models\Order;
+use App\Modules\Order\Services\InternalOrderWorkflowService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class InternalOrderController extends Controller
 {
@@ -33,5 +40,55 @@ class InternalOrderController extends Controller
             'user:id,full_name,email,phone',
             'items' => fn ($items) => $items->orderBy('id'),
         ])->loadCount('items'));
+    }
+
+    public function confirm(Request $request, Order $order, InternalOrderWorkflowService $workflow): OrderResource|JsonResponse
+    {
+        return $this->runWorkflow(fn () => $workflow->confirm($order->id, (int) $request->user()->id));
+    }
+
+    public function reject(
+        RejectOrderRequest $request,
+        Order $order,
+        InternalOrderWorkflowService $workflow,
+    ): OrderResource|JsonResponse {
+        return $this->runWorkflow(fn () => $workflow->reject(
+            $order->id,
+            (int) $request->user()->id,
+            $request->validated('reason'),
+        ));
+    }
+
+    public function updateStatus(
+        UpdateInternalOrderStatusRequest $request,
+        Order $order,
+        InternalOrderWorkflowService $workflow,
+    ): OrderResource|JsonResponse {
+        return $this->runWorkflow(fn () => $workflow->changeStatus(
+            $order->id,
+            (int) $request->user()->id,
+            $request->validated('status'),
+        ));
+    }
+
+    public function escalate(
+        EscalateOrderRequest $request,
+        Order $order,
+        InternalOrderWorkflowService $workflow,
+    ): OrderResource|JsonResponse {
+        return $this->runWorkflow(fn () => $workflow->escalate(
+            $order->id,
+            (int) $request->user()->id,
+            $request->validated('note'),
+        ));
+    }
+
+    private function runWorkflow(callable $action): OrderResource|JsonResponse
+    {
+        try {
+            return new OrderResource($action());
+        } catch (OrderWorkflowException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 409);
+        }
     }
 }

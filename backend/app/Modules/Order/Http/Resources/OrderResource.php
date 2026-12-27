@@ -32,6 +32,7 @@ class OrderResource extends JsonResource
             'tracking_code' => $this->tracking_code,
             'note' => $this->note,
             'cancel_reason' => $this->cancel_reason,
+            'escalated_to' => $this->escalated_to,
             'confirmed_at' => $this->confirmed_at,
             'items_count' => $this->whenCounted('items'),
             'items' => OrderItemResource::collection($this->whenLoaded('items')),

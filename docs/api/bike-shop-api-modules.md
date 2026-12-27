@@ -239,7 +239,9 @@ Các endpoint trên chạy dưới `/api/v1`, yêu cầu Sanctum và vai trò `c
 | POST | `/internal/orders/{id}/refund` | Duyệt hoàn tiền (gọi sang Payment) | Manager |
 | GET | `/internal/orders/{id}/history` | Lịch sử thao tác trên đơn | Staff |
 
-Hai endpoint GET danh sách/chi tiết đơn yêu cầu đăng nhập nội bộ (`staff`, `manager`, `admin`). Danh sách hỗ trợ lọc `status`, `channel` (`online` hoặc `pos`), `from`/`to` theo định dạng `YYYY-MM-DD`, tìm kiếm `q` theo mã đơn, tên/số điện thoại người nhận hoặc thông tin tài khoản, và `per_page` (mặc định 20, tối đa 100). Response danh sách có phân trang và số dòng hàng; chi tiết trả thêm từng dòng hàng cùng thông tin giao nhận và thanh toán. Các endpoint thao tác trạng thái sẽ được triển khai riêng.
+Hai endpoint GET danh sách/chi tiết đơn yêu cầu đăng nhập nội bộ (`staff`, `manager`, `admin`). Danh sách hỗ trợ lọc `status`, `channel` (`online` hoặc `pos`), `from`/`to` theo định dạng `YYYY-MM-DD`, tìm kiếm `q` theo mã đơn, tên/số điện thoại người nhận hoặc thông tin tài khoản, và `per_page` (mặc định 20, tối đa 100). Response danh sách có phân trang và số dòng hàng; chi tiết trả thêm từng dòng hàng cùng thông tin giao nhận và thanh toán.
+
+Các thao tác `confirm`, `reject` và `status` cũng yêu cầu vai trò nội bộ; `reject` nhận `reason`, `status` nhận trạng thái kế tiếp trong luồng. Xác nhận đơn trừ lượng đã giữ khỏi kho trong cùng transaction; từ chối giải phóng lượng giữ. Leo thang chỉ dành cho Staff, nhận `note`, gán đơn cho Manager đang hoạt động và ghi lịch sử thao tác vào `order_actions`. Chuyển trạng thái chỉ cho phép `confirmed → packing → shipping → delivered → completed`.
 
 **Luồng trạng thái đơn:**
 `Chờ xác nhận → Đã xác nhận → Đang đóng gói → Đang giao → Đã giao → Hoàn tất`
