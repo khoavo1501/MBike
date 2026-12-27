@@ -12,8 +12,10 @@ import {
   Truck,
 } from 'lucide-react'
 import { cartService } from '../services/cartService.js'
+import { orderService } from '../services/orderService.js'
 import { useAuthStore } from '../store/authStore.js'
 import { accountApi, extractApiError } from '../features/account/api/accountApi.js'
+import AddressRadioCard from '../features/account/components/AddressRadioCard.jsx'
 import CheckoutAddressDialog from '../features/account/components/CheckoutAddressDialog.jsx'
 
 const money = (value) =>
@@ -45,6 +47,8 @@ export default function CheckoutPage() {
   const [discountLoading, setDiscountLoading] = useState(false)
   const [quote, setQuote] = useState(null)
   const [notice, setNotice] = useState('')
+  const [submitError, setSubmitError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const [addressDialog, setAddressDialog] = useState(null)
 
   const addAddress = () => {
@@ -210,9 +214,47 @@ export default function CheckoutPage() {
     }
   }
 
-  const submitOrder = (event) => {
+  const submitOrder = async (event) => {
     event.preventDefault()
-    setNotice('Đã ghi nhận thông tin đặt hàng thử.')
+    setNotice('')
+    setSubmitError('')
+
+    if (!token || role !== 'customer') {
+      navigate('/login', {
+        state: { from: `${location.pathname}${location.search}${location.hash}` },
+      })
+      return
+    }
+
+    if (!selectedAddressId) {
+      setSubmitError('Vui lòng chọn địa chỉ giao hàng.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const order = await orderService.create({
+        address_id: Number(selectedAddressId),
+        payment_method: paymentMethod,
+        coupon_code: appliedDiscount?.code || quote?.coupon?.code || undefined,
+      })
+
+      window.dispatchEvent(new Event('mbike:cart-updated'))
+      navigate('/checkout/success', {
+        state: {
+          order: {
+            order_code: order?.order_code,
+            grand_total: order?.grand_total,
+            payment_method: order?.payment_method,
+          },
+        },
+      })
+    } catch (error) {
+      const firstError = Object.values(error.response?.data?.errors ?? {}).flat().find(Boolean)
+      setSubmitError(firstError || error.response?.data?.message || 'Không thể đặt hàng. Vui lòng thử lại.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   if (loading) {
@@ -294,52 +336,15 @@ export default function CheckoutPage() {
               </p>
             ) : (
               <div className="mt-5 divide-y rounded-xl border">
-                {(showAllAddresses ? addresses : addresses.slice(0, 3)).map((address) => {
-                  const selected = String(selectedAddressId) === String(address.id)
-                  const fullAddress = [address.street, address.ward, address.district, address.province]
-                    .filter(Boolean)
-                    .join(', ')
-
-                  return (
-                    <div
-                      key={address.id}
-                      className={`flex items-start gap-3 p-4 transition ${selected ? 'bg-secondary/30' : 'hover:bg-muted/40'}`}
-                    >
-                      <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
-                        <input
-                          type="radio"
-                          name="saved-address"
-                          value={address.id}
-                          checked={selected}
-                          onChange={() => setSelectedAddressId(address.id)}
-                          className="mt-1 accent-primary"
-                        />
-                        <span className="min-w-0">
-                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
-                            {address.receiver_name}
-                            <span className="font-normal text-muted-foreground">· {address.receiver_phone}</span>
-                            {address.is_default && (
-                              <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-primary">
-                                Mặc định
-                              </span>
-                            )}
-                          </span>
-                          <span className="mt-1 block text-sm leading-6 text-muted-foreground">
-                            {fullAddress}
-                          </span>
-                        </span>
-                      </label>
-                      <button
-                        type="button"
-                        aria-label={`Sửa địa chỉ của ${address.receiver_name}`}
-                        onClick={() => editAddress(address)}
-                        className="shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-primary hover:bg-white"
-                      >
-                        Sửa
-                      </button>
-                    </div>
-                  )
-                })}
+                {(showAllAddresses ? addresses : addresses.slice(0, 3)).map((address) => (
+                  <AddressRadioCard
+                    key={address.id}
+                    address={address}
+                    selected={String(selectedAddressId) === String(address.id)}
+                    onSelect={(selectedAddress) => setSelectedAddressId(selectedAddress.id)}
+                    onEdit={editAddress}
+                  />
+                ))}
               </div>
             )}
 
@@ -428,17 +433,16 @@ export default function CheckoutPage() {
                 <span className="text-sm font-semibold">Thanh toán khi nhận hàng (COD)</span>
               </label>
               <label
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${paymentMethod === 'stripe' ? 'border-primary bg-secondary/40' : 'hover:border-primary/50'}`}
+                className="flex cursor-not-allowed items-start gap-3 rounded-xl border bg-muted/40 p-4 opacity-60"
               >
                 <input
                   type="radio"
                   name="payment-method"
                   value="stripe"
-                  checked={paymentMethod === 'stripe'}
-                  onChange={() => setPaymentMethod('stripe')}
+                  disabled
                   className="mt-1 accent-primary"
                 />
-                <span className="text-sm font-semibold">Thẻ quốc tế (Stripe)</span>
+                <span className="text-sm font-semibold">Thẻ quốc tế (Stripe) · Chưa hỗ trợ</span>
               </label>
             </div>
           </section>
@@ -521,14 +525,19 @@ export default function CheckoutPage() {
               {notice}
             </p>
           )}
+          {submitError && (
+            <p role="alert" className="rounded-xl border border-destructive/30 bg-white p-3 text-sm text-destructive">
+              {submitError}
+            </p>
+          )}
 
           <button
             type="submit"
-            disabled={addressesLoading || addresses.length === 0 || !selectedAddressId}
+            disabled={submitting || addressesLoading || addresses.length === 0 || !selectedAddressId}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Check className="size-4" />
-            Đặt hàng
+            {submitting ? 'Đang đặt hàng...' : 'Đặt hàng'}
           </button>
         </aside>
       </form>
