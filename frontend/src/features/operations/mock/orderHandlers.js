@@ -72,6 +72,18 @@ const matchesQuery = (order, term) => {
   return haystack.includes(term)
 }
 
+const findOrder = (request) => {
+  const id = decodeURIComponent(new URL(request.url).pathname.split('/').at(-2))
+  return demoOrders.find((item) => String(item.id) === id)
+}
+const conflict = (message) => HttpResponse.json({ message }, { status: 409 })
+const allowedNextStatus = {
+  confirmed: 'packing',
+  packing: 'shipping',
+  shipping: 'delivered',
+  delivered: 'completed',
+}
+
 export const orderHandlers = [
   http.get(/\/internal\/orders$/, ({ request }) => {
     const url = new URL(request.url)
@@ -103,5 +115,42 @@ export const orderHandlers = [
     return order
       ? HttpResponse.json({ data: order })
       : HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
+  }),
+  http.patch(/\/internal\/orders\/([^/]+)\/confirm$/, ({ request }) => {
+    const order = findOrder(request)
+    if (!order) return HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
+    if (order.status !== 'pending') return conflict('Đơn hàng không còn ở trạng thái chờ xác nhận.')
+
+    order.status = 'confirmed'
+    order.confirmed_at = new Date().toISOString()
+    return HttpResponse.json({ data: order })
+  }),
+  http.patch(/\/internal\/orders\/([^/]+)\/reject$/, async ({ request }) => {
+    const order = findOrder(request)
+    if (!order) return HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
+    if (order.status !== 'pending') return conflict('Chỉ có thể từ chối đơn đang chờ xác nhận.')
+    const { reason } = await request.json()
+    if (!String(reason || '').trim()) return HttpResponse.json({ message: 'Vui lòng nhập lý do từ chối.' }, { status: 422 })
+
+    order.status = 'rejected'
+    order.cancel_reason = String(reason).trim()
+    return HttpResponse.json({ data: order })
+  }),
+  http.patch(/\/internal\/orders\/([^/]+)\/status$/, async ({ request }) => {
+    const order = findOrder(request)
+    if (!order) return HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
+    const { status } = await request.json()
+    if (allowedNextStatus[order.status] !== status) return conflict('Trạng thái đơn hàng không thể chuyển theo bước này.')
+
+    order.status = status
+    return HttpResponse.json({ data: order })
+  }),
+  http.post(/\/internal\/orders\/([^/]+)\/escalate$/, async ({ request }) => {
+    const order = findOrder(request)
+    if (!order) return HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
+    const { note = '' } = await request.json()
+    order.escalated_to = 2
+    order.escalation_note = note
+    return HttpResponse.json({ data: order })
   }),
 ]
