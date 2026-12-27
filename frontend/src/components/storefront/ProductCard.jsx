@@ -21,9 +21,9 @@ export default function ProductCard({ product }) {
   const [added, setAdded] = useState(false)
   const [adding, setAdding] = useState(false)
   const [cartError, setCartError] = useState('')
+  const isSaved = Boolean(token) && role === 'customer' && saved
   useEffect(() => {
     if (!token || role !== 'customer') {
-      setSaved(false)
       return undefined
     }
 
@@ -93,11 +93,11 @@ export default function ProductCard({ product }) {
           {product.type}
         </span>
         <button
-          aria-label={saved ? 'Bỏ yêu thích' : 'Thêm yêu thích'}
+          aria-label={isSaved ? 'Bỏ yêu thích' : 'Thêm yêu thích'}
           onClick={toggle}
           className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-white/90 text-foreground hover:text-rose-600"
         >
-          <Heart className={`size-4 ${saved ? 'fill-rose-500 text-rose-500' : ''}`} />
+          <Heart className={`size-4 ${isSaved ? 'fill-rose-500 text-rose-500' : ''}`} />
         </button>
         {wishlistError && (
           <p
