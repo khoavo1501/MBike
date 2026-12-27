@@ -5,11 +5,12 @@ import { EmptyState, ErrorState, LoadingState } from '../../../components/AsyncS
 import { products } from '../../../data/products.js'
 import { InventoryService } from '../../inventory/InventoryService.js'
 import { mockRepository } from '../../../services/mock/repository.js'
+import StaffOrdersPage from './StaffOrdersPage.jsx'
 
 const money = (value) =>
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(value || 0)
 
-export default function OperationsWorkspacePage({ resource, role }) {
+function InventoryWorkspacePage({ resource, role }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -148,4 +149,9 @@ export default function OperationsWorkspacePage({ resource, role }) {
       </div>
     </main>
   )
+}
+
+export default function OperationsWorkspacePage({ resource, role }) {
+  if (resource === 'orders') return <StaffOrdersPage role={role} />
+  return <InventoryWorkspacePage resource={resource} role={role} />
 }

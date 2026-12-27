@@ -32,6 +32,7 @@ import StaffAccountsPage from './features/account/pages/StaffAccountsPage.jsx'
 import CustomersPage from './features/account/pages/CustomersPage.jsx'
 import AuditLogsPage from './features/account/pages/AuditLogsPage.jsx'
 import ChatTestPage from './features/chatbot/pages/ChatTestPage.jsx'
+import StaffOrderDetailPage from './features/operations/pages/StaffOrderDetailPage.jsx'
 
 const admin = [
   'dashboard',
@@ -48,7 +49,6 @@ const admin = [
 const manager = [
   'dashboard',
   'orders',
-  'orders/:id',
   'special-approvals',
   'refunds',
   'payments',
@@ -70,7 +70,6 @@ const manager = [
 const staff = [
   'dashboard',
   'orders',
-  'orders/:id',
   'inventory',
   'inventory/receipts',
   'inventory/issues',
@@ -148,6 +147,7 @@ export const router = createBrowserRouter([
   {
     element: <RouteGuard roles={['manager']} />,
     children: [
+      { path: '/manager/orders/:id', element: <StaffOrderDetailPage role="manager" /> },
       { path: '/manager/staff', element: <StaffAccountsPage /> },
       { path: '/manager/banners', element: <ManagerBannersPage /> },
       { path: '/manager/content', element: <ManagerContentPage /> },
@@ -162,6 +162,7 @@ export const router = createBrowserRouter([
   {
     element: <RouteGuard roles={['staff', 'manager']} />,
     children: [
+      { path: '/staff/orders/:id', element: <StaffOrderDetailPage role="staff" /> },
       ...portalRoutes('/staff', staff),
       { path: '/pos', element: <PosPage /> },
       { path: '/pos/history', element: <PortalPage /> },
