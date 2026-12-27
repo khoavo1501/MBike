@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -28,23 +28,26 @@ export default function CheckoutAddressDialog({
   onSave,
 }) {
   const [form, setForm] = useState(emptyAddress)
+  const [wasOpen, setWasOpen] = useState(false)
   const isEditing = Boolean(address?.id)
 
-  useEffect(() => {
-    if (!open) return
-    setForm(
-      address
-        ? {
-            receiver_name: address.receiver_name || '',
-            receiver_phone: address.receiver_phone || '',
-            province: address.province || '',
-            ward: address.ward || '',
-            street: address.street || '',
-            is_default: Boolean(address.is_default),
-          }
-        : { ...emptyAddress, is_default: isFirstAddress },
-    )
-  }, [address, isFirstAddress, open])
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setForm(
+        address
+          ? {
+              receiver_name: address.receiver_name || '',
+              receiver_phone: address.receiver_phone || '',
+              province: address.province || '',
+              ward: address.ward || '',
+              street: address.street || '',
+              is_default: Boolean(address.is_default),
+            }
+          : { ...emptyAddress, is_default: isFirstAddress },
+      )
+    }
+  }
 
   const setField = (field) => (event) => {
     const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value
