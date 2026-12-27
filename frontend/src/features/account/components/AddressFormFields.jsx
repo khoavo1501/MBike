@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 const PROVINCES = [
   'An Giang', 'Bắc Ninh', 'Cà Mau', 'Cần Thơ', 'Cao Bằng', 'Đà Nẵng',
@@ -60,13 +60,17 @@ function getVietnamWards() {
 
 function SearchableField({ label, value, options, onChange, disabled = false, onFocus, allowCustom = false }) {
   const [query, setQuery] = useState(value || '')
+  const [prevValue, setPrevValue] = useState(value)
   const [open, setOpen] = useState(false)
   const filteredOptions = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('vi')
     return options.filter((option) => option.toLocaleLowerCase('vi').includes(normalized))
   }, [options, query])
 
-  useEffect(() => setQuery(value || ''), [value])
+  if (value !== prevValue) {
+    setPrevValue(value)
+    setQuery(value || '')
+  }
 
   const select = (option) => {
     setQuery(option)
