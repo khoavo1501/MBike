@@ -239,6 +239,8 @@ Các endpoint trên chạy dưới `/api/v1`, yêu cầu Sanctum và vai trò `c
 | POST | `/internal/orders/{id}/refund` | Duyệt hoàn tiền (gọi sang Payment) | Manager |
 | GET | `/internal/orders/{id}/history` | Lịch sử thao tác trên đơn | Staff |
 
+Hai endpoint GET danh sách/chi tiết đơn yêu cầu đăng nhập nội bộ (`staff`, `manager`, `admin`). Danh sách hỗ trợ lọc `status`, `channel` (`online` hoặc `pos`), `from`/`to` theo định dạng `YYYY-MM-DD`, tìm kiếm `q` theo mã đơn, tên/số điện thoại người nhận hoặc thông tin tài khoản, và `per_page` (mặc định 20, tối đa 100). Response danh sách có phân trang và số dòng hàng; chi tiết trả thêm từng dòng hàng cùng thông tin giao nhận và thanh toán. Các endpoint thao tác trạng thái sẽ được triển khai riêng.
+
 **Luồng trạng thái đơn:**
 `Chờ xác nhận → Đã xác nhận → Đang đóng gói → Đang giao → Đã giao → Hoàn tất`
 Nhánh phụ: `Từ chối`, `Đã hủy`, `Hoàn tiền`. Trạng thái thanh toán tách riêng: `Chưa thanh toán / Đã thanh toán / Thất bại / Đã hoàn`.
