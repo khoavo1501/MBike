@@ -30,8 +30,8 @@ const dateTime = (value) => value
 
 export default function StaffOrderDetailPage({ role = 'staff' }) {
   const { id } = useParams()
-  const [order, setOrder] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [orderData, setOrderData] = useState(null)
+  const [loadedOrderId, setLoadedOrderId] = useState(null)
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
   const [actionNotice, setActionNotice] = useState('')
@@ -39,20 +39,25 @@ export default function StaffOrderDetailPage({ role = 'staff' }) {
   const [actionForm, setActionForm] = useState('')
   const [reason, setReason] = useState('')
   const [escalationNote, setEscalationNote] = useState('')
+  const loading = loadedOrderId !== id
+  const order = loadedOrderId === id ? orderData : null
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setError('')
-    setActionError('')
-    setActionNotice('')
-    setActionForm('')
     ordersService.get(id).then(
-      (data) => { if (active) { setOrder(data); setLoading(false) } },
+      (data) => {
+        if (!active) return
+        setOrderData(data)
+        setError('')
+        setActionError('')
+        setActionNotice('')
+        setActionForm('')
+        setLoadedOrderId(id)
+      },
       (requestError) => {
         if (!active) return
         setError(requestError.response?.data?.message || 'Không thể tải chi tiết đơn hàng.')
-        setLoading(false)
+        setLoadedOrderId(id)
       },
     )
     return () => { active = false }
@@ -64,7 +69,7 @@ export default function StaffOrderDetailPage({ role = 'staff' }) {
     setActionNotice('')
     try {
       const updated = await action()
-      setOrder(updated)
+      setOrderData(updated)
       setActionForm('')
       setReason('')
       setEscalationNote('')

@@ -98,7 +98,11 @@ export const orderHandlers = [
 
     return HttpResponse.json({
       data: {
-        data: data.map(({ items, ...order }) => order),
+        data: data.map((order) => {
+          const listOrder = { ...order }
+          delete listOrder.items
+          return listOrder
+        }),
         meta: {
           current_page: page,
           last_page: Math.max(1, Math.ceil(filtered.length / perPage)),
