@@ -20,8 +20,7 @@ class InternalOrderWorkflowService
     public function __construct(
         private readonly InventoryService $inventoryService,
         private readonly NotificationService $notificationService,
-    )
-    {}
+    ) {}
 
     public function confirm(int $orderId, int $actorId): Order
     {
@@ -154,8 +153,7 @@ class InternalOrderWorkflowService
         int $actorId,
         ?string $note = null,
         array $attributes = [],
-    ): void
-    {
+    ): void {
         $fromStatus = $order->status;
         $order->update(['status' => $status, ...$attributes]);
         $order->statusHistories()->create([
