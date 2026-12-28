@@ -340,6 +340,329 @@ paths:
         '403':
           description: Không có quyền truy cập cổng nội bộ
 
+  /internal/orders:
+    get:
+      tags: [Cart & Order]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Danh sách đơn hàng nội bộ'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, confirmed, packing, shipping, delivered, completed, rejected, cancelled]
+        - in: query
+          name: channel
+          schema:
+            type: string
+            enum: [online, pos]
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 150
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Danh sách đơn hàng phân trang
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có quyền truy cập cổng nội bộ
+        '422':
+          description: Bộ lọc không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /internal/orders/{order}:
+    parameters:
+      - in: path
+        name: order
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Cart & Order]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Chi tiết đơn hàng nội bộ'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Chi tiết đơn hàng và các mặt hàng
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có quyền truy cập cổng nội bộ
+        '404':
+          description: Không tìm thấy đơn hàng
+
+  /internal/orders/{order}/confirm:
+    patch:
+      tags: [Cart & Order]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Xác nhận đơn hàng'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: order
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Đơn hàng đã được xác nhận
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có quyền truy cập cổng nội bộ
+        '404':
+          description: Không tìm thấy đơn hàng
+        '409':
+          description: Trạng thái hiện tại không cho phép xác nhận
+
+  /internal/orders/{order}/reject:
+    patch:
+      tags: [Cart & Order]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Từ chối đơn hàng'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: order
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '200':
+          description: Đơn hàng đã bị từ chối
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có quyền truy cập cổng nội bộ
+        '404':
+          description: Không tìm thấy đơn hàng
+        '409':
+          description: Trạng thái hiện tại không cho phép từ chối
+        '422':
+          description: Lý do từ chối không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /internal/orders/{order}/status:
+    patch:
+      tags: [Cart & Order]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Cập nhật trạng thái đơn hàng'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: order
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [pending, confirmed, packing, shipping, delivered, completed, rejected, cancelled]
+      responses:
+        '200':
+          description: Trạng thái đơn hàng đã được cập nhật
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có quyền truy cập cổng nội bộ
+        '404':
+          description: Không tìm thấy đơn hàng
+        '409':
+          description: Chuyển trạng thái không hợp lệ
+        '422':
+          description: Trạng thái không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /internal/orders/{order}/escalate:
+    post:
+      tags: [Cart & Order]
+      x-roles: [Staff]
+      summary: '[Staff] Chuyển đơn hàng lên Manager xử lý'
+      description: Manager nhận xử lý theo rule hiện tại của backend; trường note không bắt buộc.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: order
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  nullable: true
+                  maxLength: 1000
+      responses:
+        '200':
+          description: Đơn hàng đã được chuyển lên Manager
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Chỉ Staff được phép chuyển cấp đơn hàng
+        '404':
+          description: Không tìm thấy đơn hàng
+        '409':
+          description: Không thể chuyển cấp đơn hàng ở trạng thái hiện tại
+        '422':
+          description: Ghi chú không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /internal/inventory:
+    get:
+      tags: [Statistics & Export]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Danh sách tồn kho'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 150
+        - in: query
+          name: brand_id
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: category_id
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Danh sách tồn kho phân trang
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có quyền truy cập cổng nội bộ
+        '422':
+          description: Bộ lọc không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /internal/inventory/low-stock:
+    get:
+      tags: [Statistics & Export]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Danh sách sản phẩm tồn kho thấp'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 150
+        - in: query
+          name: brand_id
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: category_id
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: threshold
+          description: Ngưỡng số lượng khả dụng; mặc định 5
+          schema:
+            type: integer
+            minimum: 0
+            default: 5
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Danh sách tồn kho thấp phân trang, sắp xếp theo số lượng khả dụng tăng dần
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có quyền truy cập cổng nội bộ
+        '422':
+          description: Bộ lọc không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /internal/staff-accounts:
     get:
       tags: [Account]
