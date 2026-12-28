@@ -139,6 +139,13 @@ class InternalOrderWorkflowService
     ): void {
         $fromStatus = $order->status;
         $order->update(['status' => $status, ...$attributes]);
+        $order->statusHistories()->create([
+            'from_status' => $fromStatus,
+            'to_status' => $status,
+            'actor_id' => $actorId,
+            'note' => $note,
+            'created_at' => now(),
+        ]);
         $order->actions()->create([
             'actor_id' => $actorId,
             'action' => match ($status) {

@@ -62,6 +62,11 @@ class Order extends Model
         return $this->hasMany(OrderAction::class);
     }
 
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(OrderStatusHistory::class);
+    }
+
     public function scopeSearch(Builder $query, string $term): Builder
     {
         $term = trim($term);

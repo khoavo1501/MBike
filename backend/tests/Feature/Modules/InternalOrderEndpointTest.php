@@ -72,6 +72,12 @@ class InternalOrderEndpointTest extends TestCase
             ->patchJson("/api/v1/internal/orders/{$confirmOrder->id}/confirm")
             ->assertOk()
             ->assertJsonPath('data.status', 'confirmed');
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $confirmOrder->id,
+            'from_status' => 'pending',
+            'to_status' => 'confirmed',
+            'actor_id' => $staff->id,
+        ]);
 
         $rejectOrder = $this->createOrder('ORD-REJECT-1');
         app(InventoryService::class)->reserve($this->variant->id, 1, $rejectOrder->id);
@@ -80,6 +86,13 @@ class InternalOrderEndpointTest extends TestCase
             ->patchJson("/api/v1/internal/orders/{$rejectOrder->id}/reject", ['reason' => 'Hết hàng'])
             ->assertOk()
             ->assertJsonPath('data.status', 'rejected');
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $rejectOrder->id,
+            'from_status' => 'pending',
+            'to_status' => 'rejected',
+            'actor_id' => $staff->id,
+            'note' => 'Hết hàng',
+        ]);
 
         $statusOrder = $this->createOrder('ORD-STATUS-1', 'confirmed');
 
@@ -87,6 +100,12 @@ class InternalOrderEndpointTest extends TestCase
             ->patchJson("/api/v1/internal/orders/{$statusOrder->id}/status", ['status' => 'packing'])
             ->assertOk()
             ->assertJsonPath('data.status', 'packing');
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $statusOrder->id,
+            'from_status' => 'confirmed',
+            'to_status' => 'packing',
+            'actor_id' => $staff->id,
+        ]);
 
         $escalateOrder = $this->createOrder('ORD-ESCALATE-1');
 
