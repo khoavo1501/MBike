@@ -7,6 +7,8 @@ use App\Modules\Account\Models\Address;
 use App\Modules\Cart\Models\Cart;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Inventory\Contracts\InventoryServiceInterface;
+use App\Modules\Notify\Events\OrderPlaced;
+use App\Modules\Notify\Events\OrderStatusChanged;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderStatusHistory;
 use App\Modules\Promo\Contracts\CouponServiceInterface;
@@ -34,7 +36,7 @@ class OrderService
      */
     public function place(User $user, array $data): Order
     {
-        return DB::transaction(function () use ($user, $data): Order {
+        $order = DB::transaction(function () use ($user, $data): Order {
             $address = $user->addresses()->whereKey($data['address_id'])->firstOrFail();
             $cart = Cart::query()
                 ->where('user_id', $user->id)
@@ -156,6 +158,14 @@ class OrderService
 
             return $order->load('items');
         }, attempts: 3);
+
+        OrderPlaced::dispatch(
+            (int) $user->id,
+            (string) $user->email,
+            $this->notificationOrderData($order),
+        );
+
+        return $order;
     }
 
     public function listForCustomer(User $user, ?string $status, int $perPage): LengthAwarePaginator
@@ -220,7 +230,8 @@ class OrderService
 
     public function cancelForCustomer(User $user, int $orderId, ?string $reason = null): Order
     {
-        return DB::transaction(function () use ($user, $orderId, $reason): Order {
+        $fromStatus = null;
+        $order = DB::transaction(function () use ($user, $orderId, $reason, &$fromStatus): Order {
             $order = $this->lockOwnedOrder($user, $orderId);
             $this->stateMachine->assertCanTransition($order, OrderStatus::Cancelled);
 
@@ -246,6 +257,33 @@ class OrderService
 
             return $order->load('items');
         }, attempts: 3);
+
+        OrderStatusChanged::dispatch(
+            (int) $user->id,
+            (string) $user->email,
+            $this->notificationOrderData($order),
+            (string) $fromStatus,
+            (string) $order->status,
+        );
+
+        return $order;
+    }
+
+    /** @return array<string, mixed> */
+    private function notificationOrderData(Order $order): array
+    {
+        return [
+            'id' => (int) $order->id,
+            'code' => $order->order_code,
+            'customer_name' => $order->receiver_name,
+            'payment_method' => $order->payment_method,
+            'total' => (int) $order->grand_total,
+            'items' => $order->items->map(static fn ($item): array => [
+                'name' => $item->product_name,
+                'quantity' => (int) $item->quantity,
+                'subtotal' => (int) $item->line_total,
+            ])->all(),
+        ];
     }
 
     private function lockOwnedOrder(User $user, int $orderId): Order

@@ -24,9 +24,7 @@ class NotifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');
-
-        // OrderPlaced/OrderStatusChanged: chờ module Order dispatch khi được merge (P2 - Khánh).
-        // Listener chạy đồng bộ; lỗi gửi mail được bắt trong NotificationService để không làm hỏng request.
+        // Listeners run synchronously; NotificationService catches mail failures to protect the request.
         Event::listen(OrderPlaced::class, SendOrderPlacedNotification::class);
         Event::listen(OrderStatusChanged::class, SendOrderStatusChangedNotification::class);
         Event::listen(ComplaintUpdated::class, SendComplaintUpdatedNotification::class);
