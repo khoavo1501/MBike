@@ -2,7 +2,6 @@ import { createBrowserRouter } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 import RouteGuard from './components/RouteGuard.jsx'
 import StorefrontLayout from './layouts/StorefrontLayout.jsx'
-
 const HomePage = lazy(() => import('./pages/HomePage.jsx'))
 const ProductsPage = lazy(() => import('./pages/ProductsPage.jsx'))
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage.jsx'))
@@ -35,6 +34,7 @@ const StaffAccountsPage = lazy(() => import('./features/account/pages/StaffAccou
 const CustomersPage = lazy(() => import('./features/account/pages/CustomersPage.jsx'))
 const AuditLogsPage = lazy(() => import('./features/account/pages/AuditLogsPage.jsx'))
 const ChatTestPage = lazy(() => import('./features/chatbot/pages/ChatTestPage.jsx'))
+const StaffOrderDetailPage = lazy(() => import('./features/operations/pages/StaffOrderDetailPage.jsx'))
 
 function page(Component, props = {}) {
   return <Suspense fallback={<main role="status" className="mx-auto min-h-48 max-w-7xl px-4 py-12 text-sm text-muted-foreground">Đang tải trang…</main>}><Component {...props} /></Suspense>
@@ -55,7 +55,6 @@ const admin = [
 const manager = [
   'dashboard',
   'orders',
-  'orders/:id',
   'special-approvals',
   'refunds',
   'payments',
@@ -77,7 +76,6 @@ const manager = [
 const staff = [
   'dashboard',
   'orders',
-  'orders/:id',
   'inventory',
   'inventory/receipts',
   'inventory/issues',
@@ -155,6 +153,7 @@ export const router = createBrowserRouter([
   {
     element: <RouteGuard roles={['manager']} />,
     children: [
+      { path: '/manager/orders/:id', element: page(StaffOrderDetailPage, { role: 'manager' }) },
       { path: '/manager/banners', element: page(ManagerBannersPage) },
       { path: '/manager/content', element: page(ManagerContentPage) },
       { path: '/manager/products', element: page(ManagerProductsPage) },
@@ -169,6 +168,7 @@ export const router = createBrowserRouter([
   {
     element: <RouteGuard roles={['staff', 'manager']} />,
     children: [
+      { path: '/staff/orders/:id', element: page(StaffOrderDetailPage, { role: 'staff' }) },
       ...portalRoutes('/staff', staff),
       { path: '/pos', element: page(PosPage) },
       { path: '/pos/history', element: page(PortalPage) },

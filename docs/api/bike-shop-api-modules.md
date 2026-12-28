@@ -243,6 +243,10 @@ Các API đọc đơn luôn truy vấn theo `user_id` của customer hiện tạ
 | POST | `/internal/orders/{id}/refund` | Duyệt hoàn tiền (gọi sang Payment) | Manager |
 | GET | `/internal/orders/{id}/history` | Lịch sử thao tác trên đơn | Staff |
 
+Hai endpoint GET danh sách/chi tiết đơn yêu cầu đăng nhập nội bộ (`staff`, `manager`, `admin`). Danh sách hỗ trợ lọc `status`, `channel` (`online` hoặc `pos`), `from`/`to` theo định dạng `YYYY-MM-DD`, tìm kiếm `q` theo mã đơn, tên/số điện thoại người nhận hoặc thông tin tài khoản, và `per_page` (mặc định 20, tối đa 100). Response danh sách có phân trang và số dòng hàng; chi tiết trả thêm từng dòng hàng cùng thông tin giao nhận và thanh toán.
+
+Các thao tác `confirm`, `reject` và `status` cũng yêu cầu vai trò nội bộ; `reject` nhận `reason`, `status` nhận trạng thái kế tiếp trong luồng. Xác nhận đơn trừ lượng đã giữ khỏi kho trong cùng transaction; từ chối giải phóng lượng giữ. Leo thang chỉ dành cho Staff, nhận `note`, gán đơn cho Manager đang hoạt động và ghi lịch sử thao tác vào `order_actions`. Chuyển trạng thái chỉ cho phép `confirmed → packing → shipping → delivered → completed`.
+
 **Luồng trạng thái đơn:**
 `Chờ xác nhận → Đã xác nhận → Đang đóng gói → Đang giao → Đã giao → Hoàn tất`
 Nhánh phụ: `Từ chối`, `Đã hủy`, `Hoàn tiền`. Trạng thái thanh toán tách riêng: `Chưa thanh toán / Đã thanh toán / Thất bại / Đã hoàn`.
@@ -307,6 +311,8 @@ Các thao tác giữ hàng (reserve), trừ kho (commit), hoàn kho (release) do
 | PATCH | `/internal/inventory/adjustments/{id}/approve` | Duyệt/từ chối điều chỉnh | Manager |
 
 **Quy tắc tồn kho:** giữ hàng khi đặt → trừ khi xác nhận → hoàn lại khi hủy hoặc từ chối.
+
+Hai endpoint xem kho yêu cầu đăng nhập nội bộ (`staff`, `manager`, `admin`). Danh sách tồn kho hỗ trợ `q` (tên sản phẩm hoặc SKU), `brand_id`, `category_id`, `per_page` (mặc định 20, tối đa 100). Danh sách sắp hết hàng hỗ trợ cùng bộ lọc và `threshold` (mặc định 5), so sánh trên số lượng khả dụng `on_hand - reserved`. Cả hai trả về paginator với thông tin sản phẩm, biến thể, `on_hand`, `reserved` và `available`.
 
 ---
 
