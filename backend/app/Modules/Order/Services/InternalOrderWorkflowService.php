@@ -17,10 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 class InternalOrderWorkflowService
 {
-    public function __construct(
-        private readonly InventoryService $inventoryService,
-        private readonly NotificationService $notificationService,
-    ) {}
+    public function __construct(private readonly InventoryService $inventoryService, private readonly NotificationService $notificationService) {}
 
     public function confirm(int $orderId, int $actorId): Order
     {
