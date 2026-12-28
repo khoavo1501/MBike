@@ -105,7 +105,7 @@ class InternalOrderWorkflowService
                 ->orderBy('id')
                 ->first();
 
-            if (! $manager) {
+            if ($manager === null) {
                 throw new OrderWorkflowException('No active manager is available to receive this escalation.');
             }
 
