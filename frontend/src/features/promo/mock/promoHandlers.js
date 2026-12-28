@@ -2,6 +2,38 @@ import { http, HttpResponse } from 'msw'
 
 let nextBannerId = 3
 let nextPageId = 5
+let nextCouponId = 3
+
+const mockCoupons = [
+  {
+    id: 1,
+    code: 'MBIKE10',
+    type: 'percent',
+    value: 10,
+    min_order_value: 500000,
+    max_discount: 500000,
+    usage_limit: 100,
+    per_user_limit: 1,
+    used_count: 12,
+    starts_at: new Date(Date.now() - 2 * 86400000).toISOString(),
+    ends_at: new Date(Date.now() + 30 * 86400000).toISOString(),
+    is_active: true,
+  },
+  {
+    id: 2,
+    code: 'GIAM100K',
+    type: 'fixed',
+    value: 100000,
+    min_order_value: 1000000,
+    max_discount: null,
+    usage_limit: 50,
+    per_user_limit: 1,
+    used_count: 5,
+    starts_at: new Date(Date.now() - 86400000).toISOString(),
+    ends_at: new Date(Date.now() + 14 * 86400000).toISOString(),
+    is_active: true,
+  },
+]
 
 const mockBanners = [
   {
@@ -182,6 +214,78 @@ export const promoHandlers = [
     const index = mockPages.findIndex((p) => p.id === id)
     if (index !== -1) mockPages.splice(index, 1)
     return HttpResponse.json({ message: 'Đã xóa trang nội dung.' })
+  }),
+
+  http.get(/\/coupons\/available$/, () =>
+    HttpResponse.json({
+      data: mockCoupons.filter((c) => c.is_active),
+    }),
+  ),
+
+  http.get(/\/internal\/coupons$/, ({ request }) => {
+    const url = new URL(request.url)
+    const q = (url.searchParams.get('q') || '').trim().toUpperCase()
+    const isActive = url.searchParams.get('is_active')
+    const filtered = mockCoupons.filter((c) => {
+      const matchQ = !q || c.code.includes(q)
+      const matchActive =
+        isActive === null || isActive === ''
+          ? true
+          : c.is_active === (isActive === 'true' || isActive === '1')
+      return matchQ && matchActive
+    })
+    return HttpResponse.json({
+      data: filtered,
+      current_page: 1,
+      last_page: 1,
+      total: filtered.length,
+    })
+  }),
+
+  http.post(/\/internal\/coupons$/, async ({ request }) => {
+    const body = await request.json()
+    const code = String(body.code || '')
+      .trim()
+      .toUpperCase()
+    if (!code || mockCoupons.some((c) => c.code === code)) {
+      return HttpResponse.json({ message: 'Mã giảm giá không hợp lệ hoặc đã tồn tại.' }, { status: 422 })
+    }
+    const created = {
+      id: nextCouponId++,
+      code,
+      type: body.type || 'percent',
+      value: Number(body.value) || 0,
+      min_order_value: Number(body.min_order_value) || 0,
+      max_discount: body.max_discount ? Number(body.max_discount) : null,
+      usage_limit: body.usage_limit ? Number(body.usage_limit) : null,
+      per_user_limit: Number(body.per_user_limit) || 1,
+      used_count: 0,
+      starts_at: body.starts_at,
+      ends_at: body.ends_at,
+      is_active: body.is_active ?? true,
+    }
+    mockCoupons.unshift(created)
+    return HttpResponse.json({ data: created }, { status: 201 })
+  }),
+
+  http.put(/\/internal\/coupons\/(\d+)$/, async ({ params, request }) => {
+    const id = Number(params[0])
+    const index = mockCoupons.findIndex((c) => c.id === id)
+    if (index === -1) return HttpResponse.json({ message: 'Không tìm thấy.' }, { status: 404 })
+    const body = await request.json()
+    mockCoupons[index] = {
+      ...mockCoupons[index],
+      ...body,
+      code: body.code ? String(body.code).trim().toUpperCase() : mockCoupons[index].code,
+    }
+    return HttpResponse.json({ data: mockCoupons[index] })
+  }),
+
+  http.delete(/\/internal\/coupons\/(\d+)$/, ({ params }) => {
+    const id = Number(params[0])
+    const item = mockCoupons.find((c) => c.id === id)
+    if (item) item.is_active = false
+    return HttpResponse.json({ message: 'Đã vô hiệu hóa mã giảm giá.' })
   }),
 ]
 
