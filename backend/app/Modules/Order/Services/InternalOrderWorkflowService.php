@@ -9,6 +9,7 @@ use App\Modules\Inventory\Exceptions\InventoryConflictException;
 use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Order\Exceptions\OrderWorkflowException;
 use App\Modules\Order\Models\Order;
+use App\Modules\Notify\Events\OrderStatusChanged;
 use App\Support\Enums\OrderStatus;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -158,6 +159,22 @@ class InternalOrderWorkflowService
             'note' => $note,
             'created_at' => now(),
         ]);
+
+        if ($order->user_id !== null) {
+            $order->loadMissing('user');
+
+            OrderStatusChanged::dispatch(
+                (int) $order->user_id,
+                $order->user?->email ?? '',
+                [
+                    'id' => $order->id,
+                    'code' => $order->order_code,
+                    'grand_total' => $order->grand_total,
+                ],
+                $fromStatus,
+                $status,
+            );
+        }
     }
 
     private function freshOrder(Order $order): Order

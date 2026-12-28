@@ -11,8 +11,10 @@ use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Order\Models\Order;
+use App\Modules\Notify\Events\OrderStatusChanged;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class InternalOrderEndpointTest extends TestCase
@@ -129,6 +131,28 @@ class InternalOrderEndpointTest extends TestCase
             ->assertStatus(409);
     }
 
+    public function test_order_status_transition_dispatches_customer_notification_event(): void
+    {
+        Event::fake([OrderStatusChanged::class]);
+
+        $staff = $this->createUserWithRole(RoleName::Staff, 'st003');
+        $customer = $this->createUserWithRole(RoleName::Customer);
+        $order = $this->createOrder('ORD-NOTIFY-1', 'confirmed', $customer);
+
+        $this->actingAs($staff, 'sanctum')
+            ->patchJson("/api/v1/internal/orders/{$order->id}/status", ['status' => 'packing'])
+            ->assertOk();
+
+        Event::assertDispatched(
+            OrderStatusChanged::class,
+            fn (OrderStatusChanged $event): bool => $event->userId === $customer->id
+                && $event->email === $customer->email
+                && $event->order['code'] === $order->order_code
+                && $event->fromStatus === 'confirmed'
+                && $event->toStatus === 'packing',
+        );
+    }
+
     public function test_internal_order_routes_enforce_role_access(): void
     {
         $customer = $this->createUserWithRole(RoleName::Customer);
@@ -144,11 +168,16 @@ class InternalOrderEndpointTest extends TestCase
             ->assertForbidden();
     }
 
-    private function createOrder(string $orderCode, string $status = 'pending'): Order
+    private function createOrder(
+        string $orderCode,
+        string $status = 'pending',
+        ?User $customer = null,
+    ): Order
     {
         $order = Order::query()->create([
             'order_code' => $orderCode,
             'channel' => 'online',
+            'user_id' => $customer?->id,
             'status' => $status,
             'payment_status' => 'unpaid',
             'receiver_name' => 'Test customer',
