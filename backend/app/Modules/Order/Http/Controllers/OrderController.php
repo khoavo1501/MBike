@@ -7,7 +7,7 @@ use App\Modules\Order\Http\Requests\CancelOrderRequest;
 use App\Modules\Order\Http\Requests\IndexOrdersRequest;
 use App\Modules\Order\Http\Requests\StoreOrderRequest;
 use App\Modules\Order\Http\Requests\UpdateOrderRequest;
-use App\Modules\Order\Http\Resources\OrderResource;
+use App\Modules\Order\Http\Resources\CustomerOrderResource;
 use App\Modules\Order\Services\OrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +19,7 @@ class OrderController extends Controller
     {
         $data = $request->validated();
 
-        return OrderResource::collection($orders->listForCustomer(
+        return CustomerOrderResource::collection($orders->listForCustomer(
             $request->user(),
             $data['status'] ?? null,
             (int) ($data['per_page'] ?? 15),
@@ -30,12 +30,12 @@ class OrderController extends Controller
     {
         $order = $orders->place($request->user(), $request->validated());
 
-        return (new OrderResource($order))->response()->setStatusCode(201);
+        return (new CustomerOrderResource($order))->response()->setStatusCode(201);
     }
 
-    public function show(Request $request, int $id, OrderService $orders): OrderResource
+    public function show(Request $request, int $id, OrderService $orders): CustomerOrderResource
     {
-        return new OrderResource($orders->findForCustomer($request->user(), $id));
+        return new CustomerOrderResource($orders->findForCustomer($request->user(), $id));
     }
 
     public function timeline(Request $request, int $id, OrderService $orders): JsonResponse
@@ -45,18 +45,18 @@ class OrderController extends Controller
         ]);
     }
 
-    public function update(UpdateOrderRequest $request, int $id, OrderService $orders): OrderResource
+    public function update(UpdateOrderRequest $request, int $id, OrderService $orders): CustomerOrderResource
     {
-        return new OrderResource($orders->updatePendingForCustomer(
+        return new CustomerOrderResource($orders->updatePendingForCustomer(
             $request->user(),
             $id,
             $request->validated(),
         ));
     }
 
-    public function cancel(CancelOrderRequest $request, int $id, OrderService $orders): OrderResource
+    public function cancel(CancelOrderRequest $request, int $id, OrderService $orders): CustomerOrderResource
     {
-        return new OrderResource($orders->cancelForCustomer(
+        return new CustomerOrderResource($orders->cancelForCustomer(
             $request->user(),
             $id,
             $request->validated()['reason'] ?? null,
