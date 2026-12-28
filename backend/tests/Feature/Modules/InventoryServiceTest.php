@@ -6,6 +6,8 @@ use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Inventory\Adapters\InventoryServiceAdapter;
+use App\Modules\Inventory\Contracts\InventoryServiceInterface;
 use App\Modules\Inventory\Exceptions\InventoryConflictException;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Services\InventoryService;
@@ -108,5 +110,32 @@ class InventoryServiceTest extends TestCase
         $inventory = $this->service->deduct($this->inventory->variant_id, 5);
         $this->assertSame(3, $inventory->on_hand);
         $this->assertSame(3, $inventory->reserved);
+    }
+
+    public function test_order_inventory_contract_is_bound_to_adapter_and_releases_order_reservations(): void
+    {
+        $contract = app(InventoryServiceInterface::class);
+        $this->assertInstanceOf(InventoryServiceAdapter::class, $contract);
+
+        $order = \App\Modules\Order\Models\Order::query()->findOrFail($this->orderId);
+        $order->items()->create([
+            'variant_id' => $this->inventory->variant_id,
+            'product_name' => 'Test road bike',
+            'variant_label' => 'M / Black',
+            'sku' => $this->inventory->variant->sku,
+            'unit_price' => 1000000,
+            'quantity' => 2,
+            'line_total' => 2000000,
+        ]);
+
+        $contract->reserveForOrder($order->id, [[
+            'variant_id' => $this->inventory->variant_id,
+            'quantity' => 2,
+        ]]);
+        $this->assertSame(2, $this->inventory->fresh()->reserved);
+
+        $contract->releaseForOrder($order->id);
+        $this->assertSame(0, $this->inventory->fresh()->reserved);
+        $this->assertSame(['reserve', 'release'], $this->inventory->movements()->pluck('type')->all());
     }
 }
