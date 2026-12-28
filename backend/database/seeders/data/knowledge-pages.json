@@ -1,0 +1,29 @@
+{
+  "meta": {
+    "description": "Bản chuẩn hóa dự phòng cho kho tri thức (FAQ, bảo hành, đổi trả, giới thiệu). Cùng nội dung với PromoSeeder của Hà; khi bảng pages đã có dữ liệu, KnowledgeSeeder ưu tiên đọc từ bảng pages.",
+    "source": "pages (PromoSeeder - Hà)",
+    "note": "Không sửa trực tiếp file này để thay đổi nội dung trang; cập nhật PromoSeeder/pages rồi chạy `php artisan knowledge:sync-pages`."
+  },
+  "pages": [
+    {
+      "slug": "about",
+      "title": "Về MBike Cycle Studio",
+      "content": "MBike Cycle Studio là hệ thống cửa hàng xe đạp thể thao chính hãng chuyên cung cấp các dòng xe Road, Mountain, Gravel và City/Hybrid.\n\nChúng tôi cam kết sản phẩm minh bạch nguồn gốc, tư vấn đúng kích cỡ khung (frame size) theo vóc dáng người lái và đồng hành bảo dưỡng định kỳ 12 tháng miễn phí."
+    },
+    {
+      "slug": "faq",
+      "title": "Câu hỏi thường gặp (FAQ)",
+      "content": "1. Làm sao chọn đúng size khung xe đạp?\nBạn có thể dùng công cụ gợi ý size hoặc nhắn trực tiếp với trợ lý AI MBike kèm chiều cao để được tư vấn khung S/M/L/XL phù hợp.\n\n2. MBike có hỗ trợ giao xe lắp sẵn không?\nVới đơn hàng nội thành, xe được căn chỉnh hoàn chỉnh trước khi giao. Đơn tỉnh được đóng thùng bảo vệ 85% kèm hướng dẫn lắp nhanh.\n\n3. Có thể thanh toán bằng hình thức nào?\nMBike hỗ trợ thanh toán khi nhận hàng (COD), thẻ quốc tế qua Stripe và thanh toán tại quầy POS."
+    },
+    {
+      "slug": "warranty",
+      "title": "Chính sách bảo hành",
+      "content": "Thời hạn bảo hành chính hãng:\n- Khung sườn hợp kim / carbon: bảo hành 24–60 tháng tùy hãng sản xuất.\n- Bộ truyền động, phanh, phuộc: bảo hành 12 tháng đối với lỗi kỹ thuật từ nhà sản xuất.\n- Miễn phí cân chỉnh phanh, đề và tra dầu định kỳ 12 tháng tại cửa hàng MBike.\n\nKhông áp dụng bảo hành cho hao mòn tự nhiên (săm, lốp, má phanh, xích) hoặc hư hỏng do tai nạn, tự ý thay đổi kết cấu."
+    },
+    {
+      "slug": "return-policy",
+      "title": "Chính sách đổi trả",
+      "content": "Điều kiện đổi trả trong vòng 07 ngày kể từ khi nhận hàng:\n- Sản phẩm còn nguyên tem mác, chưa qua sử dụng ngoài trời, không trầy xước khung/bánh.\n- Đầy đủ phụ kiện, hóa đơn và hộp đóng gói ban đầu.\n\nHỗ trợ đổi size miễn phí nếu lỗi tư vấn từ cửa hàng hoặc sản phẩm có lỗi kỹ thuật từ nhà sản xuất."
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Git Workflow: Shop bán xe đạp
 
-Quy trình Git chung cho nhóm 6 người (TV1–TV6). Dự án dùng monorepo: Laravel (backend) + ReactJS (frontend) + PostgreSQL. Giả định repo đặt trên **GitHub**; nếu dùng GitLab thì đổi "Pull Request" thành "Merge Request", các nguyên tắc giữ nguyên.
+Quy trình Git chung cho nhóm 6 người (Long, Khoa, Huy, Khánh, Chính, Hà; Khoa là trưởng nhóm). Dự án dùng monorepo: Laravel (backend) + ReactJS (frontend) + PostgreSQL. Giả định repo đặt trên **GitHub**; nếu dùng GitLab thì đổi "Pull Request" thành "Merge Request", các nguyên tắc giữ nguyên.
 
 > **Tóm tắt 10 dòng**
 > 1. Chỉ có 2 nhánh dài hạn: `main` (ổn định, để nộp) và `develop` (tích hợp).
@@ -38,8 +38,7 @@ bike-shop/
 │   └── design/              # bike-shop-system-design.md
 ├── .github/
 │   ├── workflows/ci.yml
-│   ├── PULL_REQUEST_TEMPLATE.md
-│   └── CODEOWNERS
+│   └── PULL_REQUEST_TEMPLATE.md
 ├── docker-compose.yml
 ├── .gitignore
 └── README.md
@@ -64,11 +63,11 @@ feature/*      ●─●    ●──●       ●───●
 
 | Nhánh | Vai trò | Ai được ghi | Ghi chú |
 |---|---|---|---|
-| `main` | Bản ổn định, dùng để demo và nộp | Chỉ qua PR từ `develop` (hoặc `hotfix/*`), do TV1 merge | Mỗi lần merge gắn tag phiên bản |
+| `main` | Bản ổn định, dùng để demo và nộp | Chỉ qua PR từ `develop` (hoặc `hotfix/*`), do trưởng nhóm (Khoa) merge | Mỗi lần merge gắn tag phiên bản |
 | `develop` | Nhánh tích hợp hằng ngày | Chỉ qua PR từ `feature/*`, `fix/*` | Luôn phải chạy được (build + test xanh) |
 | `feature/*` | Một tính năng/việc nhỏ | Người làm việc đó | Tách từ `develop`, xóa sau khi merge |
 | `fix/*` | Sửa lỗi trên `develop` | Người sửa | Tách từ `develop` |
-| `hotfix/*` | Sửa lỗi khẩn trên `main` | TV1 hoặc người được giao | Tách từ `main`, merge về `main` rồi merge ngược vào `develop` |
+| `hotfix/*` | Sửa lỗi khẩn trên `main` | Trưởng nhóm (Khoa) hoặc người được giao | Tách từ `main`, merge về `main` rồi merge ngược vào `develop` |
 
 Với thời gian ~4 tuần, **không dùng** nhánh `release/*`; tag trực tiếp trên `main` là đủ.
 
@@ -89,22 +88,23 @@ Dạng: `<loại>/<module>-<mô-tả-ngắn-gạch-nối>`, chữ thường, kh�
 
 | Mã | Module | Phụ trách chính |
 |---|---|---|
-| `account` | Auth, tài khoản, phân quyền, audit log | TV1 |
-| `infra` | Docker, CI, cấu hình repo | TV1 |
-| `catalog` | Sản phẩm, danh mục, thương hiệu, import dữ liệu | TV2 |
-| `cart` | Giỏ hàng, yêu thích | TV3 |
-| `order` | Đơn hàng (phía khách) | TV3 |
-| `payment` | Stripe, hoàn tiền, hóa đơn | TV3 |
-| `ops` | Xử lý đơn nội bộ | TV4 |
-| `inventory` | Kho | TV4 |
-| `pos` | Bán tại quầy | TV4 |
-| `chat` | Chatbot, RAG, chat nhân viên | TV5 |
-| `promo` | Coupon, banner, trang nội dung | TV6 |
-| `review` | Đánh giá | TV6 |
-| `complaint` | Khiếu nại, báo cáo vi phạm | TV6 |
-| `notify` | Thông báo | TV6 |
-| `stats` | Thống kê, xuất dữ liệu | TV6 |
-| `docs` | Tài liệu, báo cáo | TV6 |
+| `account` | Auth, tài khoản, phân quyền, audit log | Long |
+| `infra` | Docker, CI, cấu hình repo, base FE dùng chung | Chính |
+| `catalog` | Sản phẩm, danh mục, thương hiệu | Huy |
+| `cart` | Giỏ hàng, yêu thích | Khánh |
+| `order` | Đơn hàng (phía khách) | Khánh |
+| `payment` | Stripe, hoàn tiền, hóa đơn | Khánh |
+| `ops` | Xử lý đơn nội bộ | Chính |
+| `inventory` | Kho | Chính |
+| `pos` | Bán tại quầy | Chính |
+| `chat` | Chatbot, RAG, chat nhân viên, kho tri thức | Khoa |
+| `data` | Cào dữ liệu, làm sạch, seed, import | Khoa |
+| `promo` | Coupon, banner, trang nội dung | Hà |
+| `review` | Đánh giá | Hà |
+| `complaint` | Khiếu nại, báo cáo vi phạm | Hà |
+| `notify` | Thông báo, mail | Hà |
+| `stats` | Thống kê, xuất dữ liệu | Hà |
+| `docs` | Tài liệu, báo cáo, Swagger | Hà |
 
 **Ví dụ:**
 - `feature/account-staff-login`
@@ -237,7 +237,7 @@ BREAKING CHANGE: FE phải đổi field total -> grand_total
 |---|---|
 | Kích thước | Dưới ~400 dòng thay đổi (không tính file sinh tự động, lock file); lớn hơn thì chia nhỏ |
 | Phạm vi | Một PR một mục đích |
-| Người duyệt | Ít nhất **1 người** trong cặp review (TV1↔TV2, TV3↔TV4, TV5↔TV6); PR đụng bảng/module của người khác phải có thêm **chủ module đó** duyệt |
+| Người duyệt | Ít nhất **1 người** trong cặp review (Long↔Khoa, Huy↔Khánh, Chính↔Hà); PR đụng module của người khác phải có thêm **chủ module đó** duyệt; PR đổi hợp đồng API cần thêm chủ service tiêu thụ xem |
 | Thời hạn duyệt | Trong vòng **24 giờ** (trong sprint cuối: 12 giờ) |
 | CI | Phải xanh mới được merge |
 | Cách merge | `feature/fix → develop`: **Squash and merge**. `develop → main`: **Create a merge commit** |
@@ -296,8 +296,7 @@ Vào *Settings → Branches* (GitHub), tạo rule cho hai nhánh:
 | Thiết lập | `develop` | `main` |
 |---|---|---|
 | Require a pull request before merging | ✅ | ✅ |
-| Required approvals | 1 | 1 (người merge là TV1) |
-| Require review from Code Owners | ✅ | ✅ |
+| Required approvals | 1 | 1 (người merge là trưởng nhóm Khoa) |
 | Require status checks to pass (CI) | ✅ | ✅ |
 | Require branches to be up to date | ✅ | ✅ |
 | Require conversation resolution | ✅ | ✅ |
@@ -305,44 +304,14 @@ Vào *Settings → Branches* (GitHub), tạo rule cho hai nhánh:
 | Allow deletions | ❌ | ❌ |
 | Linear history (chỉ squash/rebase) | ✅ | tắt (để dùng merge commit) |
 
-### `.github/CODEOWNERS` (mẫu)
+### Duyệt PR không dùng CODEOWNERS
 
-Thay `@tv1`...`@tv6` bằng tài khoản GitHub thật. Nếu cấu trúc thư mục khác, đổi đường dẫn tương ứng.
+Nhóm không dùng file `CODEOWNERS` (GitHub chỉ cho gán theo username, dễ sai khi đổi tài khoản). Thay vào đó:
 
-```
-# Mặc định: trưởng nhóm
-*                                   @tv1
-
-# Backend theo module
-/backend/app/Modules/Account/       @tv1
-/backend/app/Modules/Catalog/       @tv2
-/backend/app/Modules/Cart/          @tv3
-/backend/app/Modules/Order/         @tv3
-/backend/app/Modules/Payment/       @tv3
-/backend/app/Modules/Ops/           @tv4
-/backend/app/Modules/Inventory/     @tv4
-/backend/app/Modules/Pos/           @tv4
-/backend/app/Modules/Chat/          @tv5
-/backend/app/Modules/Promo/         @tv6
-/backend/app/Modules/Review/        @tv6
-/backend/app/Modules/Complaint/     @tv6
-/backend/app/Modules/Notify/        @tv6
-/backend/app/Modules/Stats/         @tv6
-
-# Frontend theo khu vực
-/frontend/src/features/account/     @tv1
-/frontend/src/features/catalog/     @tv2
-/frontend/src/features/order/       @tv3
-/frontend/src/features/ops/         @tv4
-/frontend/src/features/chat/        @tv5
-/frontend/src/features/admin/       @tv6
-
-# Dùng chung: cần trưởng nhóm duyệt
-/backend/database/migrations/       @tv1
-/docker-compose.yml                 @tv1
-/.github/                           @tv1
-/docs/                              @tv6
-```
+- Người mở PR **tự gán reviewer** theo bảng cặp review (mục 5.1) và ghi rõ người duyệt trong mô tả PR.
+- PR đụng module của người khác thì **nhắn chủ module đó** vào xem; PR đổi hợp đồng API cần thêm chủ service tiêu thụ xem.
+- Branch protection chỉ bật **Require a pull request (1 approval)** + **Require status checks (CI)**; không bật "Require review from Code Owners".
+- Trưởng nhóm (Khoa) kiểm tra lại người duyệt trước khi merge `develop → main`.
 
 ---
 
@@ -491,6 +460,7 @@ Dùng **Semantic Versioning** đơn giản: `vMAJOR.MINOR.PATCH`.
 | 22/12 | Auth + RBAC, `InventoryService`, `CouponService` đã vào `develop` | — |
 | 27/12 | Cuối Sprint 1: demo luồng đặt đơn COD + chatbot cơ bản. Merge `develop → main` | `v0.1.0` |
 | 3/1 | Cuối Sprint 2: đủ MVP + phần "nên có". Merge `develop → main` | `v0.2.0` |
+| **6/1** | **Feature freeze**: không thêm tính năng mới | — |
 | **8/1** | **Code freeze**: chỉ nhận PR `fix/*` (lỗi), không thêm tính năng | — |
 | 9–10/1 | Dự phòng, hoàn thiện báo cáo, đóng gói source | `v1.0.0` |
 | **11/01/2027** | Hạn nộp | |
@@ -592,12 +562,12 @@ git branch -d <ten-nhanh>
 
 ---
 
-## 14. Việc cần làm ngay để thiết lập (TV1, trước 18/12)
+## 14. Việc cần làm ngay để thiết lập (trưởng nhóm Khoa + Chính, trước 18/12)
 
-- [ ] Tạo repo, cấu trúc thư mục mục 1, `README.md` hướng dẫn chạy bằng Docker
-- [ ] Tạo nhánh `develop`, đặt làm nhánh mặc định
+- [x] Tạo repo, cấu trúc thư mục mục 1, `README.md` hướng dẫn chạy bằng Docker
+- [x] Tạo nhánh `develop` (còn cần đặt làm nhánh mặc định trên GitHub)
 - [ ] Mời 5 thành viên (quyền Write), bật Branch protection cho `develop`, `main`
-- [ ] Thêm `.gitignore`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/CODEOWNERS`, `.github/workflows/ci.yml`
+- [x] Thêm `.gitignore`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/workflows/ci.yml` (không dùng CODEOWNERS; tự gán reviewer theo cặp review)
 - [ ] Tạo GitHub Project (Kanban) và nhãn module/ưu tiên
-- [ ] Đưa các file tài liệu (`bike-shop-system-design.md`, `bike-shop-api-modules.md`, `bike-shop-erd.md`) vào `docs/`
+- [x] Đưa các file tài liệu (`bike-shop-system-design.md`, `bike-shop-api-modules.md`, `bike-shop-erd.md`) vào `docs/`
 - [ ] Cả nhóm chạy thử toàn bộ quy trình bằng một PR "hello" (tạo nhánh, commit đúng chuẩn, PR, review, squash merge)

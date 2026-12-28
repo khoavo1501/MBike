@@ -1,0 +1,14 @@
+{
+  "name": "mbike-scraper",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Scraper dữ liệu sản phẩm xe đạp cho MBike (chỉ dùng cho mục đích học tập).",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "scrape": "node src/scrape.mjs",
+    "test": "node --test tests/"
+  }
+}
