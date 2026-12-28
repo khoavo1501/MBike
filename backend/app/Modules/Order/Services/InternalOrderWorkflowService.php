@@ -154,7 +154,8 @@ class InternalOrderWorkflowService
         int $actorId,
         ?string $note = null,
         array $attributes = [],
-    ): void {
+    ): void
+    {
         $fromStatus = $order->status;
         $order->update(['status' => $status, ...$attributes]);
         $order->statusHistories()->create([
