@@ -181,8 +181,7 @@ class InternalOrderEndpointTest extends TestCase
         string $orderCode,
         string $status = 'pending',
         ?User $customer = null,
-    ): Order
-    {
+    ): Order {
         $order = Order::query()->create([
             'order_code' => $orderCode,
             'channel' => 'online',

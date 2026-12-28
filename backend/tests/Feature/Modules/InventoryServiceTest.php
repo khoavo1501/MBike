@@ -11,6 +11,7 @@ use App\Modules\Inventory\Contracts\InventoryServiceInterface;
 use App\Modules\Inventory\Exceptions\InventoryConflictException;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Services\InventoryService;
+use App\Modules\Order\Models\Order;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -117,7 +118,7 @@ class InventoryServiceTest extends TestCase
         $contract = app(InventoryServiceInterface::class);
         $this->assertInstanceOf(InventoryServiceAdapter::class, $contract);
 
-        $order = \App\Modules\Order\Models\Order::query()->findOrFail($this->orderId);
+        $order = Order::query()->findOrFail($this->orderId);
         $order->items()->create([
             'variant_id' => $this->inventory->variant_id,
             'product_name' => 'Test road bike',
