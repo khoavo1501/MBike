@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Modules\Promo\Models\Banner;
+use App\Modules\Promo\Models\Coupon;
 use App\Modules\Promo\Models\Page;
 use Illuminate\Database\Seeder;
 
@@ -67,6 +68,42 @@ class PromoSeeder extends Seeder
             Page::query()->firstOrCreate(
                 ['slug' => $page['slug']],
                 $page
+            );
+        }
+
+        $coupons = [
+            [
+                'code' => 'MBIKE10',
+                'type' => 'percent',
+                'value' => 10,
+                'min_order_value' => 500000,
+                'max_discount' => 500000,
+                'usage_limit' => 200,
+                'per_user_limit' => 1,
+                'used_count' => 0,
+                'starts_at' => now()->subDay(),
+                'ends_at' => now()->addMonths(3),
+                'is_active' => true,
+            ],
+            [
+                'code' => 'GIAM100K',
+                'type' => 'fixed',
+                'value' => 100000,
+                'min_order_value' => 1000000,
+                'max_discount' => null,
+                'usage_limit' => 100,
+                'per_user_limit' => 1,
+                'used_count' => 0,
+                'starts_at' => now()->subDay(),
+                'ends_at' => now()->addMonths(2),
+                'is_active' => true,
+            ],
+        ];
+
+        foreach ($coupons as $coupon) {
+            Coupon::query()->firstOrCreate(
+                ['code' => $coupon['code']],
+                $coupon
             );
         }
     }
