@@ -3,8 +3,11 @@
 namespace App\Modules\Inventory\Adapters;
 
 use App\Modules\Inventory\Contracts\InventoryServiceInterface;
+use App\Modules\Inventory\Exceptions\InventoryConflictException;
 use App\Modules\Inventory\Services\InventoryService;
-use App\Modules\Order\Models\Order;
+use App\Modules\Order\Models\OrderItem;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Validation\ValidationException;
 
 class InventoryServiceAdapter implements InventoryServiceInterface
 {
@@ -14,31 +17,43 @@ class InventoryServiceAdapter implements InventoryServiceInterface
 
     public function reserveForOrder(int $orderId, array $items): void
     {
-        usort($items, fn (array $left, array $right): int => $left['variant_id'] <=> $right['variant_id']);
+        usort($items, static fn (array $left, array $right): int => $left['variant_id'] <=> $right['variant_id']);
 
-        foreach ($items as $item) {
-            $this->inventoryService->reserve(
-                $item['variant_id'],
-                $item['quantity'],
-                $orderId,
-                reason: 'Order placed',
-            );
+        try {
+            foreach ($items as $item) {
+                $this->inventoryService->reserve(
+                    $item['variant_id'],
+                    $item['quantity'],
+                    $orderId,
+                    reason: 'Order placed',
+                );
+            }
+        } catch (InventoryConflictException|ModelNotFoundException) {
+            throw ValidationException::withMessages([
+                'cart' => ['Sản phẩm trong giỏ không đủ tồn kho.'],
+            ]);
         }
     }
 
     public function releaseForOrder(int $orderId): void
     {
-        $order = Order::query()->with([
-            'items' => fn ($items) => $items->orderBy('variant_id')->orderBy('id'),
-        ])->findOrFail($orderId);
+        $items = OrderItem::query()
+            ->where('order_id', $orderId)
+            ->orderBy('variant_id')
+            ->orderBy('id')
+            ->get();
 
-        foreach ($order->items as $item) {
-            $this->inventoryService->release(
-                $item->variant_id,
-                $item->quantity,
-                $orderId,
-                reason: 'Order reservation released',
-            );
+        try {
+            foreach ($items as $item) {
+                $this->inventoryService->release(
+                    (int) $item->variant_id,
+                    (int) $item->quantity,
+                    $orderId,
+                    reason: 'Order reservation released',
+                );
+            }
+        } catch (InventoryConflictException|ModelNotFoundException) {
+            abort(409, 'Không thể hoàn lại tồn kho đã giữ cho đơn này.');
         }
     }
 }

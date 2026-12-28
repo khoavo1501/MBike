@@ -1,15 +1,39 @@
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { Bike, ChevronDown, Heart, Menu, ShoppingBag, UserRound } from 'lucide-react'
 import SearchSuggestions from '../components/storefront/SearchSuggestions.jsx'
 import { useAuthStore } from '../store/authStore.js'
 import { mockRepository } from '../services/mock/repository.js'
+import { cartService } from '../services/cartService.js'
 import ChatbotWidget from '../features/chatbot/components/ChatbotWidget.jsx'
 import { authService } from '../features/auth/authService.js'
 
 export default function StorefrontLayout() {
   const token=useAuthStore((s)=>s.token), user=useAuthStore((s)=>s.user), role=useAuthStore((s)=>s.role)
+  const [cartCount, setCartCount] = useState(() => mockRepository.getCart().reduce((sum,item)=>sum+item.quantity,0))
 
-  const cartCount=mockRepository.getCart().reduce((sum,item)=>sum+item.quantity,0)
+  useEffect(() => {
+    let active = true
+    const refreshCartCount = async () => {
+      try {
+        const items = await cartService.getItems()
+        if (active) setCartCount(items.reduce((sum, item) => sum + Number(item.quantity || 0), 0))
+      } catch {
+        if (active) {
+          setCartCount(mockRepository.getCart().reduce((sum,item)=>sum+item.quantity,0))
+        }
+      }
+    }
+
+    const handleCartUpdated = () => void refreshCartCount()
+    void refreshCartCount()
+    window.addEventListener('mbike:cart-updated', handleCartUpdated)
+    return () => {
+      active = false
+      window.removeEventListener('mbike:cart-updated', handleCartUpdated)
+    }
+  }, [role, token])
+
   const accountDestination={admin:'/admin/dashboard',manager:'/manager/dashboard',staff:'/staff/dashboard',customer:'/account'}[role]||'/account'
   const accountLabel={admin:'Dashboard Admin',manager:'Dashboard Manager',staff:'Dashboard Staff',customer:'Tài khoản của tôi'}[role]||'Tài khoản của tôi'
   return <div className="min-h-screen">
