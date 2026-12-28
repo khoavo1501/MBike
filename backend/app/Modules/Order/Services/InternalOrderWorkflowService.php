@@ -10,13 +10,17 @@ use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Order\Exceptions\OrderWorkflowException;
 use App\Modules\Order\Models\Order;
 use App\Modules\Notify\Events\OrderStatusChanged;
+use App\Modules\Notify\Services\NotificationService;
 use App\Support\Enums\OrderStatus;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 class InternalOrderWorkflowService
 {
-    public function __construct(private readonly InventoryService $inventoryService) {}
+    public function __construct(
+        private readonly InventoryService $inventoryService,
+        private readonly NotificationService $notificationService,
+    ) {}
 
     public function confirm(int $orderId, int $actorId): Order
     {
@@ -113,6 +117,18 @@ class InternalOrderWorkflowService
                 'note' => $note,
                 'created_at' => now(),
             ]);
+            $this->notificationService->notifyUser(
+                (int) $manager->id,
+                'order_escalation',
+                'Đơn hàng cần quản lý xử lý',
+                sprintf('Đơn hàng %s được chuyển cấp bởi nhân viên #%d.', $order->order_code, $actorId),
+                [
+                    'order_id' => $order->id,
+                    'order_code' => $order->order_code,
+                    'escalated_by' => $actorId,
+                    'note' => $note,
+                ],
+            );
 
             return $this->freshOrder($order);
         });

@@ -12,6 +12,7 @@ use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Order\Models\Order;
 use App\Modules\Notify\Events\OrderStatusChanged;
+use App\Modules\Notify\Models\AppNotification;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -115,6 +116,14 @@ class InternalOrderEndpointTest extends TestCase
             ->postJson("/api/v1/internal/orders/{$escalateOrder->id}/escalate", ['note' => 'Cần quản lý hỗ trợ'])
             ->assertOk()
             ->assertJsonPath('data.escalated_to', $manager->id);
+        $notification = AppNotification::query()
+            ->where('user_id', $manager->id)
+            ->where('type', 'order_escalation')
+            ->firstOrFail();
+        $this->assertSame($escalateOrder->id, $notification->data['order_id']);
+        $this->assertSame($escalateOrder->order_code, $notification->data['order_code']);
+        $this->assertSame($staff->id, $notification->data['escalated_by']);
+        $this->assertSame('Cần quản lý hỗ trợ', $notification->data['note']);
     }
 
     public function test_order_workflow_rejects_invalid_transitions_with_conflict(): void
