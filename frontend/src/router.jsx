@@ -17,6 +17,8 @@ import PublicContentPage from './features/promo/pages/PublicContentPage.jsx'
 import ContactPage from './features/promo/pages/ContactPage.jsx'
 import ManagerBannersPage from './features/promo/pages/ManagerBannersPage.jsx'
 import ManagerContentPage from './features/promo/pages/ManagerContentPage.jsx'
+import ManagerCouponsPage from './features/promo/pages/ManagerCouponsPage.jsx'
+import NotificationsPage from './features/notify/pages/NotificationsPage.jsx'
 import ManagerProductsPage from './features/catalog/pages/ManagerProductsPage.jsx'
 import ManagerProductFormPage from './features/catalog/pages/ManagerProductFormPage.jsx'
 import ManagerTaxonomyPage from './features/catalog/pages/ManagerTaxonomyPage.jsx'
@@ -54,7 +56,6 @@ const manager = [
   'payments',
   'inventory',
   'inventory/adjustments',
-  'coupons',
   'staff',
   'staff/:id',
   'reviews',
@@ -119,7 +120,6 @@ const customerPaths = [
   '/account/reviews',
   '/account/complaints',
   '/account/complaints/:id',
-  '/account/notifications',
 ]
 const customerProfilePaths = ['/account/profile', '/account/addresses', '/account/security']
 export const router = createBrowserRouter([
@@ -129,6 +129,7 @@ export const router = createBrowserRouter([
     children: [
       ...customerPaths.map((path) => ({ path, element: <AccountPage /> })),
       ...customerProfilePaths.map((path) => ({ path, element: <ProfilePage /> })),
+      { path: '/account/notifications', element: <NotificationsPage /> },
     ],
   },
   {
@@ -149,8 +150,10 @@ export const router = createBrowserRouter([
     element: <RouteGuard roles={['manager']} />,
     children: [
       { path: '/manager/staff', element: <StaffAccountsPage /> },
+      { path: '/manager/coupons', element: <ManagerCouponsPage /> },
       { path: '/manager/banners', element: <ManagerBannersPage /> },
       { path: '/manager/content', element: <ManagerContentPage /> },
+      { path: '/manager/notifications', element: <NotificationsPage internal /> },
       { path: '/manager/products', element: <ManagerProductsPage /> },
       { path: '/manager/products/create', element: <ManagerProductFormPage /> },
       { path: '/manager/products/:id', element: <ManagerProductFormPage /> },
@@ -162,6 +165,7 @@ export const router = createBrowserRouter([
   {
     element: <RouteGuard roles={['staff', 'manager']} />,
     children: [
+      { path: '/staff/notifications', element: <NotificationsPage internal /> },
       ...portalRoutes('/staff', staff),
       { path: '/pos', element: <PosPage /> },
       { path: '/pos/history', element: <PortalPage /> },
