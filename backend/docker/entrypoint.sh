@@ -3,7 +3,7 @@ set -e
 
 cd /var/www/html
 
-if [ ! -d vendor ]; then
+if [ ! -f vendor/autoload.php ]; then
   echo "[backend] Installing composer dependencies..."
   composer install --no-interaction --prefer-dist --no-progress
 fi
@@ -22,7 +22,12 @@ until php -r 'try { new PDO("pgsql:host=".getenv("DB_HOST").";port=".getenv("DB_
 done
 
 php artisan migrate --force
+php artisan db:seed --class=InventorySeeder --force
 
 php artisan storage:link --force
 
-exec php artisan serve --host=0.0.0.0 --port=8000
+exec php \
+  -d opcache.enable_cli=1 \
+  -d opcache.validate_timestamps=1 \
+  -d opcache.revalidate_freq=0 \
+  artisan serve --host=0.0.0.0 --port=8000

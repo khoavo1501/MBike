@@ -1,8 +1,9 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowUpRight, Heart, ShoppingBag, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cartService } from '../../services/cartService.js'
 import { wishlistService } from '../../services/wishlistService.js'
+import { useAuthStore } from '../../store/authStore.js'
 
 const money = (value) =>
   new Intl.NumberFormat('vi-VN', {
@@ -11,12 +12,21 @@ const money = (value) =>
     maximumFractionDigits: 0,
   }).format(value)
 export default function ProductCard({ product }) {
+  const token = useAuthStore((state) => state.token)
+  const role = useAuthStore((state) => state.role)
+  const navigate = useNavigate()
+  const location = useLocation()
   const [saved, setSaved] = useState(false)
   const [wishlistError, setWishlistError] = useState('')
   const [added, setAdded] = useState(false)
   const [adding, setAdding] = useState(false)
   const [cartError, setCartError] = useState('')
+  const isSaved = Boolean(token) && role === 'customer' && saved
   useEffect(() => {
+    if (!token || role !== 'customer') {
+      return undefined
+    }
+
     let active = true
     wishlistService
       .has(product.id)
@@ -28,9 +38,18 @@ export default function ProductCard({ product }) {
     return () => {
       active = false
     }
-  }, [product.id])
+  }, [product.id, role, token])
 
   const toggle = async () => {
+    if (!token || role !== 'customer') {
+      navigate('/login', {
+        state: {
+          from: `${location.pathname}${location.search}${location.hash}`,
+        },
+      })
+      return
+    }
+
     setWishlistError('')
     try {
       setSaved(await wishlistService.toggle(product))
@@ -74,11 +93,11 @@ export default function ProductCard({ product }) {
           {product.type}
         </span>
         <button
-          aria-label={saved ? 'Bỏ yêu thích' : 'Thêm yêu thích'}
+          aria-label={isSaved ? 'Bỏ yêu thích' : 'Thêm yêu thích'}
           onClick={toggle}
           className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-white/90 text-foreground hover:text-rose-600"
         >
-          <Heart className={`size-4 ${saved ? 'fill-rose-500 text-rose-500' : ''}`} />
+          <Heart className={`size-4 ${isSaved ? 'fill-rose-500 text-rose-500' : ''}`} />
         </button>
         {wishlistError && (
           <p
