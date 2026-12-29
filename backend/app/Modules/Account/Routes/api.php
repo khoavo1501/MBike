@@ -9,6 +9,7 @@ use App\Modules\Account\Http\Controllers\EmailVerificationController;
 use App\Modules\Account\Http\Controllers\InternalAuthController;
 use App\Modules\Account\Http\Controllers\PasswordResetController;
 use App\Modules\Account\Http\Controllers\ProfileController;
+use App\Modules\Account\Http\Controllers\SessionController;
 use App\Modules\Account\Http\Controllers\SocialAuthController;
 use App\Modules\Account\Http\Controllers\StaffAccountController;
 use Illuminate\Support\Facades\Route;
@@ -65,6 +66,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/me/password', [ProfileController::class, 'changePassword'])->name('me.password');
         Route::post('/me/avatar', [ProfileController::class, 'uploadAvatar'])->name('me.avatar');
 
+        Route::prefix('me/sessions')->group(function () {
+            Route::get('/', [SessionController::class, 'index'])->name('me.sessions.index');
+            Route::post('/revoke-others', [SessionController::class, 'revokeOthers'])->name('me.sessions.revoke-others');
+            Route::delete('/{id}', [SessionController::class, 'destroy'])->whereNumber('id')->name('me.sessions.destroy');
+        });
+
         Route::prefix('me/addresses')->group(function () {
             Route::get('/', [AddressController::class, 'index'])->name('me.addresses.index');
             Route::post('/', [AddressController::class, 'store'])->name('me.addresses.store');
@@ -89,6 +96,12 @@ Route::prefix('internal')->group(function () {
             ->name('internal.me');
         Route::put('/me', [InternalAuthController::class, 'updateMe'])
             ->name('internal.me.update');
+
+        Route::prefix('me/sessions')->group(function () {
+            Route::get('/', [SessionController::class, 'index'])->name('internal.me.sessions.index');
+            Route::post('/revoke-others', [SessionController::class, 'revokeOthers'])->name('internal.me.sessions.revoke-others');
+            Route::delete('/{id}', [SessionController::class, 'destroy'])->whereNumber('id')->name('internal.me.sessions.destroy');
+        });
 
         Route::prefix('staff-accounts')
             ->middleware('role:admin|manager')
