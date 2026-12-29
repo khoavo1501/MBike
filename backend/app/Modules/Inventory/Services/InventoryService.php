@@ -139,12 +139,13 @@ class InventoryService
         int $delta,
         ?int $actorId = null,
         ?string $reason = null,
+        ?int $documentId = null,
     ): Inventory {
         if ($delta === 0) {
             throw new InvalidArgumentException('Inventory adjustment must be non-zero.');
         }
 
-        return DB::transaction(function () use ($variantId, $delta, $actorId, $reason): Inventory {
+        return DB::transaction(function () use ($variantId, $delta, $actorId, $reason, $documentId): Inventory {
             $inventory = $this->lockInventory($variantId);
             $nextOnHand = $inventory->on_hand + $delta;
 
@@ -156,7 +157,7 @@ class InventoryService
             $inventory->on_hand = $nextOnHand;
             $inventory->save();
 
-            $this->recordMovement($inventory, 'adjustment', abs($delta), $before, null, $actorId, $reason);
+            $this->recordMovement($inventory, 'adjustment', abs($delta), $before, null, $actorId, $reason, $documentId);
 
             return $inventory->refresh();
         });

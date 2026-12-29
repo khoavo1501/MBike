@@ -3,10 +3,14 @@
 namespace App\Modules\Inventory\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Inventory\Exceptions\InventoryConflictException;
 use App\Modules\Inventory\Http\Resources\InventoryDocumentResource;
+use App\Modules\Inventory\Http\Resources\InventoryMovementResource;
 use App\Modules\Inventory\Http\Resources\InventoryResource;
 use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Inventory\Models\InventoryDocument;
+use App\Modules\Inventory\Models\InventoryMovement;
 use App\Modules\Inventory\Services\InventoryDocumentService;
 use Illuminate\Http\Request;
 
@@ -84,6 +88,89 @@ class InventoryController extends Controller
         }
 
         return InventoryDocumentResource::make($document)->response()->setStatusCode(201);
+    }
+
+    public function movements(Request $request, int $variantId)
+    {
+        ProductVariant::withTrashed()->findOrFail($variantId);
+
+        $filters = $request->validate([
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $movements = InventoryMovement::query()
+            ->whereHas('inventory', fn ($inventory) => $inventory->where('variant_id', $variantId))
+            ->with(['inventory.variant', 'document.items.inventory.variant'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($filters['per_page'] ?? 20)
+            ->withQueryString();
+
+        return InventoryMovementResource::collection($movements);
+    }
+
+    public function documents(Request $request)
+    {
+        $filters = $request->validate([
+            'type' => ['sometimes', 'string', 'in:receipt,issue,adjustment'],
+            'status' => ['sometimes', 'string', 'in:completed,pending_approval,approved,rejected'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $documents = InventoryDocument::query()
+            ->with(['items.inventory.variant'])
+            ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('type', $type))
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($filters['per_page'] ?? 20)
+            ->withQueryString();
+
+        return InventoryDocumentResource::collection($documents);
+    }
+
+    public function showDocument(int $documentId)
+    {
+        $document = InventoryDocument::query()
+            ->with(['items.inventory.variant'])
+            ->findOrFail($documentId);
+
+        return InventoryDocumentResource::make($document);
+    }
+
+    public function requestAdjustment(Request $request, InventoryDocumentService $documents)
+    {
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:1', 'max:1000'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.variant_id' => ['required', 'integer', 'min:1', 'distinct', 'exists:product_variants,id'],
+            'items.*.delta' => ['required', 'integer', 'min:-2147483648', 'max:2147483647', 'not_in:0'],
+        ]);
+
+        $document = $documents->createAdjustment($data['items'], trim($data['reason']), $request->user()?->id);
+
+        return InventoryDocumentResource::make($document)->response()->setStatusCode(201);
+    }
+
+    public function reviewAdjustment(Request $request, int $documentId, InventoryDocumentService $documents)
+    {
+        $data = $request->validate([
+            'decision' => ['required', 'string', 'in:approve,reject'],
+            'review_note' => ['sometimes', 'nullable', 'string', 'max:1000'],
+        ]);
+
+        try {
+            $document = $documents->reviewAdjustment(
+                $documentId,
+                $data['decision'],
+                $request->user()?->id,
+                $data['review_note'] ?? null,
+            );
+        } catch (InventoryConflictException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 409);
+        }
+
+        return InventoryDocumentResource::make($document);
     }
 
     private function applyFilters($query, array $filters): void

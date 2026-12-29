@@ -150,6 +150,113 @@ class InternalInventoryDocumentEndpointTest extends TestCase
         $this->assertDatabaseCount('inventory_documents', 0);
     }
 
+    public function test_staff_can_request_adjustment_and_manager_approval_updates_stock_and_history(): void
+    {
+        $staff = $this->createUserWithRole(RoleName::Staff, 'st001');
+        $manager = $this->createUserWithRole(RoleName::Manager, 'mg001');
+
+        $response = $this->actingAs($staff, 'sanctum')
+            ->postJson('/api/v1/internal/inventory/adjustments', [
+                'reason' => 'Kiểm kê cuối ngày',
+                'items' => [['variant_id' => $this->variant->id, 'delta' => -3]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.type', InventoryDocument::TYPE_ADJUSTMENT)
+            ->assertJsonPath('data.status', InventoryDocument::STATUS_PENDING_APPROVAL)
+            ->assertJsonPath('data.items.0.delta', -3);
+
+        $documentId = $response->json('data.id');
+        $this->assertSame(10, $this->inventory->fresh()->on_hand);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        $this->actingAs($staff, 'sanctum')
+            ->patchJson("/api/v1/internal/inventory/adjustments/{$documentId}/approve", [
+                'decision' => 'approve',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($manager, 'sanctum')
+            ->patchJson("/api/v1/internal/inventory/adjustments/{$documentId}/approve", [
+                'decision' => 'approve',
+                'review_note' => 'Đã đối chiếu kiểm kê',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', InventoryDocument::STATUS_APPROVED)
+            ->assertJsonPath('data.reviewed_by', $manager->id)
+            ->assertJsonPath('data.review_note', 'Đã đối chiếu kiểm kê');
+
+        $this->assertSame(7, $this->inventory->fresh()->on_hand);
+        $this->assertSame(2, $this->inventory->fresh()->reserved);
+        $this->assertDatabaseHas('inventory_movements', [
+            'inventory_document_id' => $documentId,
+            'type' => 'adjustment',
+            'quantity' => 3,
+            'on_hand_before' => 10,
+            'on_hand_after' => 7,
+        ]);
+
+        $this->actingAs($staff, 'sanctum')
+            ->getJson('/api/v1/internal/inventory/documents?type=adjustment&status=approved')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $documentId);
+
+        $this->actingAs($staff, 'sanctum')
+            ->getJson("/api/v1/internal/inventory/documents/{$documentId}")
+            ->assertOk()
+            ->assertJsonPath('data.items.0.delta', -3);
+
+        $this->actingAs($staff, 'sanctum')
+            ->getJson("/api/v1/internal/inventory/{$this->variant->id}/movements")
+            ->assertOk()
+            ->assertJsonPath('data.0.inventory_document_id', $documentId)
+            ->assertJsonPath('data.0.document.status', InventoryDocument::STATUS_APPROVED);
+
+        $this->actingAs($manager, 'sanctum')
+            ->patchJson("/api/v1/internal/inventory/adjustments/{$documentId}/approve", [
+                'decision' => 'approve',
+            ])
+            ->assertStatus(409);
+    }
+
+    public function test_rejected_adjustment_does_not_change_stock_and_approval_cannot_drop_below_reservations(): void
+    {
+        $staff = $this->createUserWithRole(RoleName::Staff, 'st001');
+        $manager = $this->createUserWithRole(RoleName::Manager, 'mg001');
+
+        $invalid = $this->actingAs($staff, 'sanctum')
+            ->postJson('/api/v1/internal/inventory/adjustments', [
+                'reason' => 'Kiểm kê thiếu',
+                'items' => [['variant_id' => $this->variant->id, 'delta' => -9]],
+            ])
+            ->assertCreated();
+        $invalidDocumentId = $invalid->json('data.id');
+
+        $this->actingAs($manager, 'sanctum')
+            ->patchJson("/api/v1/internal/inventory/adjustments/{$invalidDocumentId}/approve", [
+                'decision' => 'approve',
+            ])
+            ->assertStatus(409);
+
+        $this->assertSame(10, $this->inventory->fresh()->on_hand);
+        $this->assertDatabaseHas('inventory_documents', [
+            'id' => $invalidDocumentId,
+            'status' => InventoryDocument::STATUS_PENDING_APPROVAL,
+            'reviewed_at' => null,
+        ]);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        $this->actingAs($manager, 'sanctum')
+            ->patchJson("/api/v1/internal/inventory/adjustments/{$invalidDocumentId}/approve", [
+                'decision' => 'reject',
+                'review_note' => 'Không khớp biên bản kiểm kê',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', InventoryDocument::STATUS_REJECTED);
+
+        $this->assertSame(10, $this->inventory->fresh()->on_hand);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     private function createUserWithRole(RoleName $role, string $username): User
     {
         $user = User::factory()->create(['username' => $username]);
