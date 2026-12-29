@@ -39,4 +39,35 @@ export const WarehouseService = {
 
     return unwrapPage(response)
   },
+
+  async listDocuments({ type, status, page = 1, perPage = 20 } = {}) {
+    const response = await client.get('/internal/inventory/documents', {
+      params: { type: type || undefined, status: status || undefined, page, per_page: perPage },
+    })
+
+    return unwrapPage(response)
+  },
+
+  async createReceipt(payload) {
+    const response = await client.post('/internal/inventory/receipts', payload)
+    return response.data?.data ?? response.data
+  },
+
+  async createIssue(payload) {
+    const response = await client.post('/internal/inventory/issues', payload)
+    return response.data?.data ?? response.data
+  },
+
+  async requestAdjustment(payload) {
+    const response = await client.post('/internal/inventory/adjustments', payload)
+    return response.data?.data ?? response.data
+  },
+
+  async reviewAdjustment(documentId, decision, reviewNote = '') {
+    const response = await client.patch(
+      `/internal/inventory/adjustments/${encodeURIComponent(documentId)}/approve`,
+      { decision, review_note: reviewNote || null },
+    )
+    return response.data?.data ?? response.data
+  },
 }

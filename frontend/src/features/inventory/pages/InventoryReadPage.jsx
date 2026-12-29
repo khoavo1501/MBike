@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '../../../components/ui/dialog.jsx'
 import { WarehouseService } from '../WarehouseService.js'
+import WarehouseDocumentsPanel from './WarehouseDocumentsPanel.jsx'
 
 const money = (value) =>
   new Intl.NumberFormat('vi-VN', {
@@ -23,15 +24,26 @@ const movementLabels = {
   receipt: 'Nhập kho',
   issue: 'Xuất kho',
   adjustment: 'Điều chỉnh',
-  order_reserve: 'Giữ hàng cho đơn',
-  order_release: 'Hoàn giữ hàng',
-  order_deduction: 'Trừ kho theo đơn',
+  reserve: 'Giữ hàng cho đơn',
+  release: 'Hoàn giữ hàng',
+  deduct: 'Trừ kho theo đơn',
+  restore: 'Hoàn kho theo đơn',
+}
+
+const movementQuantity = (item) => {
+  if (item.type === 'issue' || item.type === 'deduct') return -Math.abs(item.quantity)
+  if (item.type === 'adjustment') {
+    const matchingItem = item.document?.items?.find((documentItem) => documentItem.variant_id === item.variant_id)
+    if (matchingItem?.delta !== undefined) return matchingItem.delta
+  }
+  return Math.abs(item.quantity)
 }
 
 const formatDate = (value) =>
   value ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
 
 export default function InventoryReadPage({ role }) {
+  const [activeView, setActiveView] = useState('stock')
   const [rows, setRows] = useState([])
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 })
   const [query, setQuery] = useState('')
@@ -127,6 +139,13 @@ export default function InventoryReadPage({ role }) {
       </header>
 
       <section className="mx-auto max-w-7xl space-y-5 p-5 sm:p-8">
+        <div className="flex gap-2 border-b pb-3">
+          <Button variant={activeView === 'stock' ? 'default' : 'outline'} onClick={() => setActiveView('stock')}>Tồn kho</Button>
+          <Button variant={activeView === 'documents' ? 'default' : 'outline'} onClick={() => setActiveView('documents')}>Phiếu kho & duyệt</Button>
+        </div>
+        {activeView === 'documents' ? (
+          <WarehouseDocumentsPanel role={role} rows={rows} onStockChanged={refresh} />
+        ) : <>
         <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-background p-4">
           <div className="flex min-w-56 flex-1 items-center gap-2 rounded-lg border px-3">
             <Search className="size-4 text-muted-foreground" />
@@ -220,6 +239,7 @@ export default function InventoryReadPage({ role }) {
             </footer>
           </div>
         )}
+        </>}
       </section>
 
       <Dialog open={Boolean(selectedRow)} onOpenChange={(open) => { if (!open) setSelectedRow(null) }}>
@@ -246,7 +266,7 @@ export default function InventoryReadPage({ role }) {
                       <tr key={item.id}>
                         <td className="px-3 py-3">{formatDate(item.created_at)}</td>
                         <td className="px-3 py-3">{movementLabels[item.type] || item.type}</td>
-                        <td className="px-3 py-3 font-medium">{item.quantity > 0 ? '+' : ''}{item.quantity}</td>
+                        <td className="px-3 py-3 font-medium">{movementQuantity(item) > 0 ? '+' : ''}{movementQuantity(item)}</td>
                         <td className="px-3 py-3">{item.on_hand_before} → {item.on_hand_after}</td>
                         <td className="px-3 py-3 text-muted-foreground">{item.reason || '—'}</td>
                       </tr>
