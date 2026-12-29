@@ -56,4 +56,27 @@ class InventoryServiceAdapter implements InventoryServiceInterface
             abort(409, 'Không thể hoàn lại tồn kho đã giữ cho đơn này.');
         }
     }
+
+    public function restoreForOrder(int $orderId, ?int $actorId = null, ?string $reason = null): void
+    {
+        $items = OrderItem::query()
+            ->where('order_id', $orderId)
+            ->orderBy('variant_id')
+            ->orderBy('id')
+            ->get();
+
+        try {
+            foreach ($items as $item) {
+                $this->inventoryService->restore(
+                    (int) $item->variant_id,
+                    (int) $item->quantity,
+                    $orderId,
+                    $actorId,
+                    $reason ?? 'Order cancellation or return approved',
+                );
+            }
+        } catch (InventoryConflictException|ModelNotFoundException) {
+            abort(409, 'KhÃ´ng thá»ƒ hoÃ n láº¡i tá»“n kho cho Ä‘Æ¡n hÃ ng nÃ y.');
+        }
+    }
 }

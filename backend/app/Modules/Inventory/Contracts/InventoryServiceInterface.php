@@ -15,4 +15,7 @@ interface InventoryServiceInterface
      * Release a previous reservation for an order inside the caller's transaction.
      */
     public function releaseForOrder(int $orderId): void;
+
+    /** Restore stock deducted for an order approved for cancellation or return. */
+    public function restoreForOrder(int $orderId, ?int $actorId = null, ?string $reason = null): void;
 }

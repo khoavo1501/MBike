@@ -17,7 +17,7 @@ class CheckoutQuoteController extends Controller
         ]);
         $cart = Cart::query()
             ->firstOrCreate(['user_id' => $request->user()->id])
-            ->load('items.variant.product');
+            ->load(['items.variant.product', 'coupon']);
 
         $items = $cart->items->map(function ($item): array {
             $variant = $item->variant;
@@ -37,9 +37,10 @@ class CheckoutQuoteController extends Controller
         $discount = 0;
         $coupon = null;
 
-        if (! empty($data['coupon_code'])) {
+        $couponCode = $data['coupon_code'] ?? $cart->coupon?->code;
+        if (! empty($couponCode)) {
             $coupon = $coupons->validateAndCalculate(
-                $data['coupon_code'],
+                $couponCode,
                 (int) $request->user()->id,
                 $subtotal,
             );
@@ -60,6 +61,7 @@ class CheckoutQuoteController extends Controller
                 'coupon' => $coupon ? [
                     'valid' => $coupon['valid'],
                     'code' => $coupon['code'],
+                    'discount_total' => $coupon['valid'] ? (int) $coupon['discount_amount'] : 0,
                     'message' => $coupon['message'],
                 ] : null,
             ],
