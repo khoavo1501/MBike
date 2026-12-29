@@ -20,6 +20,7 @@ class ChatMessageResource extends JsonResource
             'id' => $this->id,
             'session_id' => $this->session_id,
             'sender_type' => $this->sender_type,
+            'sender_id' => $this->sender_id,
             'content' => $this->content,
             'sources' => $this->sources ?? [],
             'is_unanswered' => (bool) $this->is_unanswered,

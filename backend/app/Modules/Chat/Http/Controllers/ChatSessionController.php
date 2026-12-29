@@ -3,14 +3,19 @@
 namespace App\Modules\Chat\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Chat\Http\Controllers\Concerns\AuthorizesChatSession;
+use App\Modules\Chat\Http\Requests\HandoffChatSessionRequest;
 use App\Modules\Chat\Http\Resources\ChatSessionResource;
 use App\Modules\Chat\Models\ChatSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class ChatSessionController extends Controller
 {
+    use AuthorizesChatSession;
+
     public function store(Request $request): JsonResponse
     {
         $user = $request->user('sanctum');
@@ -28,5 +33,29 @@ class ChatSessionController extends Controller
             ->withToken($token)
             ->response()
             ->setStatusCode(201);
+    }
+
+    public function handoff(HandoffChatSessionRequest $request, int $id): ChatSessionResource
+    {
+        $session = ChatSession::query()->findOrFail($id);
+        $this->authorizeSession($request, $session);
+
+        if ($session->status !== 'bot') {
+            throw ValidationException::withMessages([
+                'session' => $session->status === 'closed'
+                    ? 'Phiên chat đã đóng.'
+                    : 'Phiên chat không còn ở trạng thái trò chuyện với bot.',
+            ]);
+        }
+
+        $reason = $request->validated('reason');
+
+        $session->update([
+            'status' => 'waiting_staff',
+            'handoff_reason' => is_string($reason) && $reason !== '' ? $reason : null,
+            'handoff_at' => now(),
+        ]);
+
+        return new ChatSessionResource($session->fresh());
     }
 }

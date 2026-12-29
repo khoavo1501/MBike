@@ -2462,3 +2462,425 @@ paths:
           description: Nội dung trống/quá 2000 ký tự hoặc phiên đã đóng
         '429':
           description: Gửi quá nhiều yêu cầu (30/phút)
+
+  /chat/sessions/{id}/handoff:
+    post:
+      tags: [Chatbot / RAG]
+      summary: '[Public] Chuyển phiên chat sang nhân viên'
+      description: |
+        Truy cập bằng `X-Chat-Token` của khách hoặc Bearer của chủ phiên đã đăng nhập.
+        Chỉ phiên đang ở trạng thái `bot` mới được handoff; phiên khác trả `422` (`errors.session`).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: header
+          name: X-Chat-Token
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 255
+                  example: Cần tư vấn thêm về bảo hành
+      responses:
+        '200':
+          description: Đã chuyển sang nhân viên (`data.status=waiting_staff`, `handoff_reason`, `handoff_at`)
+        '403':
+          description: Sai token phiên hoặc không phải chủ phiên
+        '404':
+          description: Không tìm thấy phiên
+        '422':
+          description: Phiên đã đóng/đã chuyển nhân viên hoặc `reason` quá 255 ký tự
+        '429':
+          description: Gửi quá nhiều yêu cầu (20/phút)
+
+  /chat/messages/{id}/feedback:
+    post:
+      tags: [Chatbot / RAG]
+      summary: '[Public] Đánh giá câu trả lời của bot (hữu ích/không hữu ích)'
+      description: |
+        Truy cập bằng `X-Chat-Token` của khách hoặc Bearer của chủ phiên đã đăng nhập.
+        Chỉ đánh giá được tin nhắn `sender_type=bot`.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: header
+          name: X-Chat-Token
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [feedback]
+              properties:
+                feedback:
+                  type: string
+                  enum: [helpful, unhelpful]
+      responses:
+        '200':
+          description: Đã lưu đánh giá (`data.feedback`)
+        '403':
+          description: Sai token phiên hoặc không phải chủ phiên
+        '404':
+          description: Không tìm thấy tin nhắn
+        '422':
+          description: Giá trị feedback không hợp lệ hoặc tin nhắn không phải của bot
+        '429':
+          description: Gửi quá nhiều yêu cầu (30/phút)
+
+  /internal/chat/queue:
+    get:
+      tags: [Chatbot / RAG]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Hàng chờ phiên chat cần nhân viên'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Danh sách phiên `status=waiting_staff` (sớm nhất trước), kèm `messages`
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không đủ quyền
+
+  /internal/chat/sessions/{id}/accept:
+    post:
+      tags: [Chatbot / RAG]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Nhận phiên chat đang chờ'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Đã nhận phiên (`status=with_staff`, `assigned_staff_id`)
+        '403':
+          description: Không đủ quyền
+        '404':
+          description: Không tìm thấy phiên
+        '409':
+          description: Phiên không ở trạng thái chờ nhân viên
+
+  /internal/chat/sessions/{id}/messages:
+    post:
+      tags: [Chatbot / RAG]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Nhân viên gửi tin cho khách'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+      responses:
+        '201':
+          description: Đã gửi tin (`sender_type=staff`, `sender_id`)
+        '403':
+          description: Không phải nhân viên được gán phiên
+        '404':
+          description: Không tìm thấy phiên
+        '409':
+          description: Phiên chưa được nhận hoặc đã đóng
+        '422':
+          description: Nội dung trống/quá 2000 ký tự
+
+  /internal/chat/sessions/{id}/close:
+    post:
+      tags: [Chatbot / RAG]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Kết thúc phiên chat'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Đã đóng phiên (`status=closed`, `closed_at`)
+        '403':
+          description: Phiên do nhân viên khác phụ trách
+        '404':
+          description: Không tìm thấy phiên
+        '409':
+          description: Phiên chưa chuyển nhân viên hoặc đã đóng
+
+  /internal/chat/logs:
+    get:
+      tags: [Chatbot / RAG]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Lịch sử hội thoại (bot và nhân viên)'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [bot, waiting_staff, with_staff, closed]
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Danh sách phiên kèm `messages` (mới nhất trước)
+        '403':
+          description: Không đủ quyền
+        '422':
+          description: Tham số lọc không hợp lệ
+
+  /internal/knowledge/documents:
+    get:
+      tags: [Chatbot / RAG]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Danh sách tài liệu tri thức'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: source_type
+          schema:
+            type: string
+            enum: [product, faq, policy, manual]
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, archived]
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 255
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Danh sách tài liệu kèm `chunks_count`
+        '403':
+          description: Không đủ quyền
+    post:
+      tags: [Chatbot / RAG]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Thêm tài liệu tri thức'
+      description: Không tự động tạo embedding; gọi `POST /internal/knowledge/reindex` sau khi lưu.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, source_type, content]
+              properties:
+                title:
+                  type: string
+                  maxLength: 255
+                source_type:
+                  type: string
+                  enum: [product, faq, policy, manual]
+                product_id:
+                  type: integer
+                  nullable: true
+                  description: Bắt buộc khi `source_type=product`
+                content:
+                  type: string
+                status:
+                  type: string
+                  enum: [active, archived]
+                  default: active
+      responses:
+        '201':
+          description: Tài liệu vừa tạo (`chunks_count=0`)
+        '403':
+          description: Không đủ quyền
+        '422':
+          description: Dữ liệu không hợp lệ
+
+  /internal/knowledge/documents/{id}:
+    put:
+      tags: [Chatbot / RAG]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Cập nhật tài liệu tri thức'
+      description: Thay toàn bộ tài liệu (title/source_type/content bắt buộc). Cần gọi `reindex` để cập nhật embedding.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, source_type, content]
+              properties:
+                title:
+                  type: string
+                  maxLength: 255
+                source_type:
+                  type: string
+                  enum: [product, faq, policy, manual]
+                product_id:
+                  type: integer
+                  nullable: true
+                content:
+                  type: string
+                status:
+                  type: string
+                  enum: [active, archived]
+      responses:
+        '200':
+          description: Tài liệu sau cập nhật
+        '403':
+          description: Không đủ quyền
+        '404':
+          description: Không tìm thấy tài liệu
+        '422':
+          description: Dữ liệu không hợp lệ
+    delete:
+      tags: [Chatbot / RAG]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Xóa tài liệu tri thức'
+      description: Xóa cứng tài liệu; các chunk liên quan bị xóa theo (FK cascade).
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Đã xóa tài liệu
+        '403':
+          description: Không đủ quyền
+        '404':
+          description: Không tìm thấy tài liệu
+
+  /internal/knowledge/reindex:
+    post:
+      tags: [Chatbot / RAG]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Tạo lại embedding kho tri thức'
+      description: |
+        Reindex toàn bộ tài liệu `active`, theo `source_type`, hoặc một tài liệu `document_id`.
+        Chỉ tài liệu `active` mới được reindex; lỗi AI trả `502` kèm `message`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                document_id:
+                  type: integer
+                source_type:
+                  type: string
+                  enum: [product, faq, policy, manual]
+                force:
+                  type: boolean
+                  default: true
+                  description: '`false`: bỏ qua tài liệu có chunk không đổi'
+      responses:
+        '200':
+          description: Thống kê reindex (`documents_matched`, `documents_indexed`, `documents_skipped`, `chunks_created`, `chunks_embedded`)
+        '403':
+          description: Không đủ quyền
+        '422':
+          description: Tham số không hợp lệ hoặc tài liệu không ở trạng thái active
+        '429':
+          description: Gửi quá nhiều yêu cầu (20/phút)
+        '502':
+          description: Dịch vụ AI lỗi hoặc chưa cấu hình `AI_API_KEY`
+
+  /internal/knowledge/unanswered:
+    get:
+      tags: [Chatbot / RAG]
+      x-roles: [Manager, Admin]
+      summary: '[Manager, Admin] Câu hỏi bot chưa trả lời được hoặc bị đánh giá sai'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: feedback
+          schema:
+            type: string
+            enum: [helpful, unhelpful]
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Danh sách tin bot `is_unanswered=true` hoặc `feedback=unhelpful`, kèm `question` (câu hỏi user gần nhất)
+        '403':
+          description: Không đủ quyền
+        '422':
+          description: Tham số lọc không hợp lệ

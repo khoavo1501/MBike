@@ -27,8 +27,15 @@ class ChatSessionResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'user_id' => $this->user_id,
             'status' => $this->status,
             'token' => $this->when($this->token !== null, $this->token),
+            'assigned_staff_id' => $this->assigned_staff_id,
+            'handoff_reason' => $this->handoff_reason,
+            'handoff_at' => $this->handoff_at?->toIso8601String(),
+            'closed_at' => $this->closed_at?->toIso8601String(),
+            'messages_count' => $this->whenCounted('messages'),
+            'messages' => ChatMessageResource::collection($this->whenLoaded('messages')),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

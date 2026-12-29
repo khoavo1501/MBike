@@ -3,6 +3,8 @@
 namespace App\Modules\Chat\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Chat\Http\Controllers\Concerns\AuthorizesChatSession;
+use App\Modules\Chat\Http\Requests\StoreChatFeedbackRequest;
 use App\Modules\Chat\Http\Requests\StoreChatMessageRequest;
 use App\Modules\Chat\Http\Resources\ChatMessageResource;
 use App\Modules\Chat\Models\ChatMessage;
@@ -15,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 class ChatMessageController extends Controller
 {
+    use AuthorizesChatSession;
+
     public function index(Request $request, int $id): AnonymousResourceCollection
     {
         $session = ChatSession::query()->findOrFail($id);
@@ -52,23 +56,20 @@ class ChatMessageController extends Controller
         ], 201);
     }
 
-    /**
-     * Cho phép chủ phiên đã đăng nhập hoặc khách có đúng token phiên.
-     */
-    private function authorizeSession(Request $request, ChatSession $session): void
+    public function storeFeedback(StoreChatFeedbackRequest $request, int $id): ChatMessageResource
     {
-        $user = $request->user('sanctum');
+        $message = ChatMessage::query()->findOrFail($id);
+        $session = ChatSession::query()->findOrFail($message->session_id);
+        $this->authorizeSession($request, $session);
 
-        if ($session->user_id !== null && $user !== null && (int) $user->id === (int) $session->user_id) {
-            return;
+        if ($message->sender_type !== 'bot') {
+            throw ValidationException::withMessages([
+                'message' => 'Chỉ có thể đánh giá câu trả lời của bot.',
+            ]);
         }
 
-        $token = $request->header('X-Chat-Token') ?? $request->input('guest_token');
+        $message->update(['feedback' => (string) $request->validated('feedback')]);
 
-        if ($session->guest_token !== null && is_string($token) && $token !== '' && hash_equals($session->guest_token, hash('sha256', $token))) {
-            return;
-        }
-
-        abort(403, 'Bạn không có quyền truy cập phiên chat này.');
+        return new ChatMessageResource($message->fresh());
     }
 }
