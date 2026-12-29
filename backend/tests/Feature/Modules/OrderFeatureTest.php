@@ -17,6 +17,7 @@ use App\Modules\Order\Http\Resources\InternalOrderResource;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderStatusHistory;
 use App\Modules\Promo\Contracts\CouponServiceInterface;
+use App\Modules\Promo\Models\Coupon;
 use App\Support\Enums\OrderChannel;
 use App\Support\Enums\OrderStatus;
 use App\Support\Enums\PaymentStatus;
@@ -219,6 +220,34 @@ class OrderFeatureTest extends CartModuleTestCase
             ->assertJsonValidationErrors('coupon_code');
 
         $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_order_uses_coupon_attached_to_cart_when_request_does_not_include_code(): void
+    {
+        Event::fake([OrderPlaced::class]);
+        [$customer, $address, , $cart] = $this->orderScenario('order-cart-coupon@example.com');
+        $coupon = Coupon::query()->create([
+            'code' => 'CART500',
+            'type' => 'fixed',
+            'value' => 500,
+            'min_order_value' => 0,
+            'per_user_limit' => 1,
+            'starts_at' => now()->subMinute(),
+            'ends_at' => now()->addDay(),
+            'is_active' => true,
+        ]);
+        $cart->update(['coupon_id' => $coupon->id]);
+
+        $inventory = Mockery::mock(InventoryServiceInterface::class);
+        $inventory->shouldReceive('reserveForOrder')->once();
+        $this->app->instance(InventoryServiceInterface::class, $inventory);
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/orders', ['address_id' => $address->id, 'payment_method' => 'cod'])
+            ->assertCreated()
+            ->assertJsonPath('data.coupon_code', 'CART500')
+            ->assertJsonPath('data.discount_total', 500)
+            ->assertJsonPath('data.grand_total', 1500);
     }
 
     public function test_cannot_place_order_using_another_customers_address(): void

@@ -80,7 +80,7 @@ class OrderPaymentSchemaTest extends TestCase
     public function test_order_enum_values_match_the_erd_contract(): void
     {
         $this->assertSame(
-            ['pending', 'confirmed', 'packing', 'shipping', 'delivered', 'completed', 'rejected', 'cancelled'],
+            ['pending', 'confirmed', 'packing', 'shipping', 'delivered', 'completed', 'rejected', 'cancelled', 'returned'],
             array_column(OrderStatus::cases(), 'value'),
         );
         $this->assertSame(['unpaid', 'paid', 'failed', 'refunded'], array_column(PaymentStatus::cases(), 'value'));

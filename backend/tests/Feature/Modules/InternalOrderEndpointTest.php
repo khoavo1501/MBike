@@ -13,6 +13,8 @@ use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Notify\Events\OrderStatusChanged;
 use App\Modules\Notify\Models\AppNotification;
 use App\Modules\Order\Models\Order;
+use App\Modules\Promo\Models\Coupon;
+use App\Modules\Promo\Models\CouponUsage;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -140,6 +142,133 @@ class InternalOrderEndpointTest extends TestCase
             ->assertStatus(409);
     }
 
+    public function test_manager_approval_allows_staff_to_confirm_high_value_order(): void
+    {
+        config(['orders.special_approval_threshold' => 5000000]);
+        $staff = $this->createUserWithRole(RoleName::Staff, 'st-special-approved');
+        $manager = $this->createUserWithRole(RoleName::Manager, 'mg-special-approved');
+        $order = $this->createHighValueOrder('ORD-SPECIAL-APPROVED');
+        app(InventoryService::class)->reserve($this->variant->id, 1, (int) $order->id);
+
+        $this->actingAs($manager, 'sanctum')
+            ->postJson("/api/v1/internal/orders/{$order->id}/approve-special", [
+                'decision' => 'approved',
+                'note' => 'Reviewed and approved.',
+            ])
+            ->assertOk();
+
+        $this->actingAs($staff, 'sanctum')
+            ->patchJson("/api/v1/internal/orders/{$order->id}/confirm")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'confirmed');
+
+        $this->assertDatabaseHas('order_actions', [
+            'order_id' => $order->id,
+            'actor_id' => $manager->id,
+            'action' => 'approve_special',
+        ]);
+        $this->assertSame(9, $this->stock()->on_hand);
+        $this->assertSame(0, $this->stock()->reserved);
+    }
+
+    public function test_staff_cannot_confirm_unapproved_high_value_order_or_deduct_its_stock(): void
+    {
+        config(['orders.special_approval_threshold' => 5000000]);
+        $staff = $this->createUserWithRole(RoleName::Staff, 'st-special-blocked');
+        $order = $this->createHighValueOrder('ORD-SPECIAL-BLOCKED');
+        app(InventoryService::class)->reserve($this->variant->id, 1, (int) $order->id);
+
+        $this->actingAs($staff, 'sanctum')
+            ->patchJson("/api/v1/internal/orders/{$order->id}/confirm")
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'pending']);
+        $this->assertSame(10, $this->stock()->on_hand);
+        $this->assertSame(1, $this->stock()->reserved);
+        $this->assertSame(0, $this->stock()->movements()->where('type', 'deduct')->count());
+    }
+
+    public function test_rejected_high_value_order_cannot_be_confirmed_and_releases_stock_and_coupon(): void
+    {
+        config(['orders.special_approval_threshold' => 5000000]);
+        $customer = $this->createUserWithRole(RoleName::Customer);
+        $manager = $this->createUserWithRole(RoleName::Manager, 'mg-special-rejected');
+        $staff = $this->createUserWithRole(RoleName::Staff, 'st-special-rejected');
+        $order = $this->createHighValueOrder('ORD-SPECIAL-REJECTED', $customer);
+        $coupon = $this->attachCouponUsage($order, $customer);
+        app(InventoryService::class)->reserve($this->variant->id, 1, (int) $order->id);
+
+        $this->actingAs($manager, 'sanctum')
+            ->postJson("/api/v1/internal/orders/{$order->id}/approve-special", [
+                'decision' => 'rejected',
+                'note' => 'Order is over the approved limit.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'rejected');
+
+        $this->actingAs($staff, 'sanctum')
+            ->patchJson("/api/v1/internal/orders/{$order->id}/confirm")
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('order_actions', [
+            'order_id' => $order->id,
+            'actor_id' => $manager->id,
+            'action' => 'reject_special',
+        ]);
+        $this->assertSame(10, $this->stock()->on_hand);
+        $this->assertSame(0, $this->stock()->reserved);
+        $this->assertSame(1, $this->stock()->movements()->where('type', 'release')->count());
+        $this->assertDatabaseMissing('coupon_usages', ['order_id' => $order->id]);
+        $this->assertSame(0, $coupon->refresh()->used_count);
+    }
+
+    public function test_staff_can_confirm_order_below_special_approval_threshold(): void
+    {
+        config(['orders.special_approval_threshold' => 5000000]);
+        $staff = $this->createUserWithRole(RoleName::Staff, 'st-special-normal');
+        $order = $this->createOrder('ORD-SPECIAL-NORMAL');
+        app(InventoryService::class)->reserve($this->variant->id, 1, (int) $order->id);
+
+        $this->actingAs($staff, 'sanctum')
+            ->patchJson("/api/v1/internal/orders/{$order->id}/confirm")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'confirmed');
+
+        $this->assertSame(9, $this->stock()->on_hand);
+        $this->assertSame(0, $this->stock()->reserved);
+    }
+
+    public function test_staff_and_customer_cannot_decide_special_order(): void
+    {
+        $staff = $this->createUserWithRole(RoleName::Staff, 'st-special-forbidden');
+        $customer = $this->createUserWithRole(RoleName::Customer);
+        $order = $this->createHighValueOrder('ORD-SPECIAL-FORBIDDEN');
+
+        $this->actingAs($staff, 'sanctum')
+            ->postJson("/api/v1/internal/orders/{$order->id}/approve-special", ['decision' => 'approved'])
+            ->assertForbidden();
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson("/api/v1/internal/orders/{$order->id}/approve-special", ['decision' => 'approved'])
+            ->assertForbidden();
+    }
+
+    public function test_manager_cannot_decide_special_order_twice(): void
+    {
+        $manager = $this->createUserWithRole(RoleName::Manager, 'mg-special-once');
+        $order = $this->createHighValueOrder('ORD-SPECIAL-ONCE');
+
+        $this->actingAs($manager, 'sanctum')
+            ->postJson("/api/v1/internal/orders/{$order->id}/approve-special", ['decision' => 'approved'])
+            ->assertOk();
+
+        $this->actingAs($manager, 'sanctum')
+            ->postJson("/api/v1/internal/orders/{$order->id}/approve-special", ['decision' => 'approved'])
+            ->assertStatus(409);
+
+        $this->assertSame(1, $order->actions()->where('action', 'approve_special')->count());
+    }
+
     public function test_order_status_transition_dispatches_customer_notification_event(): void
     {
         Event::fake([OrderStatusChanged::class]);
@@ -203,6 +332,41 @@ class InternalOrderEndpointTest extends TestCase
         ]);
 
         return $order;
+    }
+
+    private function createHighValueOrder(string $orderCode, ?User $customer = null): Order
+    {
+        $order = $this->createOrder($orderCode, 'pending', $customer);
+        $order->update(['grand_total' => 5000001]);
+
+        return $order;
+    }
+
+    private function attachCouponUsage(Order $order, User $customer): Coupon
+    {
+        $coupon = Coupon::query()->create([
+            'code' => 'SPECIAL-'.strtoupper(bin2hex(random_bytes(4))),
+            'type' => 'fixed',
+            'value' => 100,
+            'used_count' => 1,
+            'per_user_limit' => 1,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addDay(),
+        ]);
+        $order->update(['coupon_id' => $coupon->id, 'coupon_code' => $coupon->code]);
+        CouponUsage::query()->create([
+            'coupon_id' => $coupon->id,
+            'user_id' => $customer->id,
+            'order_id' => $order->id,
+            'discount_amount' => 100,
+        ]);
+
+        return $coupon;
+    }
+
+    private function stock(): Inventory
+    {
+        return Inventory::query()->where('variant_id', $this->variant->id)->firstOrFail();
     }
 
     private function createUserWithRole(RoleName $role, ?string $username = null): User
