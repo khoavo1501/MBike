@@ -18,7 +18,11 @@ class AuthController extends Controller
 
     public function register(RegisterRequest $request): JsonResponse
     {
-        $result = $this->authService->register($request->validated());
+        $result = $this->authService->register(
+            $request->validated(),
+            $request->ip(),
+            $request->userAgent(),
+        );
 
         return response()->json([
             'message' => 'Đăng ký tài khoản thành công.',
@@ -36,6 +40,8 @@ class AuthController extends Controller
         $result = $this->authService->login(
             $credentials['email'],
             $credentials['password'],
+            $request->ip(),
+            $request->userAgent(),
         );
 
         return response()->json([
@@ -50,7 +56,11 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $this->authService->logout($request->user());
+        $this->authService->logout(
+            $request->user(),
+            $request->ip(),
+            $request->userAgent(),
+        );
 
         return response()->json([
             'message' => 'Đăng xuất thành công.',

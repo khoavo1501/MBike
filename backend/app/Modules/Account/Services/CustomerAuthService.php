@@ -5,6 +5,7 @@ namespace App\Modules\Account\Services;
 use App\Models\User;
 use App\Modules\Account\Enums\RoleName;
 use App\Modules\Account\Enums\UserStatus;
+use App\Modules\Account\Events\AccountActionPerformed;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -27,7 +28,7 @@ class CustomerAuthService
      * @param  array{full_name: string, email: string, password: string, phone?: string|null}  $data
      * @return array{user: User, token: string, token_type: string}
      */
-    public function register(array $data): array
+    public function register(array $data, ?string $ipAddress = null, ?string $userAgent = null): array
     {
         $email = strtolower(trim($data['email']));
 
@@ -55,6 +56,16 @@ class CustomerAuthService
 
         $token = $user->createToken(self::TOKEN_NAME, ['customer'])->plainTextToken;
 
+        AccountActionPerformed::dispatch(
+            $user,
+            'customer_register',
+            $user,
+            null,
+            ['email' => $user->email],
+            $ipAddress,
+            $userAgent,
+        );
+
         return [
             'user' => $user->load(['roles', 'socialAccounts']),
             'token' => $token,
@@ -65,7 +76,12 @@ class CustomerAuthService
     /**
      * @return array{user: User, token: string, token_type: string}
      */
-    public function login(string $email, string $password): array
+    public function login(
+        string $email,
+        string $password,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): array
     {
         $normalizedEmail = strtolower(trim($email));
 
@@ -100,6 +116,16 @@ class CustomerAuthService
         if (! Hash::check($password, $user->password)) {
             $this->recordFailedLoginAttempt($user);
 
+            AccountActionPerformed::dispatch(
+                $user,
+                'customer_login_failed',
+                $user,
+                null,
+                ['failed_login_count' => $user->failed_login_count],
+                $ipAddress,
+                $userAgent,
+            );
+
             throw ValidationException::withMessages([
                 'email' => ['Email hoặc mật khẩu không chính xác.'],
             ]);
@@ -115,6 +141,16 @@ class CustomerAuthService
 
         $token = $user->createToken(self::TOKEN_NAME, ['customer'])->plainTextToken;
 
+        AccountActionPerformed::dispatch(
+            $user,
+            'customer_login',
+            $user,
+            null,
+            null,
+            $ipAddress,
+            $userAgent,
+        );
+
         return [
             'user' => $user->load(['roles', 'socialAccounts']),
             'token' => $token,
@@ -122,9 +158,19 @@ class CustomerAuthService
         ];
     }
 
-    public function logout(User $user): void
+    public function logout(User $user, ?string $ipAddress = null, ?string $userAgent = null): void
     {
         $user->currentAccessToken()?->delete();
+
+        AccountActionPerformed::dispatch(
+            $user,
+            'customer_logout',
+            $user,
+            null,
+            null,
+            $ipAddress,
+            $userAgent,
+        );
     }
 
     private function recordFailedLoginAttempt(User $user): void

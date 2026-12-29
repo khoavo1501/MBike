@@ -3,6 +3,7 @@
 namespace App\Modules\Account\Services;
 
 use App\Models\User;
+use App\Modules\Account\Events\AccountActionPerformed;
 use App\Modules\Account\Mail\PasswordResetOtpMail;
 use App\Modules\Account\Models\PasswordOtp;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +59,16 @@ class PasswordResetService
 
         Mail::to($user->email)->send(
             new PasswordResetOtpMail($user->full_name, $otp, self::OTP_TTL_MINUTES),
+        );
+
+        AccountActionPerformed::dispatch(
+            $user,
+            'password_reset_requested',
+            $user,
+            null,
+            null,
+            request()?->ip(),
+            request()?->userAgent(),
         );
     }
 
@@ -124,6 +135,16 @@ class PasswordResetService
 
             $user->tokens()->delete();
         });
+
+        AccountActionPerformed::dispatch(
+            $user,
+            'password_reset_completed',
+            $user,
+            null,
+            null,
+            request()?->ip(),
+            request()?->userAgent(),
+        );
     }
 
     private function findCustomer(string $email): ?User

@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Account\Enums\RoleName;
 use App\Modules\Account\Enums\SocialProvider;
 use App\Modules\Account\Enums\UserStatus;
+use App\Modules\Account\Events\AccountActionPerformed;
 use App\Modules\Account\Models\SocialAccount;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -83,6 +84,16 @@ class SocialAuthService
 
         $user = $this->findOrCreateUser($provider, $profile);
         $token = $user->createToken("social-{$provider->value}", ['customer'])->plainTextToken;
+
+        AccountActionPerformed::dispatch(
+            $user,
+            'social_login',
+            $user,
+            null,
+            ['provider' => $provider->value],
+            request()?->ip(),
+            request()?->userAgent(),
+        );
 
         return [
             'user' => $user->load(['roles', 'socialAccounts']),

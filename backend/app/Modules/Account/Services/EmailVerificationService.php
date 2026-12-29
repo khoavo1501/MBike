@@ -4,6 +4,7 @@ namespace App\Modules\Account\Services;
 
 use App\Models\User;
 use App\Modules\Account\Enums\UserStatus;
+use App\Modules\Account\Events\AccountActionPerformed;
 use App\Modules\Account\Mail\EmailVerificationOtpMail;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -128,6 +129,16 @@ class EmailVerificationService
         $user->forceFill($updates)->save();
         Cache::forget($cacheKey);
         Cache::forget($this->cooldownCacheKey($normalizedEmail));
+
+        AccountActionPerformed::dispatch(
+            $user,
+            'email_verified',
+            $user,
+            null,
+            ['email' => $user->email],
+            request()?->ip(),
+            request()?->userAgent(),
+        );
 
         return $user->load(['roles', 'socialAccounts']);
     }

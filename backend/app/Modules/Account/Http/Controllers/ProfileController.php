@@ -31,6 +31,8 @@ class ProfileController extends Controller
             $request->user(),
             $data['current_password'] ?? null,
             $data['password'],
+            $request->ip(),
+            $request->userAgent(),
         );
 
         return $this->success(null, 'Đổi mật khẩu thành công.');

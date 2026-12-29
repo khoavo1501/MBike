@@ -3,6 +3,7 @@
 namespace App\Modules\Account\Services;
 
 use App\Models\User;
+use App\Modules\Account\Events\AccountActionPerformed;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -24,7 +25,13 @@ class CustomerProfileService
         return $user->load(['roles', 'socialAccounts']);
     }
 
-    public function changePassword(User $user, ?string $currentPassword, string $newPassword): void
+    public function changePassword(
+        User $user,
+        ?string $currentPassword,
+        string $newPassword,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): void
     {
         if ($user->password !== null) {
             if ($currentPassword === null || $currentPassword === '' || ! Hash::check($currentPassword, $user->password)) {
@@ -51,6 +58,16 @@ class CustomerProfileService
         if ($currentTokenId !== null) {
             $user->tokens()->where('id', '!=', $currentTokenId)->delete();
         }
+
+        AccountActionPerformed::dispatch(
+            $user,
+            'customer_change_password',
+            $user,
+            null,
+            null,
+            $ipAddress,
+            $userAgent,
+        );
     }
 
     public function uploadAvatar(User $user, UploadedFile $file): User
