@@ -26,7 +26,7 @@ class InventoryDocumentResource extends JsonResource
                 'sku' => $item->inventory?->variant?->sku,
                 'quantity' => $item->quantity,
                 'delta' => $item->delta,
-            )),
+            ])),
             'created_at' => $this->created_at,
         ];
     }
