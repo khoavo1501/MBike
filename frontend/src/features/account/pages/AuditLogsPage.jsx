@@ -4,6 +4,17 @@ import { accountApi, extractApiError } from '../api/accountApi.js'
 import AccountPortalShell from '../components/AccountPortalShell.jsx'
 
 const ACTION_OPTIONS = [
+  'customer_register',
+  'customer_login',
+  'customer_login_failed',
+  'customer_logout',
+  'customer_change_password',
+  'social_login',
+  'email_verified',
+  'password_reset_requested',
+  'password_reset_completed',
+  'session_revoked',
+  'sessions_revoked_others',
   'internal_login',
   'internal_login_failed',
   'internal_logout',

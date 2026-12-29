@@ -52,6 +52,15 @@ export const accountApi = {
   deleteAddress: (id) => client.delete(`/me/addresses/${id}`).then((r) => r.data),
   setDefaultAddress: (id) => client.patch(`/me/addresses/${id}/default`).then((r) => r.data),
 
+  listSessions: () => client.get('/me/sessions').then((r) => r.data),
+  revokeSession: (id) => client.delete(`/me/sessions/${id}`).then((r) => r.data),
+  revokeOtherSessions: () => client.post('/me/sessions/revoke-others').then((r) => r.data),
+
+  listInternalSessions: () => client.get('/internal/me/sessions').then((r) => r.data),
+  revokeInternalSession: (id) => client.delete(`/internal/me/sessions/${id}`).then((r) => r.data),
+  revokeOtherInternalSessions: () =>
+    client.post('/internal/me/sessions/revoke-others').then((r) => r.data),
+
   internalLogin: (payload) => client.post('/internal/auth/login', payload).then((r) => r.data),
   internalLogout: () => client.post('/internal/auth/logout').then((r) => r.data),
   internalChangePassword: (payload) =>
