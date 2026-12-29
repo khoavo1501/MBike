@@ -1,0 +1,11 @@
+.env
+.env.*
+.git
+vendor
+node_modules
+storage/logs
+storage/framework
+storage/app
+tests
+bootstrap/cache
+uploads

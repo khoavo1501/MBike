@@ -36,6 +36,7 @@ services:
       CACHE_STORE: database
       SESSION_DRIVER: database
       QUEUE_CONNECTION: database
+      PHP_CLI_SERVER_WORKERS: "4"
     depends_on:
       db:
         condition: service_healthy
