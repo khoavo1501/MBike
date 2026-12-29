@@ -240,8 +240,23 @@ Các API đọc đơn luôn truy vấn theo `user_id` của customer hiện tạ
 | PATCH | `/internal/orders/{id}/mark-paid` | Xác nhận đã thu tiền (đơn COD) | Staff |
 | POST | `/internal/orders/{id}/escalate` | Leo thang lên Manager, kèm ghi chú | Staff |
 | POST | `/internal/orders/{id}/approve-special` | Duyệt/từ chối đơn đặc biệt (giá trị cao, hủy sau xác nhận) | Manager |
-| POST | `/internal/orders/{id}/refund` | Duyệt hoàn tiền (gọi sang Payment) | Manager |
+| POST | `/internal/orders/{id}/refund` | Hoàn tiền toàn phần/một phần theo đơn | Manager |
 | GET | `/internal/orders/{id}/history` | Lịch sử thao tác trên đơn | Staff |
+
+`POST /internal/orders/{id}/approve-special` nhận `{ "decision": "approved" | "rejected", "note": "..." }`.
+Ngưỡng mặc định là 5.000.000 VND, cấu hình qua `ORDER_SPECIAL_APPROVAL_THRESHOLD`.
+Đơn pending vượt ngưỡng phải có quyết định Manager mới nhất là `approved` trước khi Staff xác nhận.
+
+### Duyệt yêu cầu hủy, trả hàng và hoàn tiền
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/internal/order-requests` | Danh sách yêu cầu, mặc định chỉ lấy `pending`; hỗ trợ `status` và `per_page` | Manager |
+| PATCH | `/internal/order-requests/{id}` | Duyệt hoặc từ chối yêu cầu | Manager |
+
+PATCH nhận `{ "decision": "approved" | "rejected", "note": "..." }`. Backend khóa yêu cầu, chỉ xử lý khi còn `pending`, rồi lưu `decided_by`, `decided_at` và `decision_note`. Manager chỉ duyệt trả hàng khi đơn đang `delivered` hoặc `completed`. Duyệt hủy chuyển đơn sang `cancelled`; duyệt trả hàng chuyển sang `returned`. Cả hai hoàn kho qua InventoryService và hoàn lượt coupon qua CouponService trong cùng transaction, đồng thời ghi lịch sử trạng thái. Khi đơn đã thanh toán, backend tạo refund qua `RefundService`; refund Stripe dùng idempotency key `refund-{refund_id}` và trạng thái payment/order đổi theo tổng tiền refund thành công.
+
+Hai API `/internal/orders/{id}/refund` và `/internal/payments/{id}/refund` dùng chung `RefundService`, nhận `amount` tùy chọn (mặc định hoàn phần còn lại) và `reason`. Service khóa payment, tính tổng các refund `pending`, `processing`, `succeeded` để chặn tổng hoàn vượt số đã trả, tạo refund `pending` trong transaction rồi mới gọi Stripe sau commit. Stripe dùng `payment_intent` và idempotency key `refund-{refund_id}`; tiền VND gửi nguyên đơn vị, không nhân 100. Lỗi từ chối của Stripe ghi refund `failed`; lỗi mạng giữ refund `processing` để lần thử tiếp theo dùng lại cùng idempotency key, không tạo yêu cầu Stripe thứ hai. Hoàn một phần cập nhật payment thành `partially_refunded`, order vẫn `paid`; hoàn đủ chuyển order sang `refunded`. COD không gọi Stripe; Manager ghi nhận refund sau khi đã chuyển khoản tay.
 
 Hai endpoint GET danh sách/chi tiết đơn yêu cầu đăng nhập nội bộ (`staff`, `manager`, `admin`). Danh sách hỗ trợ lọc `status`, `channel` (`online` hoặc `pos`), `from`/`to` theo định dạng `YYYY-MM-DD`, tìm kiếm `q` theo mã đơn, tên/số điện thoại người nhận hoặc thông tin tài khoản, và `per_page` (mặc định 20, tối đa 100). Response danh sách có phân trang và số dòng hàng; chi tiết trả thêm từng dòng hàng cùng thông tin giao nhận và thanh toán.
 
@@ -249,7 +264,7 @@ Các thao tác `confirm`, `reject` và `status` cũng yêu cầu vai trò nội 
 
 **Luồng trạng thái đơn:**
 `Chờ xác nhận → Đã xác nhận → Đang đóng gói → Đang giao → Đã giao → Hoàn tất`
-Nhánh phụ: `Từ chối`, `Đã hủy`, `Hoàn tiền`. Trạng thái thanh toán tách riêng: `Chưa thanh toán / Đã thanh toán / Thất bại / Đã hoàn`.
+Nhánh phụ: `Từ chối`, `Đã hủy`, `Đã trả hàng`. Trạng thái thanh toán tách riêng: `Chưa thanh toán / Đã thanh toán / Thất bại / Đã hoàn`.
 
 ---
 
@@ -263,7 +278,7 @@ Nhánh phụ: `Từ chối`, `Đã hủy`, `Hoàn tiền`. Trạng thái thanh t
 | GET | `/orders/{id}/invoice` | Tải hóa đơn (PDF) | User |
 | GET | `/internal/payments` | Danh sách giao dịch (lọc theo trạng thái, thời gian) | Manager |
 | GET | `/internal/payments/{id}` | Chi tiết giao dịch | Manager |
-| POST | `/internal/payments/{id}/refund` | Hoàn tiền qua Stripe (toàn phần/một phần) | Manager |
+| POST | `/internal/payments/{id}/refund` | Hoàn tiền toàn phần/một phần qua Stripe hoặc ghi nhận chuyển khoản tay cho COD | Manager |
 | GET | `/internal/invoices/{id}/pdf` | In/tải hóa đơn | Staff |
 
 ---

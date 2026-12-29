@@ -824,7 +824,7 @@ erDiagram
 | `users.status` | `active`, `locked`, `pending_verification` |
 | `products.status` | `active`, `hidden` |
 | `orders.channel` | `online`, `pos` |
-| `orders.status` | `pending` (chờ xác nhận), `confirmed`, `packing`, `shipping`, `delivered`, `completed`, `rejected`, `cancelled` |
+| `orders.status` | `pending` (chờ xác nhận), `confirmed`, `packing`, `shipping`, `delivered`, `completed`, `rejected`, `cancelled`, `returned` |
 | `orders.payment_status` | `unpaid`, `paid`, `failed`, `refunded` |
 | `orders.payment_method` / `payments.method` | `cod`, `stripe`, `cash` |
 | `payments.status` | `pending`, `succeeded`, `failed`, `refunded`, `partially_refunded` |
@@ -844,7 +844,7 @@ erDiagram
 
 **Luồng trạng thái đơn:**
 `pending → confirmed → packing → shipping → delivered → completed`
-Nhánh phụ: `pending → rejected`, `pending|confirmed → cancelled`. Đơn POS đi thẳng `completed` sau khi thanh toán.
+Nhánh phụ: `pending → rejected`, `pending|confirmed → cancelled`, `delivered|completed → returned` (Manager duyệt yêu cầu trả hàng). Đơn POS đi thẳng `completed` sau khi thanh toán.
 
 ---
 
