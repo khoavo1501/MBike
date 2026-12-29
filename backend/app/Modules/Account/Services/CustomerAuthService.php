@@ -81,8 +81,7 @@ class CustomerAuthService
         string $password,
         ?string $ipAddress = null,
         ?string $userAgent = null,
-    ): array
-    {
+    ): array {
         $normalizedEmail = strtolower(trim($email));
 
         $user = User::query()

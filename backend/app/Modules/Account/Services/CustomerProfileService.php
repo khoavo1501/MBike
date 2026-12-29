@@ -31,8 +31,7 @@ class CustomerProfileService
         string $newPassword,
         ?string $ipAddress = null,
         ?string $userAgent = null,
-    ): void
-    {
+    ): void {
         if ($user->password !== null) {
             if ($currentPassword === null || $currentPassword === '' || ! Hash::check($currentPassword, $user->password)) {
                 throw ValidationException::withMessages([
