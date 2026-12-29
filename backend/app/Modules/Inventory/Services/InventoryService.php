@@ -162,6 +162,56 @@ class InventoryService
         });
     }
 
+    /** Receive physical stock and attach the ledger movement to its warehouse document. */
+    public function receiveStock(
+        int $variantId,
+        int $quantity,
+        int $documentId,
+        ?int $actorId = null,
+        ?string $reason = null,
+    ): Inventory {
+        $this->assertPositiveQuantity($quantity);
+
+        return DB::transaction(function () use ($variantId, $quantity, $documentId, $actorId, $reason): Inventory {
+            $inventory = $this->lockInventory($variantId);
+            $before = $this->snapshot($inventory);
+            $inventory->on_hand += $quantity;
+            $inventory->save();
+
+            $this->recordMovement($inventory, 'receipt', $quantity, $before, null, $actorId, $reason, $documentId);
+
+            return $inventory->refresh();
+        });
+    }
+
+    /** Issue only unreserved stock and attach the ledger movement to its warehouse document. */
+    public function issueStock(
+        int $variantId,
+        int $quantity,
+        int $documentId,
+        ?int $actorId = null,
+        ?string $reason = null,
+    ): Inventory {
+        $this->assertPositiveQuantity($quantity);
+
+        return DB::transaction(function () use ($variantId, $quantity, $documentId, $actorId, $reason): Inventory {
+            $inventory = $this->lockInventory($variantId);
+            $available = $inventory->on_hand - $inventory->reserved;
+
+            if ($available < $quantity) {
+                throw new InventoryConflictException('Insufficient available stock for this issue.');
+            }
+
+            $before = $this->snapshot($inventory);
+            $inventory->on_hand -= $quantity;
+            $inventory->save();
+
+            $this->recordMovement($inventory, 'issue', $quantity, $before, null, $actorId, $reason, $documentId);
+
+            return $inventory->refresh();
+        });
+    }
+
     private function lockInventory(int $variantId): Inventory
     {
         return Inventory::query()
@@ -214,8 +264,10 @@ class InventoryService
         ?int $orderId,
         ?int $actorId,
         ?string $reason,
+        ?int $documentId = null,
     ): void {
         $inventory->movements()->create([
+            'inventory_document_id' => $documentId,
             'order_id' => $orderId,
             'actor_id' => $actorId,
             'type' => $type,

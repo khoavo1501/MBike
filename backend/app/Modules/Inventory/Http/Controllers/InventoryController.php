@@ -3,8 +3,11 @@
 namespace App\Modules\Inventory\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Inventory\Exceptions\InventoryConflictException;
+use App\Modules\Inventory\Http\Resources\InventoryDocumentResource;
 use App\Modules\Inventory\Http\Resources\InventoryResource;
 use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Inventory\Services\InventoryDocumentService;
 use Illuminate\Http\Request;
 
 class InventoryController extends Controller
@@ -49,6 +52,38 @@ class InventoryController extends Controller
             $query->orderByRaw('(on_hand - reserved) asc')->orderBy('id')
                 ->paginate($filters['per_page'] ?? 20)->withQueryString()
         );
+    }
+
+    public function receive(Request $request, InventoryDocumentService $documents)
+    {
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:1', 'max:1000'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.variant_id' => ['required', 'integer', 'min:1', 'distinct', 'exists:product_variants,id'],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $document = $documents->createReceipt($data['items'], trim($data['reason']), $request->user()?->id);
+
+        return InventoryDocumentResource::make($document)->response()->setStatusCode(201);
+    }
+
+    public function issue(Request $request, InventoryDocumentService $documents)
+    {
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:1', 'max:1000'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.variant_id' => ['required', 'integer', 'min:1', 'distinct', 'exists:product_variants,id'],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $document = $documents->createIssue($data['items'], trim($data['reason']), $request->user()?->id);
+        } catch (InventoryConflictException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 409);
+        }
+
+        return InventoryDocumentResource::make($document)->response()->setStatusCode(201);
     }
 
     private function applyFilters($query, array $filters): void
