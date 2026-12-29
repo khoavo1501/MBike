@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ClipboardList, Plus, RefreshCw, X } from 'lucide-react'
 import { EmptyState, ErrorState, LoadingState } from '../../../components/AsyncState.jsx'
 import { Button } from '../../../components/ui/button.jsx'
@@ -48,21 +48,23 @@ export default function WarehouseDocumentsPanel({ role, rows, onStockChanged }) 
   const [reviewing, setReviewing] = useState(false)
   const [notice, setNotice] = useState('')
 
-  const loadDocuments = useCallback(async () => {
-    try {
-      const result = await WarehouseService.listDocuments({ type, status, perPage: 100 })
-      setDocuments(result.items)
-      setError('')
-    } catch (requestError) {
-      setError(requestError.response?.data?.message || requestError.message || 'Không thể tải danh sách phiếu kho.')
-    } finally {
-      setLoading(false)
-    }
-  }, [type, status])
-
   useEffect(() => {
-    loadDocuments()
-  }, [loadDocuments, reloadKey])
+    let active = true
+    WarehouseService.listDocuments({ type, status, perPage: 100 }).then(
+      (result) => {
+        if (!active) return
+        setDocuments(result.items)
+        setError('')
+      },
+      (requestError) => {
+        if (!active) return
+        setError(requestError.response?.data?.message || requestError.message || 'Không thể tải danh sách phiếu kho.')
+      },
+    ).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [type, status, reloadKey])
 
   const refresh = () => {
     setLoading(true)

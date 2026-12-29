@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowDownUp, Package, RefreshCw, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { EmptyState, ErrorState, LoadingState } from '../../../components/AsyncState.jsx'
@@ -60,22 +60,24 @@ export default function InventoryReadPage({ role }) {
   const [movementError, setMovementError] = useState('')
   const [movementPage, setMovementPage] = useState(1)
 
-  const loadRows = useCallback(async () => {
-    try {
-      const result = await WarehouseService.listStock({ query, lowStock, threshold, page, perPage: 20 })
-      setRows(result.items)
-      setMeta(result.meta)
-      setError('')
-    } catch (requestError) {
-      setError(requestError.response?.data?.message || requestError.message || 'Không thể tải dữ liệu kho.')
-    } finally {
-      setLoading(false)
-    }
-  }, [query, lowStock, threshold, page])
-
   useEffect(() => {
-    loadRows()
-  }, [loadRows, reloadKey])
+    let active = true
+    WarehouseService.listStock({ query, lowStock, threshold, page, perPage: 20 }).then(
+      (result) => {
+        if (!active) return
+        setRows(result.items)
+        setMeta(result.meta)
+        setError('')
+      },
+      (requestError) => {
+        if (!active) return
+        setError(requestError.response?.data?.message || requestError.message || 'Không thể tải dữ liệu kho.')
+      },
+    ).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [query, lowStock, threshold, page, reloadKey])
 
   useEffect(() => {
     if (!selectedRow) return

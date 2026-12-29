@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, Check, CircleDollarSign, ClipboardCheck, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { EmptyState, ErrorState, LoadingState } from '../../../components/AsyncState.jsx'
@@ -32,21 +32,23 @@ export default function ManagerReviewQueuePage({ kind }) {
   const [decisionNote, setDecisionNote] = useState('')
   const [actionError, setActionError] = useState('')
 
-  const load = useCallback(async () => {
-    try {
-      const result = await managerReviewService.list(kind)
-      setItems(result.items)
-      setError('')
-    } catch (requestError) {
-      setError(requestError.response?.data?.message || requestError.message || 'Không thể tải danh sách yêu cầu.')
-    } finally {
-      setLoading(false)
-    }
-  }, [kind])
-
   useEffect(() => {
-    load()
-  }, [load, reloadKey])
+    let active = true
+    managerReviewService.list(kind).then(
+      (result) => {
+        if (!active) return
+        setItems(result.items)
+        setError('')
+      },
+      (requestError) => {
+        if (!active) return
+        setError(requestError.response?.data?.message || requestError.message || 'Không thể tải danh sách yêu cầu.')
+      },
+    ).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [kind, reloadKey])
 
   const refresh = () => {
     setLoading(true)
