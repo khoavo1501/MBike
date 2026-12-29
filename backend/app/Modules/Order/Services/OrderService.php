@@ -10,7 +10,9 @@ use App\Modules\Inventory\Contracts\InventoryServiceInterface;
 use App\Modules\Notify\Events\OrderPlaced;
 use App\Modules\Notify\Events\OrderStatusChanged;
 use App\Modules\Order\Models\Order;
+use App\Modules\Order\Models\OrderRequest;
 use App\Modules\Order\Models\OrderStatusHistory;
+use App\Modules\Payment\Services\PaymentService;
 use App\Modules\Promo\Contracts\CouponServiceInterface;
 use App\Support\Enums\OrderChannel;
 use App\Support\Enums\OrderStatus;
@@ -20,6 +22,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class OrderService
 {
@@ -27,10 +30,11 @@ class OrderService
         private readonly InventoryServiceInterface $inventory,
         private readonly CouponServiceInterface $coupons,
         private readonly OrderStateMachine $stateMachine,
+        private readonly PaymentService $payments,
     ) {}
 
     /**
-     * Create an online COD order from the customer's current cart.
+     * Create an online order from the customer's current cart.
      *
      * @param  array{address_id: int, payment_method: string, coupon_code?: ?string, note?: ?string}  $data
      */
@@ -96,7 +100,7 @@ class OrderService
 
             $coupon = null;
             $discount = 0;
-            $couponCode = trim((string) ($data['coupon_code'] ?? ''));
+            $couponCode = trim((string) ($data['coupon_code'] ?? $cart->coupon?->code ?? ''));
             if ($couponCode !== '') {
                 $coupon = $this->coupons->validateAndCalculate($couponCode, (int) $user->id, $subtotal);
                 if (! $coupon['valid']) {
@@ -182,7 +186,7 @@ class OrderService
     {
         return Order::query()
             ->where('user_id', $user->id)
-            ->with('items')
+            ->with(['items', 'requests.refund'])
             ->findOrFail($orderId);
     }
 
@@ -235,6 +239,10 @@ class OrderService
             $order = $this->lockOwnedOrder($user, $orderId);
             $this->stateMachine->assertCanTransition($order, OrderStatus::Cancelled);
 
+            if ($order->payment_method === 'stripe' && $order->payment_status !== PaymentStatus::Paid->value) {
+                $this->payments->expireForOrder((int) $order->id);
+            }
+
             $fromStatus = $order->status;
             $order->forceFill([
                 'status' => OrderStatus::Cancelled->value,
@@ -267,6 +275,44 @@ class OrderService
         );
 
         return $order;
+    }
+
+    public function requestForCustomer(
+        User $user,
+        int $orderId,
+        string $type,
+        string $reason,
+    ): OrderRequest {
+        return DB::transaction(function () use ($user, $orderId, $type, $reason): OrderRequest {
+            $order = $this->lockOwnedOrder($user, $orderId);
+            $this->assertRequestAllowed($order, $type);
+
+            if ($order->requests()->where('status', 'pending')->exists()) {
+                throw new ConflictHttpException('ÄÆ¡n hÃ ng Ä‘Ã£ cÃ³ má»™t yÃªu cáº§u Ä‘ang chá» xá»­ lÃ½.');
+            }
+
+            return $order->requests()->create([
+                'requested_by' => $user->id,
+                'type' => $type,
+                'reason' => trim($reason),
+                'status' => 'pending',
+            ]);
+        }, attempts: 3);
+    }
+
+    private function assertRequestAllowed(Order $order, string $type): void
+    {
+        $allowed = match ($type) {
+            'cancel' => in_array($order->status, ['confirmed', 'packing', 'shipping'], true),
+            'return' => in_array($order->status, ['delivered', 'completed'], true),
+            'refund' => in_array($order->status, ['delivered', 'completed', 'cancelled'], true)
+                && $order->payment_status === PaymentStatus::Paid->value,
+            default => false,
+        };
+
+        if (! $allowed) {
+            throw new ConflictHttpException('Tráº¡ng thÃ¡i Ä‘Æ¡n hÃ ng khÃ´ng phÃ¹ há»£p vá»›i loáº¡i yÃªu cáº§u.');
+        }
     }
 
     /** @return array<string, mixed> */

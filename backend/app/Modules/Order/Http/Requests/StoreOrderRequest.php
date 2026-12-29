@@ -31,7 +31,7 @@ class StoreOrderRequest extends FormRequest
                 'integer',
                 Rule::exists('addresses', 'id')->where('user_id', $this->user()?->id),
             ],
-            'payment_method' => ['required', 'string', Rule::in(['cod'])],
+            'payment_method' => ['required', 'string', Rule::in(['cod', 'stripe'])],
             'coupon_code' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:2000'],
         ];
@@ -45,7 +45,7 @@ class StoreOrderRequest extends FormRequest
         return [
             'address_id.required' => 'Vui lòng chọn địa chỉ giao hàng.',
             'address_id.exists' => 'Địa chỉ giao hàng không tồn tại hoặc không thuộc tài khoản của bạn.',
-            'payment_method.in' => 'Hiện tại chỉ hỗ trợ thanh toán khi nhận hàng (COD).',
+            'payment_method.in' => 'Phương thức thanh toán không hợp lệ.',
         ];
     }
 }

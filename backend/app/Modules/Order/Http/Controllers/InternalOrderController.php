@@ -4,6 +4,7 @@ namespace App\Modules\Order\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Order\Exceptions\OrderWorkflowException;
+use App\Modules\Order\Http\Requests\DecideSpecialOrderRequest;
 use App\Modules\Order\Http\Requests\EscalateOrderRequest;
 use App\Modules\Order\Http\Requests\InternalOrderIndexRequest;
 use App\Modules\Order\Http\Requests\RejectOrderRequest;
@@ -79,6 +80,19 @@ class InternalOrderController extends Controller
         return $this->runWorkflow(fn () => $workflow->escalate(
             $order->id,
             (int) $request->user()->id,
+            $request->validated('note'),
+        ));
+    }
+
+    public function approveSpecial(
+        DecideSpecialOrderRequest $request,
+        Order $order,
+        InternalOrderWorkflowService $workflow,
+    ): OrderResource|JsonResponse {
+        return $this->runWorkflow(fn () => $workflow->decideSpecial(
+            $order->id,
+            (int) $request->user()->id,
+            $request->validated('decision'),
             $request->validated('note'),
         ));
     }

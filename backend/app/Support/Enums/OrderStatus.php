@@ -12,6 +12,7 @@ enum OrderStatus: string
     case Completed = 'completed';
     case Rejected = 'rejected';
     case Cancelled = 'cancelled';
+    case Returned = 'returned';
 
     /**
      * @return list<string>
@@ -32,6 +33,7 @@ enum OrderStatus: string
         return [
             self::Rejected->value,
             self::Cancelled->value,
+            self::Returned->value,
         ];
     }
 }

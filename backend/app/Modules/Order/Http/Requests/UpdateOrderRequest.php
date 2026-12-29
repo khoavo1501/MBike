@@ -33,7 +33,7 @@ class UpdateOrderRequest extends FormRequest
                 Rule::exists('addresses', 'id')->where('user_id', $this->user()?->id),
             ],
             'receiver_phone' => ['sometimes', 'required', 'string', 'max:20', 'regex:/^[0-9+\-\s().]{8,20}$/'],
-            'payment_method' => ['sometimes', 'required', 'string', Rule::in(['cod'])],
+            'payment_method' => ['sometimes', 'required', 'string', Rule::in(['cod', 'stripe'])],
         ];
     }
 
