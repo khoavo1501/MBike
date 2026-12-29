@@ -35,6 +35,16 @@ const demoOrders = [
     grand_total: 19400000,
     items_count: 1,
     created_at: '2026-12-26T15:12:00+07:00',
+    order_requests: [
+      {
+        id: 7201,
+        type: 'refund',
+        reason: 'Khách đề nghị hoàn tiền do thay đổi nhu cầu.',
+        amount: 19400000,
+        status: 'pending',
+        created_at: '2026-12-27T09:15:00+07:00',
+      },
+    ],
     items: [
       { id: 9002, variant_id: 2, product_name: 'Giant Talon 1', variant_label: 'M · Xanh rêu', sku: 'GIANT-TALON1-M', unit_price: 19900000, quantity: 1, line_total: 19900000 },
     ],
@@ -54,6 +64,15 @@ const demoOrders = [
     grand_total: 24990000,
     items_count: 1,
     created_at: '2026-12-26T10:05:00+07:00',
+    order_requests: [
+      {
+        id: 7301,
+        type: 'pos_void',
+        reason: 'Nhân viên yêu cầu hủy giao dịch POS do nhập nhầm khách hàng.',
+        status: 'pending',
+        created_at: '2026-12-27T10:20:00+07:00',
+      },
+    ],
     items: [
       { id: 9003, variant_id: 3, product_name: 'Trek Domane AL 2 Gen 4', variant_label: 'M · Trắng', sku: 'TREK-DOMANE-M', unit_price: 24990000, quantity: 1, line_total: 24990000 },
     ],
@@ -155,6 +174,28 @@ export const orderHandlers = [
     const { note = '' } = await request.json()
     order.escalated_to = 2
     order.escalation_note = note
+    return HttpResponse.json({ data: order })
+  }),
+  http.post(/\/internal\/orders\/([^/]+)\/approve-special$/, async ({ request }) => {
+    const order = findOrder(request)
+    if (!order) return HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
+    const { decision, note = '' } = await request.json()
+    if (!['approve', 'reject'].includes(decision)) return HttpResponse.json({ message: 'Quyết định không hợp lệ.' }, { status: 422 })
+    const pending = order.order_requests?.find((item) => item.status === 'pending' && item.type !== 'refund')
+    if (!pending) return conflict('Không còn yêu cầu đặc biệt chờ duyệt.')
+    pending.status = decision === 'approve' ? 'approved' : 'rejected'
+    pending.decision_note = String(note).trim() || null
+    pending.decided_at = new Date().toISOString()
+    return HttpResponse.json({ data: order })
+  }),
+  http.post(/\/internal\/orders\/([^/]+)\/refund$/, ({ request }) => {
+    const order = findOrder(request)
+    if (!order) return HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
+    const pending = order.order_requests?.find((item) => item.type === 'refund' && item.status === 'pending')
+    if (!pending) return conflict('Không còn yêu cầu hoàn tiền chờ duyệt.')
+    pending.status = 'succeeded'
+    pending.decided_at = new Date().toISOString()
+    order.payment_status = 'refunded'
     return HttpResponse.json({ data: order })
   }),
 ]
