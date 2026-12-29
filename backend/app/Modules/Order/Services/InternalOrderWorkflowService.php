@@ -11,6 +11,7 @@ use App\Modules\Notify\Events\OrderStatusChanged;
 use App\Modules\Notify\Services\NotificationService;
 use App\Modules\Order\Exceptions\OrderWorkflowException;
 use App\Modules\Order\Models\Order;
+use App\Modules\Promo\Contracts\CouponServiceInterface;
 use App\Support\Enums\OrderStatus;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,7 @@ class InternalOrderWorkflowService
     public function __construct(
         private readonly InventoryService $inventoryService,
         private readonly NotificationService $notificationService,
+        private readonly CouponServiceInterface $couponService,
     ) {}
 
     public function confirm(int $orderId, int $actorId): Order
@@ -27,6 +29,7 @@ class InternalOrderWorkflowService
         return DB::transaction(function () use ($orderId, $actorId): Order {
             $order = $this->lockOrder($orderId);
             $this->assertStatus($order, OrderStatus::Pending->value);
+            $this->assertSpecialOrderApproved($order);
             $items = $order->items()->orderBy('variant_id')->orderBy('id')->get();
 
             if ($items->isEmpty()) {
@@ -44,6 +47,68 @@ class InternalOrderWorkflowService
             $this->transitionStatus($order, OrderStatus::Confirmed->value, $actorId, null, [
                 'confirmed_by' => $actorId,
                 'confirmed_at' => now(),
+            ]);
+
+            return $this->freshOrder($order);
+        });
+    }
+
+    public function decideSpecial(int $orderId, int $actorId, string $decision, ?string $note): Order
+    {
+        return DB::transaction(function () use ($orderId, $actorId, $decision, $note): Order {
+            $order = $this->lockOrder($orderId);
+            $threshold = (int) config('orders.special_approval_threshold');
+
+            if ($order->status !== OrderStatus::Pending->value) {
+                throw new OrderWorkflowException('Only pending orders can receive a special approval decision.');
+            }
+
+            if ((int) $order->grand_total <= $threshold) {
+                throw new OrderWorkflowException('This order does not exceed the special approval threshold.');
+            }
+
+            $latestDecision = $order->actions()
+                ->whereIn('action', ['approve_special', 'reject_special'])
+                ->latest('id')
+                ->first(['action', 'created_at']);
+
+            if ($latestDecision !== null && $latestDecision->created_at->greaterThanOrEqualTo($order->updated_at)) {
+                throw new OrderWorkflowException('A special approval decision has already been recorded for this order.');
+            }
+
+            if ($decision === 'rejected') {
+                $items = $order->items()->orderBy('variant_id')->orderBy('id')->get();
+
+                try {
+                    foreach ($items as $item) {
+                        $this->inventoryService->release(
+                            (int) $item->variant_id,
+                            (int) $item->quantity,
+                            (int) $order->id,
+                            $actorId,
+                            $note ?? 'Special order rejected',
+                        );
+                    }
+                } catch (InventoryConflictException|ModelNotFoundException $exception) {
+                    throw new OrderWorkflowException('The order reservation could not be released.', previous: $exception);
+                }
+
+                $this->transitionStatus($order, OrderStatus::Rejected->value, $actorId, $note, [
+                    'cancel_reason' => $note,
+                ]);
+
+                if ($order->coupon_code !== null) {
+                    $this->couponService->releaseUsage((int) $order->id);
+                }
+            }
+
+            $order->actions()->create([
+                'actor_id' => $actorId,
+                'action' => $decision === 'approved' ? 'approve_special' : 'reject_special',
+                'from_status' => $order->status,
+                'to_status' => $order->status,
+                'note' => $note,
+                'created_at' => now(),
             ]);
 
             return $this->freshOrder($order);
@@ -143,6 +208,25 @@ class InternalOrderWorkflowService
     {
         if ($order->status !== $expected) {
             throw new OrderWorkflowException('This action is not available for the current order status.');
+        }
+    }
+
+    private function assertSpecialOrderApproved(Order $order): void
+    {
+        if ((int) $order->grand_total <= (int) config('orders.special_approval_threshold')) {
+            return;
+        }
+
+        $latestDecision = $order->actions()
+            ->whereIn('action', ['approve_special', 'reject_special'])
+            ->latest('id')
+            ->first(['action', 'created_at']);
+
+        if (
+            $latestDecision?->action !== 'approve_special'
+            || $latestDecision->created_at->lt($order->updated_at)
+        ) {
+            throw new OrderWorkflowException('A manager must approve this high-value order before it can be confirmed.');
         }
     }
 

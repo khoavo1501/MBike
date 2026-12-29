@@ -30,6 +30,23 @@ class CustomerOrderResource extends JsonResource
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
             'order_items' => OrderItemResource::collection($this->whenLoaded('items')),
+            'requests' => $this->whenLoaded('requests', fn () => $this->requests
+                ->sortByDesc('created_at')
+                ->values()
+                ->map(fn ($orderRequest): array => [
+                    'id' => $orderRequest->id,
+                    'type' => $orderRequest->type,
+                    'reason' => $orderRequest->reason,
+                    'status' => $orderRequest->status,
+                    'decision_note' => $orderRequest->decision_note,
+                    'decided_at' => $orderRequest->decided_at?->toIso8601String(),
+                    'created_at' => $orderRequest->created_at?->toIso8601String(),
+                    'refund' => $orderRequest->refund === null ? null : [
+                        'amount' => (int) $orderRequest->refund->amount,
+                        'status' => $orderRequest->refund->status,
+                        'processed_at' => $orderRequest->refund->processed_at?->toIso8601String(),
+                    ],
+                ])),
         ];
     }
 }
