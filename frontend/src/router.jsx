@@ -35,6 +35,7 @@ const CustomersPage = lazy(() => import('./features/account/pages/CustomersPage.
 const AuditLogsPage = lazy(() => import('./features/account/pages/AuditLogsPage.jsx'))
 const ChatTestPage = lazy(() => import('./features/chatbot/pages/ChatTestPage.jsx'))
 const StaffOrderDetailPage = lazy(() => import('./features/operations/pages/StaffOrderDetailPage.jsx'))
+const ManagerReviewQueuePage = lazy(() => import('./features/operations/pages/ManagerReviewQueuePage.jsx'))
 
 function page(Component, props = {}) {
   return <Suspense fallback={<main role="status" className="mx-auto min-h-48 max-w-7xl px-4 py-12 text-sm text-muted-foreground">Đang tải trang…</main>}><Component {...props} /></Suspense>
@@ -55,8 +56,6 @@ const admin = [
 const manager = [
   'dashboard',
   'orders',
-  'special-approvals',
-  'refunds',
   'payments',
   'inventory',
   'inventory/adjustments',
@@ -153,6 +152,8 @@ export const router = createBrowserRouter([
   {
     element: <RouteGuard roles={['manager']} />,
     children: [
+      { path: '/manager/special-approvals', element: page(ManagerReviewQueuePage, { kind: 'special' }) },
+      { path: '/manager/refunds', element: page(ManagerReviewQueuePage, { kind: 'refund' }) },
       { path: '/manager/orders/:id', element: page(StaffOrderDetailPage, { role: 'manager' }) },
       { path: '/manager/banners', element: page(ManagerBannersPage) },
       { path: '/manager/content', element: page(ManagerContentPage) },

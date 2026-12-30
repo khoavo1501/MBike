@@ -43,7 +43,12 @@ export const managerReviewService = {
       })
       const page = pageData(response)
       const items = page.items
-        .filter((request) => request.type === 'refund' && request.status === 'pending')
+        .filter(
+          (request) =>
+            request.status === 'pending' &&
+            ['cancel', 'return', 'refund'].includes(request.type) &&
+            request.order?.payment_status === 'paid',
+        )
         .map(mapOrderRequest)
 
       return { items, meta: { ...page.meta, total: page.meta.total ?? items.length } }
@@ -54,7 +59,12 @@ export const managerReviewService = {
     })
     const page = pageData(response)
     const items = page.items
-      .filter((order) => Number(order.grand_total) > SPECIAL_APPROVAL_THRESHOLD)
+      .filter(
+        (order) =>
+          order.status === 'pending' &&
+          Number(order.grand_total) > SPECIAL_APPROVAL_THRESHOLD &&
+          !order.special_approval_status,
+      )
       .map(mapSpecialOrder)
 
     return { items, meta: { ...page.meta, total: items.length } }
