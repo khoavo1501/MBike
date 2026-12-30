@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, Heart, MapPin, PackageCheck, ShieldCheck, UserRound } from 'lucide-react'
+import { ArrowLeft, Bell, Heart, MapPin, PackageCheck, ShieldCheck, UserRound } from 'lucide-react'
 import { useAuthStore } from '../store/authStore.js'
 import { orderService } from '../services/orderService.js'
 import { wishlistService } from '../services/wishlistService.js'
@@ -74,6 +74,7 @@ const menu = [
   [PackageCheck, 'Đơn hàng', '/account/orders'],
   [MapPin, 'Địa chỉ', '/account/addresses'],
   [Heart, 'Yêu thích', '/account/wishlist'],
+  [Bell, 'Thông báo', '/account/notifications'],
   [ShieldCheck, 'Bảo mật', '/account/security'],
 ]
 

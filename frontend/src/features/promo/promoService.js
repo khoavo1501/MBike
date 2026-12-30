@@ -56,5 +56,38 @@ export const promoService = {
     const { data } = await client.delete(`/internal/pages/${id}`)
     return data
   },
+
+  async getAvailableCoupons() {
+    const { data } = await client.get('/coupons/available')
+    return data.data ?? []
+  },
+
+  async listInternalCoupons({ q = '', is_active = '', page = 1 } = {}) {
+    const params = { page }
+    if (q) params.q = q
+    if (is_active !== '') params.is_active = is_active
+    const { data } = await client.get('/internal/coupons', { params })
+    return {
+      items: data.data ?? [],
+      currentPage: data.current_page ?? 1,
+      lastPage: data.last_page ?? 1,
+      total: data.total ?? (data.data?.length ?? 0),
+    }
+  },
+
+  async createCoupon(payload) {
+    const { data } = await client.post('/internal/coupons', payload)
+    return data.data
+  },
+
+  async updateCoupon(id, payload) {
+    const { data } = await client.put(`/internal/coupons/${id}`, payload)
+    return data.data
+  },
+
+  async deleteCoupon(id) {
+    const { data } = await client.delete(`/internal/coupons/${id}`)
+    return data
+  },
 }
 

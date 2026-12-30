@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '../../../store/authStore.js'
 import { authService } from '../../auth/authService.js'
+import NotificationBell from '../../notify/components/NotificationBell.jsx'
 
 const MANAGER_MENU = [
   ['Tổng quan', '/manager/dashboard', LayoutDashboard],
@@ -34,6 +35,7 @@ const MANAGER_MENU = [
   ['Nhân viên', '/manager/staff', Users],
   ['Đánh giá & Khiếu nại', '/manager/reviews', Activity],
   ['Chatbot & tri thức', '/manager/chat/knowledge', Bell],
+  ['Thông báo', '/manager/notifications', Bell],
   ['Thống kê', '/manager/statistics', CircleDollarSign],
 ]
 
@@ -106,6 +108,7 @@ export default function PortalShell({ title, subtitle, actions, children }) {
           </div>
           <div className="flex items-center gap-3">
             {actions}
+            <NotificationBell internal />
             <div className="grid size-10 place-items-center rounded-full bg-secondary font-semibold text-primary">
               {(user?.full_name || 'M').slice(0, 1)}
             </div>
