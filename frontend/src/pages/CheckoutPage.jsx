@@ -300,7 +300,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-10 lg:px-8">
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:py-10 lg:px-8">
       <Link
         to="/cart"
         className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"
@@ -308,10 +308,10 @@ export default function CheckoutPage() {
         <ArrowLeft className="size-4" />
         Quay lại giỏ hàng
       </Link>
-      <h1 className="mt-7 text-3xl font-semibold">Xác nhận đơn hàng</h1>
+      <h1 className="mt-5 text-2xl font-semibold sm:mt-7 sm:text-3xl">Xác nhận đơn hàng</h1>
 
-      <form onSubmit={submitOrder} className="mt-8 grid gap-6 lg:grid-cols-[1fr_380px]">
-        <div className="space-y-6">
+      <form onSubmit={submitOrder} className="mt-6 grid min-w-0 gap-4 sm:gap-6 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-4 sm:space-y-6">
           <section className="rounded-2xl border bg-white p-5 sm:p-6">
             <div className="flex items-center gap-3">
               <span className="grid size-10 place-items-center rounded-xl bg-secondary text-primary">
@@ -384,11 +384,11 @@ export default function CheckoutPage() {
 
             <div className="mt-5 divide-y">
               {items.map((item) => (
-                <article key={item.key} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+                <article key={item.key} className="grid grid-cols-[72px_minmax(0,1fr)] gap-3 py-4 first:pt-0 last:pb-0 sm:grid-cols-[96px_minmax(0,1fr)_auto] sm:gap-4">
                   <img
                     src={item.product.image}
                     alt={item.product.name}
-                    className="size-20 shrink-0 rounded-xl border bg-muted object-cover sm:size-24"
+                    className="aspect-[4/3] w-full rounded-xl border bg-white object-contain"
                   />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -400,7 +400,7 @@ export default function CheckoutPage() {
                       {item.quantity}
                     </p>
                   </div>
-                  <span className="shrink-0 text-right text-sm font-semibold">
+                  <span className="col-start-2 text-sm font-semibold sm:col-start-auto sm:text-right">
                     {money(item.product.price * item.quantity)}
                   </span>
                 </article>
@@ -448,10 +448,10 @@ export default function CheckoutPage() {
           </section>
         </div>
 
-        <aside className="h-fit space-y-5 rounded-2xl border bg-white p-5 sm:p-6 lg:sticky lg:top-24">
+        <aside className="h-fit min-w-0 space-y-5 rounded-2xl border bg-white p-4 sm:p-6 lg:sticky lg:top-24">
           <div>
             <h2 className="text-lg font-semibold">Mã giảm giá</h2>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
               <input
                 value={discountCode}
                 onChange={(event) => setDiscountCode(event.target.value)}

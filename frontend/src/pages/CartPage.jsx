@@ -136,7 +136,7 @@ export default function CartPage() {
   const total = Math.max(0, subtotal - discount)
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-12 lg:px-8">
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:py-12 lg:px-8">
       <p className="text-xs font-bold uppercase tracking-[.2em] text-primary">Your bag</p>
       <h1 className="mt-2 text-3xl font-semibold">Giỏ hàng của bạn</h1>
 
@@ -151,14 +151,14 @@ export default function CartPage() {
           Đang tải giỏ hàng...
         </div>
       ) : items.length ? (
-        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
-          <section className="divide-y rounded-2xl border bg-white px-5">
+        <div className="mt-6 grid min-w-0 gap-5 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
+          <section className="min-w-0 divide-y rounded-2xl border bg-white px-4 sm:px-5">
             {items.map((item) => (
-              <article key={item.key} className="grid gap-4 py-5 sm:grid-cols-[120px_1fr_auto]">
+              <article key={item.key} className="grid grid-cols-[80px_minmax(0,1fr)] gap-3 py-4 sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:gap-4 sm:py-5">
                 <img
                   src={item.product.image}
                   alt={item.product.name}
-                  className="aspect-[4/3] w-full rounded-xl object-cover"
+                  className="aspect-[4/3] w-full rounded-xl bg-white object-contain"
                 />
                 <div>
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">
@@ -176,7 +176,7 @@ export default function CartPage() {
                     Xóa
                   </button>
                 </div>
-                <div className="flex items-center justify-between gap-5 sm:flex-col sm:items-end">
+                <div className="col-start-2 flex flex-wrap items-center justify-between gap-2 sm:col-start-auto sm:flex-col sm:items-end">
                   <span className="font-semibold">{money(item.product.price * item.quantity)}</span>
                   <div className="flex h-9 items-center rounded-lg border">
                     <button
@@ -200,7 +200,7 @@ export default function CartPage() {
             ))}
           </section>
 
-          <aside className="h-fit rounded-2xl border bg-white p-6">
+          <aside className="h-fit min-w-0 rounded-2xl border bg-white p-4 sm:p-6">
             <h2 className="text-lg font-semibold">Tóm tắt đơn hàng</h2>
             <div className="mt-5 flex justify-between text-sm">
               <span className="text-muted-foreground">Tạm tính</span>
@@ -214,7 +214,7 @@ export default function CartPage() {
               <label htmlFor="cart-coupon" className="text-sm font-medium">
                 Mã giảm giá
               </label>
-              <div className="mt-2 flex gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 <input
                   id="cart-coupon"
                   value={couponCode}

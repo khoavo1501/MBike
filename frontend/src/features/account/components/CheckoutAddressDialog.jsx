@@ -56,7 +56,7 @@ export default function CheckoutAddressDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto rounded-2xl p-6 sm:max-w-4xl sm:p-8">
+      <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto rounded-2xl p-4 sm:max-w-4xl sm:p-8">
         <DialogHeader>
           <DialogTitle>{isEditing ? 'Sửa địa chỉ giao hàng' : 'Thêm địa chỉ giao hàng'}</DialogTitle>
           <DialogDescription>Nhập thông tin người nhận và địa chỉ giao hàng.</DialogDescription>

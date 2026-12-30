@@ -90,6 +90,7 @@ export default function ProductsPage() {
   const [attempt, setAttempt] = useState(0)
   const [options, setOptions] = useState({ categories: [], brands: [], error: false })
   const [optionsAttempt, setOptionsAttempt] = useState(0)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const requestKey = query + ':' + attempt
   const current = result?.key === requestKey ? result : null
 
@@ -126,14 +127,18 @@ export default function ProductsPage() {
   }
   const rangeKey = [filters.price_min, filters.price_max, filters.frame_size, filters.color].join('|')
   const items = current?.page?.items || []
-  return <main className="mx-auto max-w-7xl px-4 py-10 lg:px-8">
-    <header className="rounded-3xl bg-[#eaf1eb] px-6 py-10 sm:px-10">
+  return <main className="mx-auto max-w-7xl px-4 py-6 sm:py-10 lg:px-8">
+    <header className="rounded-2xl bg-[#eaf1eb] px-5 py-6 sm:rounded-3xl sm:px-10 sm:py-10">
       <p className="text-xs font-bold uppercase tracking-[.2em] text-primary">The MBike collection</p>
-      <h1 className="mt-3 text-4xl font-semibold tracking-tight">Tìm chiếc xe dành cho bạn</h1>
+      <h1 className="mt-3 text-2xl font-semibold tracking-tight sm:text-4xl">Tìm chiếc xe dành cho bạn</h1>
       <p className="mt-3 text-muted-foreground">Khám phá và chọn xe theo nhu cầu của bạn.</p>
     </header>
-    <div className="mt-8 grid items-start gap-8 lg:grid-cols-[260px_1fr]">
-      <aside className="space-y-5 rounded-2xl border bg-white p-5">
+    <div className="mt-6 grid min-w-0 items-start gap-5 lg:mt-8 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
+      <button type="button" aria-expanded={filtersOpen} aria-controls="catalog-filters" onClick={() => setFiltersOpen((open) => !open)}
+        className="inline-flex items-center justify-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm font-semibold text-primary lg:hidden">
+        <SlidersHorizontal className="size-4" /> {filtersOpen ? 'Đóng bộ lọc' : 'Mở bộ lọc'}
+      </button>
+      <aside id="catalog-filters" className={`${filtersOpen ? 'block' : 'hidden'} space-y-5 rounded-2xl border bg-white p-4 sm:p-5 lg:block`}>
         <h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal className="size-4" /> Bộ lọc</h2>
         <label className="flex items-center gap-2 rounded-lg border px-3">
           <Search className="size-4 text-muted-foreground" />
@@ -144,9 +149,12 @@ export default function ProductsPage() {
         {options.error && <p className="text-sm text-red-700">Không tải được một số bộ lọc.{' '}
           <button className="underline" onClick={() => setOptionsAttempt((n) => n + 1)}>Thử lại</button></p>}
         <RangeFilters key={rangeKey} filters={filters} change={change} />
-        <button onClick={() => setParams({})} className="text-sm font-semibold text-primary">Xóa bộ lọc</button>
+        <div className="flex flex-wrap gap-4">
+          <button type="button" onClick={() => setParams({})} className="text-sm font-semibold text-primary">Xóa bộ lọc</button>
+          <button type="button" onClick={() => setFiltersOpen(false)} className="text-sm font-semibold text-primary lg:hidden">Đóng</button>
+        </div>
       </aside>
-      <section>
+      <section className="min-w-0">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">{current?.page ? current.page.meta.total + ' sản phẩm' : 'Danh sách sản phẩm'}</p>
           <label className="text-sm">Sắp xếp{' '}
@@ -156,12 +164,12 @@ export default function ProductsPage() {
             </select>
           </label>
         </div>
-        {!current ? <div role="status" className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        {!current ? <div role="status" className="grid gap-4 min-[560px]:grid-cols-2 xl:grid-cols-3 xl:gap-5">
           {Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-[4/3] animate-pulse rounded-2xl bg-muted" />)}
         </div> : current.error ? <div role="alert" className="rounded-2xl border bg-white p-6">
           <p>Không thể tải sản phẩm.</p><button onClick={() => setAttempt((n) => n + 1)} className="mt-2 font-semibold text-primary">Thử lại</button>
         </div> : items.length ? <>
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 min-[560px]:grid-cols-2 xl:grid-cols-3 xl:gap-5">
             {items.map((product) => <ProductCard key={product.id} product={product} />)}
           </div>
           <ProductPagination page={current.page.meta.currentPage} lastPage={current.page.meta.lastPage} onPage={goPage} />

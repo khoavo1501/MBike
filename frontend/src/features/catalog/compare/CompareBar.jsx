@@ -8,7 +8,7 @@ export default function CompareBar() {
   const items = useCompareStore((state) => state.items)
   const removeProduct = useCompareStore((state) => state.removeProduct)
   const clear = useCompareStore((state) => state.clear)
-  if (!items.length || pathname === '/compare') return null
+  if (!items.length || pathname === '/compare' || pathname === '/checkout') return null
 
   return <aside aria-label="Sản phẩm đã chọn so sánh" className="fixed bottom-20 left-1/2 z-30 w-[min(92%,48rem)] -translate-x-1/2 rounded-2xl border bg-card p-3 shadow-xl lg:bottom-4 lg:w-[min(calc(100%_-_10rem),48rem)]">
     <div className="flex flex-wrap items-center gap-3">

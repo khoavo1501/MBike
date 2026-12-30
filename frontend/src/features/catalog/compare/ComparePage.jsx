@@ -57,14 +57,16 @@ function ComparisonTable({ items, removeProduct, retry }) {
     ...specKeys.map((key) => [key.replaceAll('_', ' '), (product) => formatSpec(product.specs?.[key])]),
   ]
 
-  return <div className="mt-4 overflow-x-auto rounded-2xl border">
+  return <div className="mt-4 rounded-2xl border">
+    <p className="border-b px-4 py-2 text-xs text-muted-foreground sm:hidden">Vuốt ngang để xem các sản phẩm còn lại.</p>
+    <div role="region" aria-label="Bảng so sánh sản phẩm" tabIndex={0} className="overflow-x-auto rounded-2xl">
     <table className="w-full border-collapse text-left text-sm">
       <thead><tr>
-        <th scope="col" className="min-w-32 border-b bg-muted p-4">Sản phẩm</th>
-        {items.map((item, index) => <th scope="col" key={item.id} className="min-w-48 border-b border-l p-4 align-top font-normal">
+        <th scope="col" className="sticky left-0 z-10 min-w-24 border-b bg-muted p-3 sm:min-w-32 sm:p-4">Sản phẩm</th>
+        {items.map((item, index) => <th scope="col" key={item.id} className="min-w-40 border-b border-l p-3 align-top font-normal sm:min-w-48 sm:p-4">
           <button type="button" onClick={() => removeProduct(item.id)} aria-label={`Bỏ ${item.name}`}
             className="mb-2 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive"><X className="size-3" /> Bỏ</button>
-          {results?.[index]?.product?.image && <img src={results[index].product.image} alt="" className="mb-3 aspect-[4/3] w-full max-w-56 rounded-lg object-cover" />}
+          {results?.[index]?.product?.image && <img src={results[index].product.image} alt="" className="mb-3 aspect-[4/3] w-full max-w-56 rounded-lg bg-white object-contain" />}
           <Link to={`/products/${item.slug}`} className="font-semibold text-primary hover:underline">{item.name}</Link>
           {!results && <p role="status" className="mt-2 text-xs text-muted-foreground">Đang tải…</p>}
           {results?.[index]?.error && <div className="mt-2 text-xs text-destructive">
@@ -74,12 +76,13 @@ function ComparisonTable({ items, removeProduct, retry }) {
         </th>)}
       </tr></thead>
       <tbody>{rows.map(([label, getValue], rowIndex) => <tr key={rowIndex}>
-        <th scope="row" className="border-b bg-muted/50 p-4 font-medium capitalize">{label}</th>
+        <th scope="row" className="sticky left-0 z-10 border-b bg-muted p-3 font-medium capitalize sm:p-4">{label}</th>
         {items.map((item, index) => <td key={item.id} className="border-b border-l p-4 align-top">
           {results?.[index]?.product ? getValue(results[index].product) : '—'}
         </td>)}
       </tr>)}</tbody>
     </table>
+    </div>
     {results && !specKeys.length && <p className="p-4 text-sm text-muted-foreground">Chưa có thông số kỹ thuật để hiển thị.</p>}
   </div>
 }
