@@ -172,8 +172,8 @@ export const router = createBrowserRouter([
     element: <RouteGuard roles={['staff', 'manager']} />,
     children: [
       { path: '/staff/orders/:id', element: page(StaffOrderDetailPage, { role: 'staff' }) },
-      { path: '/staff/profile', element: page(InternalProfilePage) },
       ...portalRoutes('/staff', staff),
+      { path: '/staff/profile', element: page(InternalProfilePage) },
       { path: '/pos', element: page(PosPage) },
       { path: '/pos/history', element: page(PortalPage) },
       { path: '/pos/history/:id', element: page(PortalPage) },
