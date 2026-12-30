@@ -2,6 +2,21 @@ import { createBrowserRouter } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 import RouteGuard from './components/RouteGuard.jsx'
 import StorefrontLayout from './layouts/StorefrontLayout.jsx'
+const HomePage = lazy(() => import('./pages/HomePage.jsx'))
+const ProductsPage = lazy(() => import('./pages/ProductsPage.jsx'))
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage.jsx'))
+const CartPage = lazy(() => import('./pages/CartPage.jsx'))
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage.jsx'))
+const OrderSuccessPage = lazy(() => import('./pages/OrderSuccessPage.jsx'))
+const AccountPage = lazy(() => import('./pages/AccountPage.jsx'))
+const PortalPage = lazy(() => import('./pages/PortalPage.jsx'))
+const PosPage = lazy(() => import('./pages/PosPage.jsx'))
+const ForbiddenPage = lazy(() => import('./pages/ForbiddenPage.jsx'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'))
+const VerifyOtpPage = lazy(() => import('./features/auth/pages/VerifyOtpPage.jsx'))
+const ResetPasswordPage = lazy(() => import('./features/auth/pages/ResetPasswordPage.jsx'))
+const PublicContentPage = lazy(() => import('./features/promo/pages/PublicContentPage.jsx'))
+const ContactPage = lazy(() => import('./features/promo/pages/ContactPage.jsx'))
 const ManagerBannersPage = lazy(() => import('./features/promo/pages/ManagerBannersPage.jsx'))
 const ManagerContentPage = lazy(() => import('./features/promo/pages/ManagerContentPage.jsx'))
 const ManagerCouponsPage = lazy(() => import('./features/promo/pages/ManagerCouponsPage.jsx'))
