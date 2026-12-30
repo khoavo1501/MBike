@@ -2,6 +2,8 @@ import { http, HttpResponse } from 'msw'
 import { mockInventoryStore } from '../features/inventory/mock/inventoryStore.js'
 import { promoHandlers } from '../features/promo/mock/promoHandlers.js'
 import { notifyHandlers } from '../features/notify/mock/notifyHandlers.js'
+import { reviewHandlers } from '../features/review/mock/reviewHandlers.js'
+import { complaintHandlers } from '../features/complaint/mock/complaintHandlers.js'
 import { catalogHandlers } from '../features/catalog/mock/catalogHandlers.js'
 import { orderHandlers } from '../features/operations/mock/orderHandlers.js'
 import { warehouseHandlers } from '../features/inventory/mock/warehouseHandlers.js'
@@ -154,4 +156,6 @@ export const handlers = [
   }),
   ...promoHandlers,
   ...notifyHandlers,
+  ...reviewHandlers,
+  ...complaintHandlers,
 ]
