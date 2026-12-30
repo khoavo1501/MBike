@@ -7,6 +7,7 @@ use App\Modules\Account\Enums\RoleName;
 use Database\Seeders\AdminSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class SessionManagementTest extends TestCase
@@ -93,5 +94,22 @@ class SessionManagementTest extends TestCase
 
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => $token2->accessToken->id]);
         $this->assertDatabaseHas('personal_access_tokens', ['id' => $token1->accessToken->id]);
+    }
+
+    public function test_revoke_others_refuses_when_current_token_cannot_be_identified(): void
+    {
+        $customer = User::factory()->create(['email' => 'transient@example.com']);
+        $customer->assignRole(RoleName::Customer->value);
+
+        $existingToken = $customer->createToken('existing-device', ['customer']);
+
+        Sanctum::actingAs($customer, ['customer']);
+
+        $this->postJson('/api/v1/me/sessions/revoke-others')
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('personal_access_tokens', [
+            'id' => $existingToken->accessToken->id,
+        ]);
     }
 }

@@ -52,15 +52,16 @@ class SessionManagementService
         ?string $ipAddress = null,
         ?string $userAgent = null,
     ): int {
-        $currentTokenId = $user->currentAccessToken()?->id;
+        $currentToken = $user->currentAccessToken();
+        $currentTokenId = $currentToken instanceof PersonalAccessToken ? $currentToken->id : null;
 
-        $query = $user->tokens();
-
-        if ($currentTokenId !== null) {
-            $query->where('id', '!=', $currentTokenId);
+        if ($currentTokenId === null) {
+            throw new HttpException(409, 'Không xác định được phiên đăng nhập hiện tại để giữ lại.');
         }
 
-        $revokedCount = $query->delete();
+        $revokedCount = $user->tokens()
+            ->where('id', '!=', $currentTokenId)
+            ->delete();
 
         AccountActionPerformed::dispatch(
             $user,
