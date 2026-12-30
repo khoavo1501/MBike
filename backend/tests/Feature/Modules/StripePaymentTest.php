@@ -5,8 +5,10 @@ namespace Tests\Feature\Modules;
 use App\Models\User;
 use App\Modules\Account\Enums\RoleName;
 use App\Modules\Payment\Services\PaymentService;
+use App\Modules\Payment\Services\RefundService;
 use Illuminate\Support\Facades\DB;
 use Mockery;
+use Stripe\StripeClient;
 
 class StripePaymentTest extends CartModuleTestCase
 {
@@ -53,6 +55,87 @@ class StripePaymentTest extends CartModuleTestCase
             'order_id' => $orderId,
             'provider_ref' => 'cs_paid',
             'status' => 'succeeded',
+        ]);
+    }
+
+    public function test_completed_webhook_finds_pending_payment_by_metadata_before_session_id_is_saved(): void
+    {
+        $customer = $this->makeCustomer('stripe-race@example.com');
+        $orderId = $this->createOrder($customer);
+        $paymentId = DB::table('payments')->insertGetId([
+            'order_id' => $orderId,
+            'method' => 'stripe',
+            'provider' => 'stripe',
+            'provider_session_id' => null,
+            'amount' => 2500,
+            'currency' => 'VND',
+            'status' => 'pending',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->sendSignedWebhook($this->stripeEventPayload(
+            'evt_race',
+            'checkout.session.completed',
+            'cs_race',
+            'paid',
+            $paymentId,
+        ))->assertOk();
+
+        $this->assertDatabaseHas('payments', [
+            'id' => $paymentId,
+            'provider_session_id' => null,
+            'status' => 'succeeded',
+        ]);
+        $this->assertDatabaseHas('orders', [
+            'id' => $orderId,
+            'payment_status' => 'paid',
+        ]);
+    }
+
+    public function test_webhook_for_unknown_payment_is_rejected_without_recording_event(): void
+    {
+        $customer = $this->makeCustomer('stripe-unknown-payment@example.com');
+        $this->createOrder($customer);
+
+        $this->sendSignedWebhook($this->stripeEventPayload(
+            'evt_unknown_payment',
+            'checkout.session.completed',
+            'cs_not_stored',
+            'paid',
+            99999999,
+        ))->assertNotFound();
+
+        $this->assertDatabaseCount('stripe_webhook_events', 0);
+    }
+
+    public function test_failed_stripe_session_creation_marks_pending_payment_failed(): void
+    {
+        $customer = $this->makeCustomer('stripe-session-error@example.com');
+        $orderId = $this->createOrder($customer);
+        $order = DB::table('orders')->where('id', $orderId)->first();
+        config(['services.stripe.secret' => 'sk_test_feature_secret']);
+
+        $payments = new class(app(RefundService::class)) extends PaymentService
+        {
+            protected function createCheckoutSession(StripeClient $stripe, array $parameters): object
+            {
+                throw new \RuntimeException('Stripe unavailable');
+            }
+        };
+
+        try {
+            $payments->checkoutUrl($order);
+            $this->fail('Expected Stripe session creation to throw.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Stripe unavailable', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $orderId,
+            'provider' => 'stripe',
+            'status' => 'failed',
+            'provider_session_id' => null,
         ]);
     }
 
@@ -217,7 +300,10 @@ class StripePaymentTest extends CartModuleTestCase
         string $type,
         string $sessionId,
         string $paymentStatus,
+        ?int $paymentId = null,
     ): string {
+        $metadata = $paymentId === null ? (object) [] : (object) ['payment_id' => (string) $paymentId];
+
         return json_encode([
             'id' => $eventId,
             'object' => 'event',
@@ -228,6 +314,7 @@ class StripePaymentTest extends CartModuleTestCase
                     'id' => $sessionId,
                     'object' => 'checkout.session',
                     'payment_status' => $paymentStatus,
+                    'metadata' => $metadata,
                 ],
             ],
             'livemode' => false,

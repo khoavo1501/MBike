@@ -61,7 +61,7 @@ class OrderPaymentSchemaTest extends TestCase
         }
 
         $this->assertTrue(Schema::hasColumns('payments', [
-            'id', 'order_id', 'method', 'provider', 'provider_ref', 'amount', 'currency',
+            'id', 'order_id', 'method', 'provider', 'provider_ref', 'provider_session_id', 'amount', 'currency',
             'status', 'paid_at', 'raw_payload', 'created_at', 'updated_at',
         ]));
         $this->assertTrue(Schema::hasColumns('invoices', [

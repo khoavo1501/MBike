@@ -39,45 +39,27 @@ class PaymentService
             ->first();
 
         if ($pendingPayment) {
-            $existingSession = $this->stripe()
-                ->checkout
-                ->sessions
-                ->retrieve($pendingPayment->provider_ref);
+            if ($pendingPayment->provider_session_id) {
+                $existingSession = $this->stripe()
+                    ->checkout
+                    ->sessions
+                    ->retrieve($pendingPayment->provider_session_id);
 
-            if ($existingSession->status === 'open') {
-                return $existingSession->url;
-            }
+                if ($existingSession->status === 'open') {
+                    return $existingSession->url;
+                }
 
-            if ($existingSession->status === 'complete') {
-                abort(409, 'Đang xác nhận thanh toán.');
+                if ($existingSession->status === 'complete') {
+                    abort(409, 'Đang xác nhận thanh toán.');
+                }
             }
         }
 
-        $frontendUrl = rtrim((string) config('services.frontend_url'), '/');
-        $session = $this->stripe()->checkout->sessions->create([
-            'mode' => 'payment',
-            'line_items' => [[
-                'price_data' => [
-                    'currency' => 'vnd',
-                    'product_data' => [
-                        'name' => "Đơn hàng {$order->order_code}",
-                    ],
-                    'unit_amount' => (int) $order->grand_total,
-                ],
-                'quantity' => 1,
-            ]],
-            'metadata' => [
-                'order_id' => (string) $order->id,
-            ],
-            'success_url' => "{$frontendUrl}/checkout/success?order_id={$order->id}",
-            'cancel_url' => "{$frontendUrl}/account/orders/{$order->id}",
-        ]);
-
-        DB::table('payments')->insert([
+        $stripe = $this->stripe();
+        $paymentId = DB::table('payments')->insertGetId([
             'order_id' => $order->id,
             'method' => 'stripe',
             'provider' => 'stripe',
-            'provider_ref' => $session->id,
             'amount' => $order->grand_total,
             'currency' => 'VND',
             'status' => 'pending',
@@ -85,7 +67,48 @@ class PaymentService
             'updated_at' => now(),
         ]);
 
+        $frontendUrl = rtrim((string) config('services.frontend_url'), '/');
+        try {
+            $session = $this->createCheckoutSession($stripe, [
+                'mode' => 'payment',
+                'line_items' => [[
+                    'price_data' => [
+                        'currency' => 'vnd',
+                        'product_data' => [
+                            'name' => "Đơn hàng {$order->order_code}",
+                        ],
+                        'unit_amount' => (int) $order->grand_total,
+                    ],
+                    'quantity' => 1,
+                ]],
+                'metadata' => [
+                    'order_id' => (string) $order->id,
+                    'payment_id' => (string) $paymentId,
+                ],
+                'success_url' => "{$frontendUrl}/checkout/success?order_id={$order->id}",
+                'cancel_url' => "{$frontendUrl}/account/orders/{$order->id}",
+            ]);
+        } catch (\Throwable $exception) {
+            DB::table('payments')->where('id', $paymentId)->update([
+                'status' => 'failed',
+                'updated_at' => now(),
+            ]);
+
+            throw $exception;
+        }
+
+        DB::table('payments')->where('id', $paymentId)->update([
+            'provider_session_id' => $session->id,
+            'updated_at' => now(),
+        ]);
+
         return $session->url;
+    }
+
+    /** @param array<string, mixed> $parameters */
+    protected function createCheckoutSession(StripeClient $stripe, array $parameters): object
+    {
+        return $stripe->checkout->sessions->create($parameters);
     }
 
     public function handle(Event $event): void
@@ -115,11 +138,26 @@ class PaymentService
 
             $payment = DB::table('payments')
                 ->where('provider', 'stripe')
-                ->where('provider_ref', $session->id ?? null)
+                ->where(function ($query) use ($session): void {
+                    $query->where('provider_session_id', $session->id ?? null);
+                    if (isset($session->metadata->payment_id)) {
+                        $query->orWhere('id', (int) $session->metadata->payment_id);
+                    }
+                    // Keep processing sessions created before provider_session_id was added.
+                    $query->orWhere('provider_ref', $session->id ?? null);
+                })
                 ->lockForUpdate()
                 ->first();
 
             if (! $payment) {
+                if (in_array($event->type, [
+                    'checkout.session.completed',
+                    'checkout.session.expired',
+                    'checkout.session.async_payment_failed',
+                ], true)) {
+                    abort(404, 'Payment for Stripe Checkout session was not found.');
+                }
+
                 return;
             }
 
@@ -188,7 +226,10 @@ class PaymentService
             return;
         }
 
-        $this->stripe()->checkout->sessions->expire($payment->provider_ref);
+        $sessionId = $payment->provider_session_id ?: $payment->provider_ref;
+        if ($sessionId) {
+            $this->stripe()->checkout->sessions->expire($sessionId);
+        }
 
         DB::table('payments')
             ->where('id', $payment->id)
