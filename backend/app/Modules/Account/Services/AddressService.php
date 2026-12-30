@@ -21,7 +21,7 @@ class AddressService
     }
 
     /**
-     * @param  array{receiver_name: string, receiver_phone: string, province: string, district: string, ward: string, street: string, is_default?: bool}  $data
+     * @param  array{receiver_name: string, receiver_phone: string, province: string, district?: ?string, ward: string, street: string, is_default?: bool}  $data
      */
     public function create(User $user, array $data): Address
     {
@@ -37,7 +37,7 @@ class AddressService
                 'receiver_name' => $data['receiver_name'],
                 'receiver_phone' => $data['receiver_phone'],
                 'province' => $data['province'],
-                'district' => $data['district'],
+                'district' => $data['district'] ?? null,
                 'ward' => $data['ward'],
                 'street' => $data['street'],
                 'is_default' => $isDefault,
@@ -47,7 +47,7 @@ class AddressService
     }
 
     /**
-     * @param  array{receiver_name: string, receiver_phone: string, province: string, district: string, ward: string, street: string, is_default?: bool}  $data
+     * @param  array{receiver_name: string, receiver_phone: string, province: string, district?: ?string, ward: string, street: string, is_default?: bool}  $data
      */
     public function update(User $user, int $addressId, array $data): Address
     {
@@ -63,7 +63,7 @@ class AddressService
                 'receiver_name' => $data['receiver_name'],
                 'receiver_phone' => $data['receiver_phone'],
                 'province' => $data['province'],
-                'district' => $data['district'],
+                'district' => $data['district'] ?? null,
                 'ward' => $data['ward'],
                 'street' => $data['street'],
                 'is_default' => $makeDefault,
