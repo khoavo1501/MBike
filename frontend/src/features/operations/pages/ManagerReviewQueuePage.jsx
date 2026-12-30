@@ -59,7 +59,7 @@ export default function ManagerReviewQueuePage({ kind }) {
     setBusyId(item.id)
     setActionError('')
     try {
-      await managerReviewService.approveRefund(item.orderId)
+      await managerReviewService.approveRefund(item.requestId)
       setNotice(`Đã duyệt hoàn tiền cho ${item.orderCode}.`)
       setLoading(true)
       setReloadKey((key) => key + 1)

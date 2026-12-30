@@ -95,6 +95,14 @@ const findOrder = (request) => {
   const id = decodeURIComponent(new URL(request.url).pathname.split('/').at(-2))
   return demoOrders.find((item) => String(item.id) === id)
 }
+const findOrderRequest = (request) => {
+  const id = decodeURIComponent(new URL(request.url).pathname.split('/').at(-1))
+  for (const order of demoOrders) {
+    const orderRequest = order.order_requests?.find((item) => String(item.id) === id)
+    if (orderRequest) return { order, orderRequest }
+  }
+  return null
+}
 const conflict = (message) => HttpResponse.json({ message }, { status: 409 })
 const allowedNextStatus = {
   confirmed: 'packing',
@@ -130,6 +138,62 @@ export const orderHandlers = [
         },
       },
     })
+  }),
+  http.get(/\/internal\/order-requests$/, ({ request }) => {
+    const url = new URL(request.url)
+    const status = url.searchParams.get('status') || 'pending'
+    const type = url.searchParams.get('type') || ''
+    const page = Math.max(1, Number(url.searchParams.get('page') || 1))
+    const perPage = Math.min(100, Math.max(1, Number(url.searchParams.get('per_page') || 20)))
+    const requests = demoOrders.flatMap((order) => (order.order_requests || [])
+      .filter((item) => (!status || item.status === status) && (!type || item.type === type))
+      .map((item) => ({
+        ...item,
+        order_id: order.id,
+        order: {
+          id: order.id,
+          order_code: order.order_code,
+          grand_total: order.grand_total,
+        },
+        requester: {
+          full_name: order.customer?.name,
+          email: order.customer?.email,
+        },
+        refund: item.refund ?? null,
+      })))
+    const data = requests.slice((page - 1) * perPage, page * perPage)
+
+    return HttpResponse.json({
+      data,
+      meta: {
+        current_page: page,
+        last_page: Math.max(1, Math.ceil(requests.length / perPage)),
+        per_page: perPage,
+        total: requests.length,
+      },
+    })
+  }),
+  http.patch(/\/internal\/order-requests\/([^/]+)$/, async ({ request }) => {
+    const found = findOrderRequest(request)
+    if (!found) return HttpResponse.json({ message: 'Không tìm thấy yêu cầu.' }, { status: 404 })
+    const { order, orderRequest } = found
+    const { decision, note = null } = await request.json()
+    if (!['approved', 'rejected'].includes(decision)) {
+      return HttpResponse.json({ message: 'Quyết định không hợp lệ.' }, { status: 422 })
+    }
+    if (orderRequest.status !== 'pending') return conflict('Yêu cầu này đã được xử lý.')
+
+    orderRequest.status = decision
+    orderRequest.decision_note = String(note || '').trim() || null
+    orderRequest.decided_at = new Date().toISOString()
+    const refund = decision === 'approved' && orderRequest.type === 'refund'
+      ? { id: `refund-${orderRequest.id}`, status: 'succeeded', amount: orderRequest.amount ?? order.grand_total }
+      : null
+    if (refund) {
+      orderRequest.refund = refund
+      order.payment_status = 'refunded'
+    }
+    return HttpResponse.json({ data: orderRequest, refund })
   }),
   http.get(/\/internal\/orders\/([^/]+)$/, ({ request }) => {
     const id = decodeURIComponent(new URL(request.url).pathname.split('/').at(-1))
@@ -180,22 +244,13 @@ export const orderHandlers = [
     const order = findOrder(request)
     if (!order) return HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
     const { decision, note = '' } = await request.json()
-    if (!['approve', 'reject'].includes(decision)) return HttpResponse.json({ message: 'Quyết định không hợp lệ.' }, { status: 422 })
-    const pending = order.order_requests?.find((item) => item.status === 'pending' && item.type !== 'refund')
-    if (!pending) return conflict('Không còn yêu cầu đặc biệt chờ duyệt.')
-    pending.status = decision === 'approve' ? 'approved' : 'rejected'
-    pending.decision_note = String(note).trim() || null
-    pending.decided_at = new Date().toISOString()
-    return HttpResponse.json({ data: order })
-  }),
-  http.post(/\/internal\/orders\/([^/]+)\/refund$/, ({ request }) => {
-    const order = findOrder(request)
-    if (!order) return HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
-    const pending = order.order_requests?.find((item) => item.type === 'refund' && item.status === 'pending')
-    if (!pending) return conflict('Không còn yêu cầu hoàn tiền chờ duyệt.')
-    pending.status = 'succeeded'
-    pending.decided_at = new Date().toISOString()
-    order.payment_status = 'refunded'
+    if (!['approved', 'rejected'].includes(decision)) return HttpResponse.json({ message: 'Quyết định không hợp lệ.' }, { status: 422 })
+    if (order.status !== 'pending' || Number(order.grand_total) <= 5_000_000 || order.special_approval_status) {
+      return conflict('Đơn hàng không còn chờ duyệt đặc biệt.')
+    }
+    order.special_approval_status = decision
+    order.special_approval_note = String(note).trim() || null
+    if (decision === 'rejected') order.status = 'rejected'
     return HttpResponse.json({ data: order })
   }),
 ]

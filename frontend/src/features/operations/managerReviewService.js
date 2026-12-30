@@ -1,49 +1,78 @@
 import client from '../../api/client.js'
 
-const unwrap = (response) => response.data?.data ?? response.data
+const SPECIAL_APPROVAL_THRESHOLD = 5_000_000
 
-const requestKind = (request) => {
-  if (request.type === 'refund') return 'refund'
-  if (['special', 'cancel', 'return', 'pos_void'].includes(request.type)) return 'special'
-  return null
+const pageData = (response) => {
+  const payload = response.data?.data ?? response.data
+  return {
+    items: Array.isArray(payload) ? payload : (payload?.data ?? []),
+    meta: payload?.meta ?? response.data?.meta ?? {},
+  }
 }
+
+const mapOrderRequest = (request) => ({
+  id: String(request.id),
+  requestId: request.id,
+  orderId: request.order_id ?? request.order?.id,
+  orderCode: request.order?.order_code ?? `#${request.order_id}`,
+  requestType: request.type,
+  reason: request.reason || '',
+  amount: request.refund?.amount ?? request.order?.grand_total ?? 0,
+  customer: request.requester?.full_name || request.requester?.email || 'Khách hàng',
+  createdAt: request.created_at,
+  status: request.status,
+})
+
+const mapSpecialOrder = (order) => ({
+  id: `special-${order.id}`,
+  orderId: order.id,
+  orderCode: order.order_code,
+  requestType: 'special',
+  reason: order.note || '',
+  amount: Number(order.grand_total ?? 0),
+  customer: order.customer?.name || order.receiver_name || 'Khách hàng',
+  createdAt: order.created_at,
+  status: order.status,
+})
 
 export const managerReviewService = {
   async list(kind) {
-    const response = await client.get('/internal/orders', { params: { per_page: 100 } })
-    const page = unwrap(response)
-    const orders = Array.isArray(page) ? page : (page?.data ?? [])
-    const items = orders.flatMap((order) => {
-      const requests = order.order_requests ?? order.requests ?? []
-      return requests
-        .filter((request) => request.status === 'pending' && requestKind(request) === kind)
-        .map((request) => ({
-          id: `${order.id}-${request.id}`,
-          requestId: request.id,
-          orderId: order.id,
-          orderCode: order.order_code,
-          requestType: request.type,
-          reason: request.reason || order.note || '',
-          amount: request.amount ?? request.refund_amount ?? order.refund_amount ?? order.grand_total,
-          customer: order.customer?.name || order.receiver_name || 'Khách hàng',
-          createdAt: request.created_at || order.created_at,
-          status: request.status,
-        }))
-    })
+    if (kind === 'refund') {
+      const response = await client.get('/internal/order-requests', {
+        params: { status: 'pending', per_page: 100 },
+      })
+      const page = pageData(response)
+      const items = page.items
+        .filter((request) => request.type === 'refund' && request.status === 'pending')
+        .map(mapOrderRequest)
 
-    return { items, meta: page?.meta ?? { total: items.length, current_page: 1, last_page: 1 } }
+      return { items, meta: { ...page.meta, total: page.meta.total ?? items.length } }
+    }
+
+    const response = await client.get('/internal/orders', {
+      params: { status: 'pending', per_page: 100 },
+    })
+    const page = pageData(response)
+    const items = page.items
+      .filter((order) => Number(order.grand_total) > SPECIAL_APPROVAL_THRESHOLD)
+      .map(mapSpecialOrder)
+
+    return { items, meta: { ...page.meta, total: items.length } }
   },
 
-  async approveRefund(orderId) {
-    const response = await client.post(`/internal/orders/${encodeURIComponent(orderId)}/refund`)
-    return unwrap(response)
+  async approveRefund(requestId, note = '') {
+    const response = await client.patch(
+      `/internal/order-requests/${encodeURIComponent(requestId)}`,
+      { decision: 'approved', note: note.trim() || null },
+    )
+    return response.data?.data ?? response.data
   },
 
   async decideSpecial(orderId, decision, note = '') {
     const response = await client.post(
       `/internal/orders/${encodeURIComponent(orderId)}/approve-special`,
-      { decision, note: note.trim() || null },
+      { decision: decision === 'approve' ? 'approved' : 'rejected', note: note.trim() || null },
     )
-    return unwrap(response)
+    return response.data?.data ?? response.data
   },
 }
