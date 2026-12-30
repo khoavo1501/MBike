@@ -142,6 +142,67 @@ class InternalOrderEndpointTest extends TestCase
             ->assertStatus(409);
     }
 
+    public function test_delivering_cod_order_records_collection_and_marks_it_paid(): void
+    {
+        $staff = $this->createUserWithRole(RoleName::Staff, 'st-cod-delivered');
+        $order = $this->createOrder('ORD-COD-DELIVERED', 'shipping');
+        $order->update(['payment_method' => 'cod']);
+
+        $this->actingAs($staff, 'sanctum')
+            ->patchJson("/api/v1/internal/orders/{$order->id}/status", ['status' => 'delivered'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'delivered')
+            ->assertJsonPath('data.payment_status', 'paid');
+
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'method' => 'cod',
+            'provider' => null,
+            'status' => 'succeeded',
+            'amount' => $order->grand_total,
+        ]);
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => 'delivered',
+            'payment_status' => 'paid',
+        ]);
+
+        $this->actingAs($staff, 'sanctum')
+            ->patchJson("/api/v1/internal/orders/{$order->id}/status", ['status' => 'delivered'])
+            ->assertStatus(409);
+        $this->assertDatabaseCount('payments', 1);
+
+        $manager = $this->createUserWithRole(RoleName::Manager, 'mg-cod-refund');
+        $this->actingAs($manager, 'sanctum')
+            ->postJson("/api/v1/internal/orders/{$order->id}/refund", [
+                'amount' => $order->grand_total,
+                'reason' => 'Hoàn tiền COD sau khi xác nhận đã thu.',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'succeeded');
+
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'provider' => null,
+            'status' => 'refunded',
+        ]);
+    }
+
+    public function test_delivering_stripe_order_does_not_create_cod_payment(): void
+    {
+        $staff = $this->createUserWithRole(RoleName::Staff, 'st-stripe-delivered');
+        $order = $this->createOrder('ORD-STRIPE-DELIVERED', 'shipping');
+        $order->update(['payment_method' => 'stripe']);
+
+        $this->actingAs($staff, 'sanctum')
+            ->patchJson("/api/v1/internal/orders/{$order->id}/status", ['status' => 'delivered'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'delivered')
+            ->assertJsonPath('data.payment_status', 'unpaid');
+
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_manager_approval_allows_staff_to_confirm_high_value_order(): void
     {
         config(['orders.special_approval_threshold' => 5000000]);

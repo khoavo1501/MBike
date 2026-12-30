@@ -156,16 +156,19 @@ class PaymentService
                     if (($session->payment_status ?? null) === 'paid') {
                         $this->markPaymentPaid($payment, $session, $event);
                     }
+
                     // Async methods can complete this session before payment settles.
                     return;
 
                 case 'checkout.session.async_payment_succeeded':
                     $this->markPaymentPaid($payment, $session, $event);
+
                     return;
 
                 case 'checkout.session.async_payment_failed':
                 case 'checkout.session.expired':
                     $this->markPaymentFailed($payment, $event);
+
                     return;
             }
         });

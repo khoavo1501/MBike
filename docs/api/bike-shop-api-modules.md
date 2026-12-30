@@ -237,7 +237,6 @@ Các API đọc đơn luôn truy vấn theo `user_id` của customer hiện tạ
 | PATCH | `/internal/orders/{id}/confirm` | Xác nhận đơn thường (trừ kho thật) | Staff |
 | PATCH | `/internal/orders/{id}/reject` | Từ chối đơn (kèm lý do, hoàn kho) | Staff |
 | PATCH | `/internal/orders/{id}/status` | Chuyển trạng thái: đóng gói, đang giao, đã giao, hoàn tất | Staff |
-| PATCH | `/internal/orders/{id}/mark-paid` | Xác nhận đã thu tiền (đơn COD) | Staff |
 | POST | `/internal/orders/{id}/escalate` | Leo thang lên Manager, kèm ghi chú | Staff |
 | POST | `/internal/orders/{id}/approve-special` | Duyệt/từ chối đơn đặc biệt (giá trị cao, hủy sau xác nhận) | Manager |
 | POST | `/internal/orders/{id}/refund` | Hoàn tiền toàn phần/một phần theo đơn | Manager |
@@ -246,6 +245,7 @@ Các API đọc đơn luôn truy vấn theo `user_id` của customer hiện tạ
 `POST /internal/orders/{id}/approve-special` nhận `{ "decision": "approved" | "rejected", "note": "..." }`.
 Ngưỡng mặc định là 5.000.000 VND, cấu hình qua `ORDER_SPECIAL_APPROVAL_THRESHOLD`.
 Đơn pending vượt ngưỡng phải có quyết định Manager mới nhất là `approved` trước khi Staff xác nhận.
+Với COD, khi Staff chuyển đơn từ `shipping` sang `delivered`, backend ghi nhận payment thủ công thành công và cập nhật `payment_status` thành `paid` trong cùng transaction; không cần endpoint `mark-paid` riêng. Đơn Stripe không bị thay đổi payment status bởi bước giao hàng.
 
 ### Duyệt yêu cầu hủy, trả hàng và hoàn tiền
 

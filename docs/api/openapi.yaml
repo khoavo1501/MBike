@@ -489,6 +489,7 @@ paths:
       tags: [Cart & Order]
       x-roles: [Staff, Manager, Admin]
       summary: '[Staff, Manager, Admin] Cập nhật trạng thái đơn hàng'
+      description: Khi đơn COD được chuyển từ shipping sang delivered, backend tự ghi nhận payment đã thu và chuyển payment_status thành paid. Đơn Stripe không đổi payment_status theo trạng thái giao hàng.
       security:
         - bearerAuth: []
       parameters:

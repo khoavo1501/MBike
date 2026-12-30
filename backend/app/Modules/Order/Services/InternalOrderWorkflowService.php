@@ -153,7 +153,17 @@ class InternalOrderWorkflowService
                 throw new OrderWorkflowException('The requested order status transition is not allowed.');
             }
 
-            $this->transitionStatus($order, $status, $actorId);
+            $attributes = [];
+            if (
+                $status === OrderStatus::Delivered->value
+                && $order->payment_method === 'cod'
+                && $order->payment_status === 'unpaid'
+            ) {
+                $this->recordCodPayment($order);
+                $attributes['payment_status'] = 'paid';
+            }
+
+            $this->transitionStatus($order, $status, $actorId, attributes: $attributes);
 
             return $this->freshOrder($order);
         });
@@ -228,6 +238,31 @@ class InternalOrderWorkflowService
         ) {
             throw new OrderWorkflowException('A manager must approve this high-value order before it can be confirmed.');
         }
+    }
+
+    private function recordCodPayment(Order $order): void
+    {
+        $paymentExists = DB::table('payments')
+            ->where('order_id', $order->id)
+            ->where('method', 'cod')
+            ->whereIn('status', ['succeeded', 'partially_refunded', 'refunded'])
+            ->exists();
+
+        if ($paymentExists) {
+            return;
+        }
+
+        DB::table('payments')->insert([
+            'order_id' => $order->id,
+            'method' => 'cod',
+            'provider' => null,
+            'amount' => $order->grand_total,
+            'currency' => 'VND',
+            'status' => 'succeeded',
+            'paid_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     /** @param array<string, mixed> $attributes */
