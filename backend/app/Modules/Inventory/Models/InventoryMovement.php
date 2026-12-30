@@ -10,6 +10,7 @@ class InventoryMovement extends Model
 {
     protected $fillable = [
         'inventory_id',
+        'inventory_document_id',
         'order_id',
         'actor_id',
         'type',
@@ -35,6 +36,11 @@ class InventoryMovement extends Model
     public function inventory(): BelongsTo
     {
         return $this->belongsTo(Inventory::class);
+    }
+
+    public function document(): BelongsTo
+    {
+        return $this->belongsTo(InventoryDocument::class, 'inventory_document_id');
     }
 
     public function actor(): BelongsTo

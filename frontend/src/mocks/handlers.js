@@ -3,6 +3,7 @@ import { mockInventoryStore } from '../features/inventory/mock/inventoryStore.js
 import { promoHandlers } from '../features/promo/mock/promoHandlers.js'
 import { catalogHandlers } from '../features/catalog/mock/catalogHandlers.js'
 import { orderHandlers } from '../features/operations/mock/orderHandlers.js'
+import { warehouseHandlers } from '../features/inventory/mock/warehouseHandlers.js'
 
 const staffAccounts = {
   ad001: { role: 'admin', full_name: 'Nguyễn Minh Anh', password: 'Admin123!' },
@@ -115,6 +116,7 @@ export const handlers = [
   }),
   ...catalogHandlers,
   ...orderHandlers,
+  ...warehouseHandlers,
   http.get(/\/inventory\/([^/]+)$/, ({ request }) => {
     const id = decodeURIComponent(new URL(request.url).pathname.split('/').at(-1)),
       stock = mockInventoryStore.getStock(id)

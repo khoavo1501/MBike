@@ -333,6 +333,8 @@ Các thao tác giữ hàng (reserve), trừ kho (commit), hoàn kho (release) do
 
 Hai endpoint xem kho yêu cầu đăng nhập nội bộ (`staff`, `manager`, `admin`). Danh sách tồn kho hỗ trợ `q` (tên sản phẩm hoặc SKU), `brand_id`, `category_id`, `per_page` (mặc định 20, tối đa 100). Danh sách sắp hết hàng hỗ trợ cùng bộ lọc và `threshold` (mặc định 5), so sánh trên số lượng khả dụng `on_hand - reserved`. Cả hai trả về paginator với thông tin sản phẩm, biến thể, `on_hand`, `reserved` và `available`.
 
+**Contract chứng từ kho:** `GET /internal/inventory/documents` nhận bộ lọc tùy chọn `type` (`receipt`, `issue`, `adjustment`), `status` (`completed`, `pending_approval`, `approved`, `rejected`) và `per_page`; endpoint chi tiết trả thông tin người tạo/người duyệt cùng các dòng hàng. Phiếu nhập/xuất nhận `{reason, items: [{variant_id, quantity}]}` và hoàn tất ngay; phiếu xuất không được làm số lượng khả dụng thấp hơn lượng đã giữ. Yêu cầu điều chỉnh nhận `{reason, items: [{variant_id, delta}]}` với `delta` khác 0 và tạo trạng thái `pending_approval`; tồn kho chỉ đổi khi Manager duyệt bằng `{decision: "approve" | "reject", review_note?}`. Phiếu nhập/xuất ghi movement ngay; duyệt điều chỉnh mới ghi movement và cập nhật tồn. Lịch sử tra tại `/internal/inventory/{variantId}/movements`.
+
 ---
 
 ## 8. Review, Khiếu nại & Báo cáo

@@ -38,6 +38,121 @@ components:
       bearerFormat: Sanctum
 
   schemas:
+    InventoryDocumentItemInput:
+      type: object
+      required: [variant_id]
+      properties:
+        variant_id:
+          type: integer
+          minimum: 1
+        quantity:
+          type: integer
+          minimum: 1
+          description: Required for receipt and issue documents.
+        delta:
+          type: integer
+          description: Required for adjustment documents; non-zero, negative decreases stock and positive increases it.
+    InventoryDocumentCreateRequest:
+      type: object
+      required: [reason, items]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/InventoryDocumentItemInput'
+    InventoryDocumentReviewRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        review_note:
+          type: string
+          nullable: true
+          maxLength: 1000
+    InventoryAdjustmentItemInput:
+      type: object
+      required: [variant_id, delta]
+      properties:
+        variant_id:
+          type: integer
+          minimum: 1
+        delta:
+          type: integer
+          minimum: -2147483648
+          maximum: 2147483647
+          description: Must not be zero; negative decreases stock and positive increases it.
+    InventoryAdjustmentCreateRequest:
+      type: object
+      required: [reason, items]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/InventoryAdjustmentItemInput'
+    InventoryDocumentItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        inventory_id:
+          type: integer
+        variant_id:
+          type: integer
+        sku:
+          type: string
+        quantity:
+          type: integer
+          nullable: true
+        delta:
+          type: integer
+          nullable: true
+    InventoryDocument:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        type:
+          type: string
+          enum: [receipt, issue, adjustment]
+        status:
+          type: string
+          enum: [completed, pending_approval, approved, rejected]
+        reason:
+          type: string
+        created_by:
+          type: integer
+          nullable: true
+        reviewed_by:
+          type: integer
+          nullable: true
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
+        review_note:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryDocumentItem'
+        created_at:
+          type: string
+          format: date-time
     ErrorResponse:
       type: object
       properties:
@@ -710,6 +825,222 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /internal/inventory/{variantId}/movements:
+    get:
+      tags: [Statistics & Export]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Stock movement history for a variant'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: variantId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Paginated movement history, including the related warehouse document when present.
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Internal portal access denied
+        '404':
+          description: Variant not found
+
+  /internal/inventory/documents:
+    get:
+      tags: [Statistics & Export]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] List warehouse documents'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: type
+          schema:
+            type: string
+            enum: [receipt, issue, adjustment]
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [completed, pending_approval, approved, rejected]
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Paginated warehouse documents.
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Internal portal access denied
+
+  /internal/inventory/documents/{documentId}:
+    get:
+      tags: [Statistics & Export]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Get warehouse document details'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: documentId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Warehouse document and its item rows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryDocument'
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Internal portal access denied
+        '404':
+          description: Document not found
+
+  /internal/inventory/receipts:
+    post:
+      tags: [Statistics & Export]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Create a stock receipt'
+      description: Creates a completed document; stock increment and movement recording are atomic.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryDocumentCreateRequest'
+      responses:
+        '201':
+          description: Receipt created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryDocument'
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Internal portal access denied
+        '422':
+          description: Invalid receipt data
+
+  /internal/inventory/issues:
+    post:
+      tags: [Statistics & Export]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Create a stock issue'
+      description: Only available stock can be issued; stock decrement and movement recording are atomic.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryDocumentCreateRequest'
+      responses:
+        '201':
+          description: Issue created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryDocument'
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Internal portal access denied
+        '409':
+          description: Available stock is insufficient
+        '422':
+          description: Invalid issue data
+
+  /internal/inventory/adjustments:
+    post:
+      tags: [Statistics & Export]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Create a stock adjustment request'
+      description: Creates a pending_approval document; stock changes only after Manager approval.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryAdjustmentCreateRequest'
+      responses:
+        '201':
+          description: Adjustment request created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryDocument'
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Internal portal access denied
+        '422':
+          description: Invalid adjustment data
+
+  /internal/inventory/adjustments/{documentId}/approve:
+    patch:
+      tags: [Statistics & Export]
+      x-roles: [Manager]
+      summary: '[Manager] Approve or reject a stock adjustment request'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: documentId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryDocumentReviewRequest'
+      responses:
+        '200':
+          description: Adjustment request reviewed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryDocument'
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Manager role required
+        '404':
+          description: Adjustment request not found
+        '409':
+          description: Adjustment request is no longer pending
+        '422':
+          description: Invalid decision or review note
 
   /internal/staff-accounts:
     get:
