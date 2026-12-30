@@ -22,6 +22,16 @@ export const catalogAdminRepository = {
     const url = path('products', id) + '/images'
     return dataOf(imageId == null ? await client.post(url, payload) : await client.put(url + '/' + imageId, payload))
   },
+  async uploadImage(id, file, metadata, imageId = null) {
+    const form = new FormData()
+    form.append('image', file)
+    if ('variant_id' in metadata) form.append('variant_id', metadata.variant_id ? String(metadata.variant_id) : '')
+    form.append('is_primary', metadata.is_primary ? '1' : '0')
+    form.append('sort_order', String(metadata.sort_order ?? 0))
+    if (imageId != null) form.append('_method', 'PUT')
+    const url = path('products', id) + '/images' + (imageId == null ? '' : '/' + imageId)
+    return dataOf(await client.post(url, form, { timeout: 60000 }))
+  },
   async deleteImage(id, imageId) { return dataOf(await client.delete(path('products', id) + '/images/' + imageId)) },
   async list(resource) { return dataOf(await client.get(path(resource))) },
   async save(resource, id, payload) {

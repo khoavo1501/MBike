@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { catalogAdminRepository as api } from '../../../services/api/catalogAdminRepository.js'
 import { errorMessage, variantPayload } from '../catalogForms.js'
+import { ImageReplacementPicker } from './ProductImagePicker.jsx'
 
 const emptyVariant = { sku: '', frame_size: '', color: '', price: '', sale_price: '', is_active: true }
 const emptyImage = { url: '', variant_id: '', is_primary: false, sort_order: 0 }
@@ -15,8 +16,10 @@ export default function ProductRelationsEditor({ product, kind, refresh }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [file, setFile] = useState(null)
   const field = (key, value) => setForm((old) => ({ ...old, [key]: value }))
   function edit(item = null) {
+    setFile(null)
     setEditing(item?.id ?? null)
     setForm(item ? { ...empty, ...Object.fromEntries(Object.keys(empty).map((key) => [key, item[key] ?? ''])) } : { ...empty })
     setError(''); setNotice(''); setOpen(true)
@@ -31,6 +34,9 @@ export default function ProductRelationsEditor({ product, kind, refresh }) {
         is_primary: Boolean(form.is_primary), sort_order: Number(form.sort_order),
       }
       if (variant) await api.saveVariant(product.id, editing, payload)
+      else if (file) await api.uploadImage(product.id, file, {
+        variant_id: payload.variant_id, is_primary: payload.is_primary, sort_order: payload.sort_order,
+      }, editing)
       else await api.saveImage(product.id, editing, payload)
       saved = true
       setOpen(false); setNotice('Đã lưu.')
@@ -72,7 +78,8 @@ export default function ProductRelationsEditor({ product, kind, refresh }) {
     {open && <form onSubmit={save} className="mt-4 grid gap-3 rounded-xl bg-muted/40 p-4 sm:grid-cols-2">
       {(variant ? ['sku', 'frame_size', 'color', 'price', 'sale_price'] : ['url', 'sort_order']).map((key) =>
         <label key={key} className="text-sm font-medium">{labels[key]}
-          <input required={['sku', 'price', 'url', 'sort_order'].includes(key)}
+          <input required={['sku', 'price', 'sort_order'].includes(key) || (key === 'url' && !file)}
+            disabled={key === 'url' && Boolean(file)}
             type={key === 'url' ? 'url' : ['price', 'sale_price', 'sort_order'].includes(key) ? 'number' : 'text'}
             min={['price', 'sale_price', 'sort_order'].includes(key) ? 0 : undefined}
             value={form[key]} onChange={(e) => field(key, e.target.value)}
@@ -80,6 +87,7 @@ export default function ProductRelationsEditor({ product, kind, refresh }) {
         </label>)}
       {variant ? <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_active}
         onChange={(e) => field('is_active', e.target.checked)} /> Đang hoạt động</label> : <>
+        <ImageReplacementPicker onChange={setFile} />
         <label className="text-sm">Biến thể
           <select value={form.variant_id} onChange={(e) => field('variant_id', e.target.value)} className="mt-1 w-full rounded-lg border bg-white p-2">
             <option value="">Ảnh chung</option>
@@ -88,7 +96,7 @@ export default function ProductRelationsEditor({ product, kind, refresh }) {
         </label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_primary}
           onChange={(e) => field('is_primary', e.target.checked)} /> Ảnh chính</label>
-        {form.url && <img src={form.url} alt="Xem trước" className="h-20 w-28 rounded object-contain" />}
+        {form.url && !file && <img src={form.url} alt="Xem trước" className="h-20 w-28 rounded object-contain" />}
       </>}
       <div className="flex gap-3 sm:col-span-2">
         <button disabled={busy} className="rounded-lg bg-primary px-4 py-2 text-white">Lưu</button>
