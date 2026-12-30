@@ -4,6 +4,7 @@ import { ArrowLeft, Minus, Plus, ShoppingBag, Star } from 'lucide-react'
 import ProductGallery from '../components/storefront/ProductGallery.jsx'
 import RelatedProducts from '../components/storefront/RelatedProducts.jsx'
 import VariantSelector from '../components/storefront/VariantSelector.jsx'
+import ProductReviewsSection from '../features/review/components/ProductReviewsSection.jsx'
 import { catalogService } from '../services/repositories.js'
 import { mockRepository } from '../services/mock/repository.js'
 
@@ -106,6 +107,7 @@ function ProductContent({ product }) {
         </div>)}
       </dl> : <p className="mt-3 text-sm text-muted-foreground">Chưa có thông số kỹ thuật.</p>}
     </section>
+    <ProductReviewsSection productId={product.id} />
     <RelatedProducts productId={product.id} />
   </main>
 }
