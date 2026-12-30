@@ -10,7 +10,7 @@ export default function CompareBar() {
   const clear = useCompareStore((state) => state.clear)
   if (!items.length || pathname === '/compare') return null
 
-  return <aside aria-label="Sản phẩm đã chọn so sánh" className="fixed bottom-4 left-1/2 z-30 w-[min(92%,48rem)] -translate-x-1/2 rounded-2xl border bg-card p-3 shadow-xl">
+  return <aside aria-label="Sản phẩm đã chọn so sánh" className="fixed bottom-20 left-1/2 z-30 w-[min(92%,48rem)] -translate-x-1/2 rounded-2xl border bg-card p-3 shadow-xl lg:bottom-4 lg:w-[min(calc(100%_-_10rem),48rem)]">
     <div className="flex flex-wrap items-center gap-3">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">So sánh sản phẩm ({items.length}/{COMPARE_LIMIT})</p>
