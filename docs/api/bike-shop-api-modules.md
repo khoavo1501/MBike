@@ -408,7 +408,8 @@ Trạng thái: `Mới → Đã nhận → Đang xử lý → Đã giải quyết
 | POST | `/chat/sessions` | Tạo phiên chat (`data.id`, `data.status`, `data.token` cho khách) | Public |
 | POST | `/chat/sessions/{id}/messages` | Gửi tin `{ "content": "..." }`; server truy xuất RAG (top-k từ pgvector), gọi AI API, trả `user_message` + `reply` kèm `sources`, `is_unanswered` (chưa stream) | Public (token phiên hoặc Bearer chủ phiên) |
 | GET | `/chat/sessions/{id}/messages` | Lịch sử phiên (sắp theo thời gian) | Public (token phiên hoặc Bearer chủ phiên) |
-| POST | `/chat/sessions/{id}/handoff` | Chuyển sang nhân viên khi bot không trả lời được (P3) | User |
+| POST | `/chat/sessions/{id}/handoff` | Chuyển sang nhân viên khi bot không trả lời được (`reason` tùy chọn) | Public (token phiên hoặc Bearer chủ phiên) |
+| POST | `/chat/messages/{id}/feedback` | Đánh giá câu trả lời của bot: `{ "feedback": "helpful" \| "unhelpful" }` | Public (token phiên hoặc Bearer chủ phiên) |
 
 **Đã triển khai ở P2 (27/12):**
 
@@ -418,28 +419,50 @@ Trạng thái: `Mới → Đã nhận → Đang xử lý → Đã giải quyết
 - Giới hạn tốc độ: tạo phiên 20/phút, gửi tin 30/phút, đọc lịch sử 60/phút.
 - Trang test FE: `/chat-test` (gọi API thật, hiển thị nguồn truy xuất và điểm cosine); widget chatbot ở Storefront dùng cùng API.
 
+**Đã triển khai ở P3 (29/12):**
+
+- Handoff: `POST /chat/sessions/{id}/handoff` (owner check như gửi tin nhắn, throttle 20/phút, body tùy chọn `{ "reason": "..." }` tối đa 255 ký tự). Chỉ cho phép khi phiên đang `bot`; phiên `closed`/đã handoff trả `422` (`errors.session`). Thành công trả `200` kèm `data.status=waiting_staff`, `handoff_reason`, `handoff_at`. Resource phiên bổ sung `user_id`, `assigned_staff_id`, `handoff_reason`, `handoff_at`, `closed_at` (và `messages`/`messages_count` khi được nạp).
+- Feedback: `POST /chat/messages/{id}/feedback` (owner check, throttle 30/phút). Chỉ đánh giá được tin `sender_type=bot` (khác trả `422` `errors.message`); lưu `chat_messages.feedback` (`helpful`/`unhelpful`) và trả message resource.
+- `is_unanswered` do RAG tự đặt khi fallback/không có chunk; câu trả lời bị đánh giá `unhelpful` cũng được xếp vào danh sách chưa trả lời ở mục 10.3.
+
 ### 10.2. Chat với nhân viên
 
-Tin nhắn realtime dùng WebSocket (Laravel Reverb hoặc Pusher). Các endpoint dưới đây phục vụ thao tác và lịch sử.
+Tin nhắn realtime dùng WebSocket (Laravel Reverb hoặc Pusher). Các endpoint dưới đây phục vụ thao tác và lịch sử. Tất cả yêu cầu Bearer Sanctum của tài khoản nội bộ (`internal`); Staff chỉ dùng được queue/accept/messages/close, Manager/Admin dùng được tất cả.
 
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
-| GET | `/internal/chat/queue` | Hàng chờ phiên cần nhân viên | Staff |
-| POST | `/internal/chat/sessions/{id}/accept` | Nhận phiên chat | Staff |
-| POST | `/internal/chat/sessions/{id}/messages` | Gửi tin cho khách | Staff |
-| POST | `/internal/chat/sessions/{id}/close` | Kết thúc phiên | Staff |
-| GET | `/internal/chat/logs` | Lịch sử hội thoại (bot và nhân viên) | Manager |
+| GET | `/internal/chat/queue` | Hàng chờ phiên cần nhân viên (`status=waiting_staff`, sớm nhất trước, kèm `messages`) | Staff, Manager, Admin |
+| POST | `/internal/chat/sessions/{id}/accept` | Nhận phiên chat (chỉ phiên `waiting_staff`) | Staff, Manager, Admin |
+| POST | `/internal/chat/sessions/{id}/messages` | Gửi tin cho khách (`sender_type=staff`) | Staff, Manager, Admin |
+| POST | `/internal/chat/sessions/{id}/close` | Kết thúc phiên (`status=closed`, `closed_at`) | Staff, Manager, Admin |
+| GET | `/internal/chat/logs` | Lịch sử hội thoại (bot và nhân viên) kèm `messages`, lọc `status` | Manager, Admin |
+
+**Đã triển khai ở P3 (29/12):**
+
+- `queue`: phân trang (`per_page` mặc định 20, tối đa 100), nạp toàn bộ `messages` của từng phiên để Staff đọc trước khi nhận.
+- `accept`: khóa dòng (`lockForUpdate`), chỉ chuyển `waiting_staff` → `with_staff`, gán `assigned_staff_id` = người nhận; trạng thái khác trả `409`.
+- `messages`: phiên phải đang `with_staff` (chưa nhận/đã đóng trả `409`); chỉ nhân viên được gán hoặc Manager/Admin được gửi (người khác `403`); nội dung 1–2000 ký tự; trả `201` message `sender_type=staff`.
+- `close`: chỉ áp dụng phiên `waiting_staff`/`with_staff` (phiên `bot`/đã đóng trả `409`); phiên đã gán cho nhân viên khác thì `403` (Manager/Admin đóng được); set `closed_at`.
+- `logs`: lọc `?status=bot|waiting_staff|with_staff|closed`, phân trang, phiên mới nhất trước, kèm `messages` sắp theo thời gian.
 
 ### 10.3. Kho tri thức (Manager)
 
+Yêu cầu Bearer Sanctum + `internal` + `role:manager|admin` (Staff bị `403`).
+
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
-| GET | `/internal/knowledge/documents` | Danh sách tài liệu tri thức (FAQ, chính sách, mô tả) | Manager |
-| POST | `/internal/knowledge/documents` | Thêm tài liệu | Manager |
-| PUT | `/internal/knowledge/documents/{id}` | Sửa tài liệu | Manager |
-| DELETE | `/internal/knowledge/documents/{id}` | Xóa tài liệu | Manager |
-| POST | `/internal/knowledge/reindex` | Tạo lại embedding (toàn bộ hoặc một tài liệu) | Manager |
-| GET | `/internal/knowledge/unanswered` | Câu hỏi bot không trả lời được hoặc bị đánh giá sai | Manager |
+| GET | `/internal/knowledge/documents` | Danh sách tài liệu tri thức (FAQ, chính sách, mô tả) | Manager, Admin |
+| POST | `/internal/knowledge/documents` | Thêm tài liệu | Manager, Admin |
+| PUT | `/internal/knowledge/documents/{id}` | Sửa tài liệu | Manager, Admin |
+| DELETE | `/internal/knowledge/documents/{id}` | Xóa tài liệu | Manager, Admin |
+| POST | `/internal/knowledge/reindex` | Tạo lại embedding (toàn bộ hoặc một tài liệu) | Manager, Admin |
+| GET | `/internal/knowledge/unanswered` | Câu hỏi bot không trả lời được hoặc bị đánh giá sai | Manager, Admin |
+
+**Đã triển khai ở P3 (29/12):**
+
+- CRUD (`documents`): validate `title` (bắt buộc, ≤255), `source_type` (`product|faq|policy|manual`), `product_id` (bắt buộc khi `source_type=product`, phải tồn tại trong `products`), `content` (bắt buộc), `status` (`active|archived`, mặc định `active`); lưu `created_by`/`updated_by`. Danh sách lọc `?source_type=&status=&q=` (tìm trong title/content), phân trang (`per_page` ≤100), kèm `chunks_count`. PUT thay toàn bộ tài liệu; đổi sang nguồn khác `product` sẽ xóa `product_id`. DELETE xóa cứng tài liệu, chunk bị xóa theo nhờ FK cascade. **Không tự động embedding khi lưu** — gọi `reindex` riêng để tránh phụ thuộc `AI_API_KEY` lúc CRUD.
+- Reindex: body tùy chọn `{ "document_id": 1, "source_type": "faq", "force": true }` (`force` mặc định `true`). Chỉ tài liệu `active` (tài liệu archived hoặc `document_id` không tồn tại trả `422`). Trả `data` gồm `documents_matched`, `documents_indexed`, `documents_skipped`, `chunks_created`, `chunks_embedded`. Nếu AI lỗi/thiếu key trả `502` kèm `message`, không ghi chunk dở dang (transaction trong `ChunkIndexer`).
+- Unanswered: trả các tin `sender_type=bot` có `is_unanswered=true` hoặc `feedback=unhelpful`, mới nhất trước, phân trang, lọc `?feedback=unhelpful|helpful`; mỗi item gồm `id`, `session_id`, `question` (câu hỏi user gần nhất trước tin bot), `content`, `sources`, `feedback`, `is_unanswered`, `created_at`.
 
 **Pipeline RAG (job nội bộ):** đồng bộ dữ liệu sản phẩm và tài liệu tri thức → chia đoạn (chunking) → tạo embedding → lưu `knowledge_chunks` (pgvector) → khi có câu hỏi: embedding câu hỏi → truy xuất top-k → ghép ngữ cảnh → gọi AI API.
 

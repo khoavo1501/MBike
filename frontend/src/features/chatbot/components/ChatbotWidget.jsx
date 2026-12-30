@@ -35,6 +35,7 @@ export default function ChatbotWidget(){
     try{
       const {reply}=await chatbotService.sendMessage({message:text})
       if(conversation!==conversationRef.current)return
+      if(!reply)return
       setMessages((current)=>[...current,{id:reply.id?`srv-${reply.id}`:crypto.randomUUID(),role:'assistant',text:reply.text,sources:reply.sources,unanswered:reply.unanswered,time:reply.time||stamp()}])
     }catch(error){
       if(conversation!==conversationRef.current)return

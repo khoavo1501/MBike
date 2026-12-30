@@ -160,9 +160,11 @@ docker compose exec backend php artisan migrate:fresh --seed
 
 ### P3 — Thanh toán, Kho, Coupon (28–31/12)
 
-- Handoff: `POST /chat/sessions/{id}/handoff`, hàng chờ, nhận/đóng phiên (`/internal/chat/queue`, `/accept`, `/messages`, `/close`).
-- Feedback hữu ích/không hữu ích, đánh dấu `is_unanswered`.
-- CRUD kho tri thức + `POST /internal/knowledge/reindex` (BE).
+- [x] Handoff: `POST /chat/sessions/{id}/handoff` (chủ phiên/khách có token, chỉ phiên `bot`), hàng chờ `GET /internal/chat/queue`, nhận/đóng phiên (`/accept`, `/close`), nhân viên gửi tin (`/messages`), Manager xem lịch sử (`/internal/chat/logs`) — nhánh `feature/chat-handoff-knowledge`.
+- [x] Feedback hữu ích/không hữu ích: `POST /chat/messages/{id}/feedback` (chỉ tin bot); đánh dấu `is_unanswered` tự động trong RAG (fallback/không có chunk).
+- [x] CRUD kho tri thức (`/internal/knowledge/documents`) + `POST /internal/knowledge/reindex` (toàn bộ/theo `source_type`/một tài liệu, `force` mặc định `true`) + `GET /internal/knowledge/unanswered` (`is_unanswered` hoặc `feedback=unhelpful`, kèm câu hỏi user gần nhất).
+- Kết quả kiểm chứng (29/12): `php artisan test` 153 passed, 2 skipped (1211 assertions), gồm `ChatHandoffFeedbackTest` (5 test) và `KnowledgeAdminTest` (3 test) dùng `Http::fake` cho embedding + test RBAC/409/422/502; `pint --test` pass 322 files; `yaml-lint docs/api/openapi.yaml` pass; FE `npm run lint` 0 lỗi (51 warning có sẵn), `npm run build` pass. Cập nhật `docs/api/bike-shop-api-modules.md` mục 10.1–10.3 và `docs/api/openapi.yaml`.
+- Chưa làm (để P4 theo kế hoạch): UI chat console Staff (hàng chờ/nhận/đóng/gửi tin), UI quản lý kho tri thức (CRUD/reindex/unanswered), WebSocket realtime; hiện các API trên trả dữ liệu đồng bộ qua HTTP.
 
 ### P4 — POS, Hỗ trợ, Chatbot hoàn chỉnh (1–3/1, tag `v0.2.0`)
 
