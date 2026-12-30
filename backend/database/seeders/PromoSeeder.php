@@ -31,7 +31,7 @@ class PromoSeeder extends Seeder
         ];
 
         foreach ($banners as $banner) {
-            Banner::query()->firstOrCreate(
+            Banner::query()->updateOrCreate(
                 ['title' => $banner['title'], 'position' => $banner['position']],
                 $banner
             );
@@ -65,7 +65,7 @@ class PromoSeeder extends Seeder
         ];
 
         foreach ($pages as $page) {
-            Page::query()->firstOrCreate(
+            Page::query()->updateOrCreate(
                 ['slug' => $page['slug']],
                 $page
             );
@@ -101,7 +101,7 @@ class PromoSeeder extends Seeder
         ];
 
         foreach ($coupons as $coupon) {
-            Coupon::query()->firstOrCreate(
+            Coupon::query()->updateOrCreate(
                 ['code' => $coupon['code']],
                 $coupon
             );
