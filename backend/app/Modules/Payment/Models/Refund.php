@@ -19,11 +19,14 @@ class Refund extends Model
         'amount',
         'reason',
         'status',
+        'error_message',
         'provider_ref',
         'requested_by',
         'approved_by',
         'created_at',
         'processed_at',
+        'first_attempt_at',
+        'stripe_metadata_enabled',
     ];
 
     protected function casts(): array
@@ -32,6 +35,8 @@ class Refund extends Model
             'amount' => 'integer',
             'created_at' => 'datetime',
             'processed_at' => 'datetime',
+            'first_attempt_at' => 'datetime',
+            'stripe_metadata_enabled' => 'boolean',
         ];
     }
 

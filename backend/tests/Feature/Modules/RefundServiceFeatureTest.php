@@ -5,6 +5,7 @@ namespace Tests\Feature\Modules;
 use App\Models\User;
 use App\Modules\Account\Enums\RoleName;
 use App\Modules\Order\Models\Order;
+use App\Modules\Payment\Services\RefundGatewayException;
 use App\Modules\Payment\Services\RefundService;
 use App\Modules\Payment\Services\StripeRefundGateway;
 use Illuminate\Support\Facades\DB;
@@ -121,14 +122,18 @@ class RefundServiceFeatureTest extends CartModuleTestCase
         try {
             app(RefundService::class)->refundPayment($paymentId, $manager->id, 500, 'Stripe rejected it.');
             $this->fail('Expected Stripe to reject the refund.');
-        } catch (InvalidRequestException) {
-            // The service should persist the rejection before returning the Stripe error.
+        } catch (RefundGatewayException $exception) {
+            $this->assertSame(422, $exception->statusCode());
         }
 
         $this->assertDatabaseHas('refunds', [
             'payment_id' => $paymentId,
             'amount' => 500,
             'status' => 'failed',
+        ]);
+        $this->assertDatabaseHas('refunds', [
+            'payment_id' => $paymentId,
+            'error_message' => 'Refund rejected',
         ]);
         $this->assertDatabaseHas('payments', [
             'id' => $paymentId,
@@ -138,6 +143,50 @@ class RefundServiceFeatureTest extends CartModuleTestCase
             'id' => $order->id,
             'payment_status' => 'paid',
         ]);
+    }
+
+    public function test_manager_receives_localized_422_json_when_stripe_rejects_refund(): void
+    {
+        $manager = User::factory()->create(['email' => 'stripe-refund-http-manager@example.com']);
+        $manager->assignRole(RoleName::Manager->value);
+        $customer = User::factory()->create(['email' => 'stripe-refund-http-customer@example.com']);
+        $customer->assignRole(RoleName::Customer->value);
+        [, $paymentId] = $this->createPaidStripeOrder($customer, 1000);
+        $gateway = Mockery::mock(StripeRefundGateway::class);
+        $gateway->shouldReceive('createRefund')
+            ->once()
+            ->andThrow(InvalidRequestException::factory('Refund rejected', 400));
+        $this->app->instance(StripeRefundGateway::class, $gateway);
+
+        $this->withToken($manager->createToken('refund-http-test')->plainTextToken)
+            ->postJson("/api/v1/internal/payments/{$paymentId}/refund", [
+                'amount' => 500,
+                'reason' => 'Hoàn tiền bị Stripe từ chối.',
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['message']);
+    }
+
+    public function test_manager_receives_502_json_when_stripe_result_is_uncertain(): void
+    {
+        $manager = User::factory()->create(['email' => 'stripe-refund-http-uncertain-manager@example.com']);
+        $manager->assignRole(RoleName::Manager->value);
+        $customer = User::factory()->create(['email' => 'stripe-refund-http-uncertain-customer@example.com']);
+        $customer->assignRole(RoleName::Customer->value);
+        [, $paymentId] = $this->createPaidStripeOrder($customer, 1000);
+        $gateway = Mockery::mock(StripeRefundGateway::class);
+        $gateway->shouldReceive('createRefund')
+            ->once()
+            ->andThrow(ApiConnectionException::factory('Network timeout.'));
+        $this->app->instance(StripeRefundGateway::class, $gateway);
+
+        $this->withToken($manager->createToken('refund-http-uncertain-test')->plainTextToken)
+            ->postJson("/api/v1/internal/payments/{$paymentId}/refund", [
+                'amount' => 500,
+                'reason' => 'Chưa xác định được kết quả Stripe.',
+            ])
+            ->assertStatus(502)
+            ->assertJsonStructure(['message']);
     }
 
     public function test_network_failure_retries_same_refund_with_same_idempotency_key(): void
@@ -178,9 +227,16 @@ class RefundServiceFeatureTest extends CartModuleTestCase
         try {
             $refunds->refundPayment($paymentId, $manager->id, 400, 'Partial refund.');
             $this->fail('Expected the first Stripe call to time out.');
-        } catch (ApiConnectionException) {
+        } catch (RefundGatewayException $exception) {
+            $this->assertSame(502, $exception->statusCode());
             // The uncertain refund stays in processing so retry will reuse its idempotency key.
         }
+
+        $this->assertDatabaseHas('refunds', [
+            'payment_id' => $paymentId,
+            'status' => 'processing',
+            'error_message' => 'Network timeout.',
+        ]);
 
         $refunds->refundPayment($paymentId, $manager->id, 400, 'Retry after timeout.');
 
@@ -201,6 +257,133 @@ class RefundServiceFeatureTest extends CartModuleTestCase
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
             'payment_status' => 'paid',
+        ]);
+    }
+
+    public function test_requires_action_is_normalized_to_processing(): void
+    {
+        $manager = User::factory()->create(['email' => 'stripe-refund-action-manager@example.com']);
+        $manager->assignRole(RoleName::Manager->value);
+        $customer = User::factory()->create(['email' => 'stripe-refund-action-customer@example.com']);
+        $customer->assignRole(RoleName::Customer->value);
+        [, $paymentId] = $this->createPaidStripeOrder($customer, 1000);
+        $stripeRefund = StripeObject::constructFrom([
+            'id' => 're_requires_action',
+            'status' => 'requires_action',
+            'amount' => 500,
+        ]);
+
+        $gateway = Mockery::mock(StripeRefundGateway::class);
+        $gateway->shouldReceive('createRefund')->once()->andReturn($stripeRefund);
+        $this->app->instance(StripeRefundGateway::class, $gateway);
+
+        $result = app(RefundService::class)->refundPayment($paymentId, $manager->id, 500, 'Needs review.');
+
+        $this->assertSame('processing', $result['status']);
+        $this->assertDatabaseHas('refunds', [
+            'payment_id' => $paymentId,
+            'provider_ref' => 're_requires_action',
+            'status' => 'processing',
+            'processed_at' => null,
+        ]);
+    }
+
+    public function test_refund_webhook_requires_action_stays_processing(): void
+    {
+        $manager = User::factory()->create(['email' => 'stripe-refund-webhook-action-manager@example.com']);
+        $manager->assignRole(RoleName::Manager->value);
+        $customer = User::factory()->create(['email' => 'stripe-refund-webhook-action-customer@example.com']);
+        $customer->assignRole(RoleName::Customer->value);
+        [$order, $paymentId] = $this->createPaidStripeOrder($customer, 1000);
+        $refundId = $this->createStripeRefund($order, $paymentId, 400, 're_webhook_action');
+
+        app(RefundService::class)->handleWebhook('re_webhook_action', 'requires_action');
+
+        $this->assertDatabaseHas('refunds', [
+            'id' => $refundId,
+            'status' => 'processing',
+            'processed_at' => null,
+        ]);
+    }
+
+    public function test_retry_older_than_24_hours_checks_stripe_before_creating_again(): void
+    {
+        $manager = User::factory()->create(['email' => 'stripe-refund-old-retry-manager@example.com']);
+        $manager->assignRole(RoleName::Manager->value);
+        $customer = User::factory()->create(['email' => 'stripe-refund-old-retry-customer@example.com']);
+        $customer->assignRole(RoleName::Customer->value);
+        [$order, $paymentId] = $this->createPaidStripeOrder($customer, 1000);
+        $refundId = (int) DB::table('refunds')->insertGetId([
+            'payment_id' => $paymentId,
+            'order_id' => $order->id,
+            'amount' => 400,
+            'reason' => 'Retry safely.',
+            'status' => 'processing',
+            'requested_by' => $manager->id,
+            'created_at' => now()->subDay(),
+            'first_attempt_at' => now()->subHours(25),
+            'stripe_metadata_enabled' => true,
+        ]);
+        $stripeRefund = StripeObject::constructFrom([
+            'id' => 're_found_after_delay',
+            'status' => 'succeeded',
+            'amount' => 400,
+        ]);
+
+        $gateway = Mockery::mock(StripeRefundGateway::class);
+        $gateway->shouldReceive('findRefund')
+            ->once()
+            ->with('pi_stripe_test', $refundId)
+            ->andReturn($stripeRefund);
+        $gateway->shouldNotReceive('createRefund');
+        $this->app->instance(StripeRefundGateway::class, $gateway);
+
+        $result = app(RefundService::class)->refundPayment($paymentId, $manager->id, 400, 'Retry safely.');
+
+        $this->assertSame('succeeded', $result['status']);
+        $this->assertDatabaseCount('refunds', 1);
+        $this->assertDatabaseHas('refunds', [
+            'id' => $refundId,
+            'provider_ref' => 're_found_after_delay',
+            'status' => 'succeeded',
+        ]);
+    }
+
+    public function test_legacy_uncertain_refund_is_not_resent_without_metadata_match(): void
+    {
+        $manager = User::factory()->create(['email' => 'stripe-refund-legacy-manager@example.com']);
+        $manager->assignRole(RoleName::Manager->value);
+        $customer = User::factory()->create(['email' => 'stripe-refund-legacy-customer@example.com']);
+        $customer->assignRole(RoleName::Customer->value);
+        [$order, $paymentId] = $this->createPaidStripeOrder($customer, 1000);
+        DB::table('refunds')->insert([
+            'payment_id' => $paymentId,
+            'order_id' => $order->id,
+            'amount' => 400,
+            'reason' => 'Legacy uncertain refund.',
+            'status' => 'processing',
+            'requested_by' => $manager->id,
+            'created_at' => now()->subDay(),
+            'first_attempt_at' => now()->subHours(25),
+            'stripe_metadata_enabled' => false,
+        ]);
+        $gateway = Mockery::mock(StripeRefundGateway::class);
+        $gateway->shouldReceive('findRefund')->once()->andReturnNull();
+        $gateway->shouldNotReceive('createRefund');
+        $this->app->instance(StripeRefundGateway::class, $gateway);
+
+        try {
+            app(RefundService::class)->refundPayment($paymentId, $manager->id, 400, 'Legacy retry.');
+            $this->fail('Expected legacy refund reconciliation to be required.');
+        } catch (RefundGatewayException $exception) {
+            $this->assertSame(502, $exception->statusCode());
+            $this->assertStringContainsString('kiểm tra giao dịch', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('refunds', [
+            'payment_id' => $paymentId,
+            'status' => 'processing',
+            'stripe_metadata_enabled' => false,
         ]);
     }
 

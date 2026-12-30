@@ -5,8 +5,10 @@ namespace App\Modules\Payment\Services;
 use App\Modules\Order\Models\Order;
 use App\Modules\Payment\Models\Refund;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Stripe\Exception\ApiConnectionException;
 use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\IdempotencyException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Throwable;
 
@@ -83,7 +85,7 @@ class RefundService
                 $paymentId = DB::table('payments')->insertGetId([
                     'order_id' => $order->id,
                     'method' => 'cod',
-                    'provider' => 'manual',
+                    'provider' => null,
                     'amount' => $order->grand_total,
                     'currency' => 'VND',
                     'status' => 'succeeded',
@@ -172,28 +174,82 @@ class RefundService
             throw $exception;
         }
 
+        $checkingOldAttempt = false;
         try {
+            if (
+                $refund->first_attempt_at !== null
+                && $refund->first_attempt_at->lte(now()->subHours(24))
+            ) {
+                $checkingOldAttempt = true;
+                $stripeRefund = $this->stripeRefunds->findRefund($paymentIntentId, (int) $refund->id);
+                $checkingOldAttempt = false;
+                if ($stripeRefund !== null) {
+                    return $this->finalize(
+                        $refundId,
+                        (string) $stripeRefund->id,
+                        $this->normalizeStripeStatus((string) ($stripeRefund->status ?? 'pending')),
+                    );
+                }
+                if (! $refund->stripe_metadata_enabled) {
+                    $exception = new \RuntimeException(
+                        'Refund metadata is unavailable for this legacy Stripe request; manual reconciliation is required.',
+                    );
+                    $this->recordGatewayError($refundId, $exception, true);
+
+                    throw new RefundGatewayException(
+                        'Không thể xác minh yêu cầu hoàn tiền cũ trên Stripe. Vui lòng kiểm tra giao dịch trước khi thử lại.',
+                        502,
+                        $exception,
+                    );
+                }
+            }
+
+            DB::table('refunds')->where('id', $refundId)->update([
+                'first_attempt_at' => $refund->first_attempt_at ?? now(),
+                'stripe_metadata_enabled' => true,
+            ]);
+
             $stripeRefund = $this->stripeRefunds->createRefund(
                 $paymentIntentId,
                 (int) $refund->amount,
                 'refund-'.$refund->id,
             );
-        } catch (ApiConnectionException $exception) {
+        } catch (RefundGatewayException $exception) {
             throw $exception;
         } catch (ApiErrorException $exception) {
-            $this->finalize($refundId, null, 'failed');
+            $status = $exception->getHttpStatus();
+            $uncertain = $checkingOldAttempt
+                || $exception instanceof ApiConnectionException
+                || $exception instanceof IdempotencyException
+                || $status === null
+                || $status >= 500
+                || in_array($status, [409, 429], true);
 
-            throw $exception;
+            $this->recordGatewayError($refundId, $exception, $uncertain);
+            report($exception);
+
+            throw new RefundGatewayException(
+                $uncertain
+                    ? 'Chưa xác nhận được kết quả từ Stripe. Vui lòng thử lại yêu cầu hiện tại; không tạo yêu cầu hoàn tiền mới.'
+                    : 'Stripe từ chối hoàn tiền. Vui lòng kiểm tra lại giao dịch.',
+                $uncertain ? 502 : 422,
+                $exception,
+            );
         } catch (Throwable $exception) {
-            // Unknown transport failures may have happened after Stripe accepted the refund.
-            // Keep the amount reserved and retry with the same refund idempotency key.
-            throw $exception;
+            $this->recordGatewayError($refundId, $exception, true);
+            report($exception);
+
+            throw new RefundGatewayException(
+                'Chưa xác nhận được kết quả từ Stripe. Vui lòng thử lại yêu cầu hiện tại; không tạo yêu cầu hoàn tiền mới.',
+                502,
+                $exception,
+            );
         }
 
         return $this->finalize(
             $refundId,
             (string) $stripeRefund->id,
-            (string) ($stripeRefund->status ?? 'pending'),
+            $this->normalizeStripeStatus((string) ($stripeRefund->status ?? 'pending')),
         );
     }
 
@@ -209,9 +265,18 @@ class RefundService
                 return;
             }
 
+            $normalizedStatus = $this->normalizeStripeStatus($status);
+            if (
+                $refund->status === 'succeeded'
+                || ($refund->status === 'failed' && $normalizedStatus === 'processing')
+            ) {
+                return;
+            }
+
             $refund->forceFill([
-                'status' => $status,
-                'processed_at' => in_array($status, ['succeeded', 'failed', 'canceled'], true) ? now() : null,
+                'status' => $normalizedStatus,
+                'error_message' => null,
+                'processed_at' => in_array($normalizedStatus, ['succeeded', 'failed'], true) ? now() : null,
             ])->save();
 
             $this->syncPaymentAndOrder($refund);
@@ -287,7 +352,8 @@ class RefundService
             $refund->forceFill([
                 'provider_ref' => $providerRef ?? $refund->provider_ref,
                 'status' => $status,
-                'processed_at' => in_array($status, ['succeeded', 'failed', 'canceled'], true) ? now() : null,
+                'error_message' => null,
+                'processed_at' => in_array($status, ['succeeded', 'failed'], true) ? now() : null,
             ])->save();
 
             $this->syncPaymentAndOrder($refund);
@@ -323,6 +389,24 @@ class RefundService
                 'updated_at' => now(),
             ]);
         }
+    }
+
+    private function recordGatewayError(int $refundId, Throwable $exception, bool $uncertain): void
+    {
+        DB::table('refunds')->where('id', $refundId)->update([
+            'status' => $uncertain ? 'processing' : 'failed',
+            'error_message' => Str::limit($exception->getMessage(), 500),
+            'processed_at' => $uncertain ? null : now(),
+        ]);
+    }
+
+    private function normalizeStripeStatus(string $status): string
+    {
+        return match ($status) {
+            'succeeded' => 'succeeded',
+            'failed', 'canceled' => 'failed',
+            default => 'processing',
+        };
     }
 
     /** @return array{id: string, status: string, amount: int} */

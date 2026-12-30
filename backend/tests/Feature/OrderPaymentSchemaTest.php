@@ -64,6 +64,10 @@ class OrderPaymentSchemaTest extends TestCase
             'id', 'order_id', 'method', 'provider', 'provider_ref', 'provider_session_id', 'amount', 'currency',
             'status', 'paid_at', 'raw_payload', 'created_at', 'updated_at',
         ]));
+        $this->assertTrue(Schema::hasColumns('refunds', [
+            'id', 'payment_id', 'order_id', 'amount', 'status', 'provider_ref',
+            'error_message', 'first_attempt_at', 'stripe_metadata_enabled', 'processed_at',
+        ]));
         $this->assertTrue(Schema::hasColumns('invoices', [
             'id', 'invoice_no', 'order_id', 'issued_by', 'total', 'pdf_path', 'issued_at',
         ]));

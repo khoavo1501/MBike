@@ -396,6 +396,9 @@ erDiagram
     text reason
     varchar status "pending, processing, succeeded, failed"
     varchar provider_ref
+    text error_message "thông tin lỗi Stripe đã rút gọn"
+    timestamp first_attempt_at "lần gọi Stripe đầu; kiểm tra cửa sổ idempotency 24 giờ"
+    boolean stripe_metadata_enabled "metadata refund_id tồn tại trên Stripe"
     bigint requested_by FK
     bigint approved_by FK "Manager"
     timestamp created_at
