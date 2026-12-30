@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Check, CircleDollarSign, ClipboardCheck, RefreshCw } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Check, CircleDollarSign, ClipboardCheck, RefreshCw } from 'lucide-react'
 import { EmptyState, ErrorState, LoadingState } from '../../../components/AsyncState.jsx'
 import { Button } from '../../../components/ui/button.jsx'
 import {
@@ -88,23 +87,16 @@ export default function ManagerReviewQueuePage({ kind }) {
   }
 
   return (
-    <main className="min-h-screen bg-muted/40">
-      <header className="border-b bg-background px-5 py-4 sm:px-8">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
-          <div>
-            <Link to="/manager/dashboard" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-              <ArrowLeft className="size-4" /> Về dashboard
-            </Link>
-            <h1 className="mt-2 text-2xl font-semibold">{isRefund ? 'Duyệt hoàn tiền' : 'Duyệt đơn đặc biệt'}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {isRefund ? 'Rà soát yêu cầu hoàn tiền và chuyển xử lý qua Payment.' : 'Xem xét yêu cầu hủy sau xác nhận, đổi trả hoặc hủy giao dịch POS.'}
-            </p>
-          </div>
-          <Button variant="outline" onClick={refresh} disabled={loading}><RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} /> Tải lại</Button>
+    <section className="space-y-4">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
+        <div>
+          <h2 className="text-lg font-semibold">{isRefund ? 'Duyệt hoàn tiền' : 'Duyệt đơn đặc biệt'}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isRefund ? 'Rà soát yêu cầu hoàn tiền và chuyển xử lý qua Payment.' : 'Xem xét yêu cầu đơn hàng cần Manager phê duyệt.'}
+          </p>
         </div>
+        <Button variant="outline" onClick={refresh} disabled={loading}><RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} /> Tải lại</Button>
       </header>
-
-      <section className="mx-auto max-w-7xl space-y-4 p-5 sm:p-8">
         {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
         {actionError && !selected && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{actionError}</p>}
         {loading ? <LoadingState message="Đang tải yêu cầu chờ duyệt…" /> : error ? (
@@ -145,8 +137,6 @@ export default function ManagerReviewQueuePage({ kind }) {
             </table>
           </div>
         )}
-      </section>
-
       <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open && busyId === null) setSelected(null) }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -169,6 +159,6 @@ export default function ManagerReviewQueuePage({ kind }) {
           </div>
         </DialogContent>
       </Dialog>
-    </main>
+    </section>
   )
 }
