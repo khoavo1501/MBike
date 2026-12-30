@@ -283,6 +283,8 @@ Nhánh phụ: `Từ chối`, `Đã hủy`, `Đã trả hàng`. Trạng thái tha
 | POST | `/internal/payments/{id}/refund` | Hoàn tiền toàn phần/một phần qua Stripe hoặc ghi nhận chuyển khoản tay cho COD | Manager |
 | GET | `/internal/invoices/{id}/pdf` | In/tải hóa đơn | Staff |
 
+Hóa đơn được cấp số và PDF được tạo, lưu idempotent khi đơn chuyển sang đã thanh toán; GET trả lại PDF đã lưu. Dompdf dùng font DejaVu Sans để giữ nguyên tiếng Việt trong thông tin khách hàng và sản phẩm.
+
 ---
 
 ## 6. POS (bán tại quầy)

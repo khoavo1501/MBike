@@ -294,7 +294,7 @@ class StripePaymentTest extends CartModuleTestCase
             ->get('/api/v1/orders/'.$paidOrderId.'/invoice')
             ->assertOk()
             ->assertHeader('Content-Type', 'application/pdf')
-            ->assertSee('%PDF-1.4', false);
+            ->assertSee('%PDF-', false);
 
         $this->withToken($token)
             ->getJson('/api/v1/orders/'.$otherOrderId.'/invoice')

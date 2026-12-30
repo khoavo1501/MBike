@@ -11,6 +11,7 @@ use App\Modules\Notify\Events\OrderStatusChanged;
 use App\Modules\Notify\Services\NotificationService;
 use App\Modules\Order\Exceptions\OrderWorkflowException;
 use App\Modules\Order\Models\Order;
+use App\Modules\Payment\Services\InvoiceService;
 use App\Modules\Promo\Contracts\CouponServiceInterface;
 use App\Support\Enums\OrderStatus;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -22,6 +23,7 @@ class InternalOrderWorkflowService
         private readonly InventoryService $inventoryService,
         private readonly NotificationService $notificationService,
         private readonly CouponServiceInterface $couponService,
+        private readonly InvoiceService $invoices,
     ) {}
 
     public function confirm(int $orderId, int $actorId): Order
@@ -164,6 +166,9 @@ class InternalOrderWorkflowService
             }
 
             $this->transitionStatus($order, $status, $actorId, attributes: $attributes);
+            if (isset($attributes['payment_status'])) {
+                $this->invoices->issue($order);
+            }
 
             return $this->freshOrder($order);
         });
