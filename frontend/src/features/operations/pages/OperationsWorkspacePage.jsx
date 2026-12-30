@@ -85,7 +85,7 @@ function InventoryWorkspacePage({ resource, role }) {
   )
 
   return (
-    <main className="min-h-screen bg-muted/50">
+    <div className="min-w-0">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b bg-white px-5 py-4 sm:px-8">
         <div>
           <Link to={dashboardPath} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary">
@@ -99,7 +99,7 @@ function InventoryWorkspacePage({ resource, role }) {
         </button>
       </header>
 
-      <div className="mx-auto max-w-7xl space-y-5 p-5 sm:p-8">
+      <div className="mx-auto min-w-0 max-w-7xl space-y-5 py-4 sm:py-6">
         <label className="flex items-center gap-2 rounded-xl border bg-white px-3">
           <Search className="size-4 text-muted-foreground" />
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="T\u00ecm theo m\u00e3, t\u00ean xe ho\u1eb7c tr\u1ea1ng th\u00e1i" className="h-11 w-full text-sm outline-none" />
@@ -110,7 +110,7 @@ function InventoryWorkspacePage({ resource, role }) {
           <EmptyState icon={Package} title={isInventory ? 'Kh\u00f4ng c\u00f3 d\u1eef li\u1ec7u kho' : 'Ch\u01b0a c\u00f3 \u0111\u01a1n h\u00e0ng'} description="D\u1eef li\u1ec7u s\u1ebd hi\u1ec3n th\u1ecb t\u1ea1i \u0111\u00e2y khi c\u00f3 b\u1ea3n ghi ph\u00f9 h\u1ee3p." />
         ) : (
           <div className="overflow-hidden rounded-2xl border bg-white">
-            <div className="overflow-x-auto">
+            <div role="region" aria-label="Bảng dữ liệu" tabIndex={0} className="overflow-x-auto">
               <table className="w-full min-w-[680px] text-left text-sm">
                 <thead className="bg-muted/60 text-xs uppercase text-muted-foreground">
                   <tr>
@@ -147,7 +147,7 @@ function InventoryWorkspacePage({ resource, role }) {
           </div>
         )}
       </div>
-    </main>
+    </div>
   )
 }
 

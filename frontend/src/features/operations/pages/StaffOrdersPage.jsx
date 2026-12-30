@@ -75,7 +75,7 @@ export default function StaffOrdersPage({ role = 'staff' }) {
   const meta = result?.meta ?? { current_page: page, last_page: 1, total: 0 }
 
   return (
-    <main className="min-h-screen bg-muted/50">
+    <div className="min-w-0">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b bg-white px-5 py-4 sm:px-8">
         <div>
           <Link to={`/${role}/dashboard`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary">
@@ -89,7 +89,7 @@ export default function StaffOrdersPage({ role = 'staff' }) {
         </button>
       </header>
 
-      <div className="mx-auto max-w-7xl space-y-5 p-5 sm:p-8">
+      <div className="mx-auto min-w-0 max-w-7xl space-y-5 py-4 sm:py-6">
         <section className="rounded-2xl border bg-white p-4 sm:p-5">
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_240px]">
             <label className="flex h-11 items-center gap-2 rounded-lg border px-3 focus-within:ring-2 focus-within:ring-primary/20">
@@ -123,7 +123,7 @@ export default function StaffOrdersPage({ role = 'staff' }) {
           />
         ) : (
           <section className="overflow-hidden rounded-2xl border bg-white">
-            <div className="overflow-x-auto">
+            <div role="region" aria-label="Bảng dữ liệu" tabIndex={0} className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-sm">
                 <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
@@ -173,6 +173,6 @@ export default function StaffOrdersPage({ role = 'staff' }) {
           </section>
         )}
       </div>
-    </main>
+    </div>
   )
 }
