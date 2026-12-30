@@ -23,8 +23,9 @@ export const notifyService = {
     return data.data
   },
 
-  async readAll() {
-    const { data } = await client.post('/notifications/read-all')
+  async readAll({ internal = false } = {}) {
+    const endpoint = internal ? '/internal/notifications/read-all' : '/notifications/read-all'
+    const { data } = await client.post(endpoint)
     return data
   },
 }

@@ -99,6 +99,24 @@ class NotifyFeatureTest extends TestCase
             ->assertOk();
 
         $this->assertNotNull($notif->fresh()->read_at);
+
+        $notif2 = AppNotification::query()->create([
+            'user_id' => $staff->id,
+            'type' => 'complaint_update',
+            'title' => 'Khiếu nại mới 2',
+            'body' => 'Có khiếu nại mới 2.',
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/internal/notifications/read-all')
+            ->assertForbidden();
+
+        $this->actingAs($staff, 'sanctum')
+            ->postJson('/api/v1/internal/notifications/read-all')
+            ->assertOk();
+
+        $this->assertNotNull($notif2->fresh()->read_at);
     }
 
     private function createUserWithRole(RoleName $role, ?string $username = null): User

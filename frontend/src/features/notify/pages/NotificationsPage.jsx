@@ -56,7 +56,7 @@ function NotificationListContent({ internal = false }) {
 
   const handleReadAll = async () => {
     try {
-      await notifyService.readAll()
+      await notifyService.readAll({ internal })
       const now = new Date().toISOString()
       setItems((prev) => prev.map((x) => ({ ...x, read_at: x.read_at || now })))
       setUnreadCount(0)
@@ -74,7 +74,7 @@ function NotificationListContent({ internal = false }) {
             {unreadCount > 0 ? `${unreadCount} thông báo chưa đọc` : 'Bạn đã đọc tất cả thông báo'}
           </p>
         </div>
-        {!internal && unreadCount > 0 && (
+        {unreadCount > 0 && (
           <button
             type="button"
             onClick={() => void handleReadAll()}

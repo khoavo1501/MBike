@@ -32,17 +32,35 @@ export default function NotificationBell({ internal = false }) {
   useEffect(() => {
     if (!token) return
     let cancelled = false
-    notifyService
-      .list({ internal })
-      .then((res) => {
-        if (!cancelled) {
-          setItems(res.items.slice(0, 5))
-          setUnreadCount(res.unreadCount)
-        }
-      })
-      .catch(() => {})
+
+    const fetchBell = () => {
+      notifyService
+        .list({ internal })
+        .then((res) => {
+          if (!cancelled) {
+            setItems(res.items.slice(0, 5))
+            setUnreadCount(res.unreadCount)
+          }
+        })
+        .catch(() => {})
+    }
+
+    fetchBell()
+
+    const intervalId = window.setInterval(fetchBell, 30000)
+    const handleFocus = () => fetchBell()
+    const handleVisibility = () => {
+      if (!document.hidden) fetchBell()
+    }
+
+    window.addEventListener('focus', handleFocus)
+    document.addEventListener('visibilitychange', handleVisibility)
+
     return () => {
       cancelled = true
+      window.clearInterval(intervalId)
+      window.removeEventListener('focus', handleFocus)
+      document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [token, internal])
 
@@ -92,7 +110,7 @@ export default function NotificationBell({ internal = false }) {
 
   const handleReadAll = async () => {
     try {
-      await notifyService.readAll()
+      await notifyService.readAll({ internal })
       const now = new Date().toISOString()
       setItems((prev) => prev.map((x) => ({ ...x, read_at: x.read_at || now })))
       setUnreadCount(0)
@@ -126,7 +144,7 @@ export default function NotificationBell({ internal = false }) {
                 {unreadCount > 0 ? `${unreadCount} chưa đọc` : 'Đã đọc tất cả'}
               </p>
             </div>
-            {!internal && unreadCount > 0 && (
+            {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={() => void handleReadAll()}

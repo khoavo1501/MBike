@@ -57,7 +57,7 @@ export const notifyHandlers = [
     return HttpResponse.json({ data: item })
   }),
 
-  http.post(/\/notifications\/read-all$/, () => {
+  http.post(/\/(internal\/)?notifications\/read-all$/, () => {
     const now = new Date().toISOString()
     mockNotifications.forEach((item) => {
       if (!item.read_at) item.read_at = now
