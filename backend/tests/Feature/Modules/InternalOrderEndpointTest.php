@@ -330,6 +330,29 @@ class InternalOrderEndpointTest extends TestCase
         $this->assertSame(1, $order->actions()->where('action', 'approve_special')->count());
     }
 
+    public function test_order_list_exposes_special_approval_status_for_high_value_orders(): void
+    {
+        config(['orders.special_approval_threshold' => 5000000]);
+        $manager = $this->createUserWithRole(RoleName::Manager, 'mg-special-list');
+        $order = $this->createHighValueOrder('ORD-SPECIAL-LIST');
+
+        $this->actingAs($manager, 'sanctum')
+            ->getJson('/api/v1/internal/orders?status=pending')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $order->id)
+            ->assertJsonPath('data.0.special_approval_status', null);
+
+        $this->actingAs($manager, 'sanctum')
+            ->postJson("/api/v1/internal/orders/{$order->id}/approve-special", ['decision' => 'approved'])
+            ->assertOk();
+
+        $this->actingAs($manager, 'sanctum')
+            ->getJson('/api/v1/internal/orders?status=pending')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $order->id)
+            ->assertJsonPath('data.0.special_approval_status', 'approved');
+    }
+
     public function test_order_status_transition_dispatches_customer_notification_event(): void
     {
         Event::fake([OrderStatusChanged::class]);

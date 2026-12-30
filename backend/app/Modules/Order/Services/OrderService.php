@@ -288,7 +288,7 @@ class OrderService
             $this->assertRequestAllowed($order, $type);
 
             if ($order->requests()->where('status', 'pending')->exists()) {
-                throw new ConflictHttpException('ÄÆ¡n hÃ ng Ä‘Ã£ cÃ³ má»™t yÃªu cáº§u Ä‘ang chá» xá»­ lÃ½.');
+                throw new ConflictHttpException('Đơn hàng đã có một yêu cầu đang chờ xử lý.');
             }
 
             return $order->requests()->create([
@@ -311,7 +311,7 @@ class OrderService
         };
 
         if (! $allowed) {
-            throw new ConflictHttpException('Tráº¡ng thÃ¡i Ä‘Æ¡n hÃ ng khÃ´ng phÃ¹ há»£p vá»›i loáº¡i yÃªu cáº§u.');
+            throw new ConflictHttpException('Trạng thái đơn hàng không phù hợp với loại yêu cầu.');
         }
     }
 

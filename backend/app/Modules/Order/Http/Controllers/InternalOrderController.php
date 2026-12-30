@@ -20,7 +20,12 @@ class InternalOrderController extends Controller
     public function index(InternalOrderIndexRequest $request)
     {
         $filters = $request->validated();
-        $query = Order::query()->with('user:id,full_name,email,phone')->withCount('items');
+        $query = Order::query()
+            ->with('user:id,full_name,email,phone')
+            ->with(['actions' => fn ($actions) => $actions
+                ->whereIn('action', ['approve_special', 'reject_special'])
+                ->latest('id')])
+            ->withCount('items');
 
         $query
             ->when($filters['status'] ?? null, fn ($orders, $status) => $orders->where('status', $status))
@@ -40,6 +45,9 @@ class InternalOrderController extends Controller
         return new OrderResource($order->load([
             'user:id,full_name,email,phone',
             'items' => fn ($items) => $items->orderBy('id'),
+            'actions' => fn ($actions) => $actions
+                ->whereIn('action', ['approve_special', 'reject_special'])
+                ->latest('id'),
         ])->loadCount('items'));
     }
 

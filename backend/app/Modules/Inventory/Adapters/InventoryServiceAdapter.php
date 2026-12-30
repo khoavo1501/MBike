@@ -76,7 +76,7 @@ class InventoryServiceAdapter implements InventoryServiceInterface
                 );
             }
         } catch (InventoryConflictException|ModelNotFoundException) {
-            abort(409, 'KhÃ´ng thá»ƒ hoÃ n láº¡i tá»“n kho cho Ä‘Æ¡n hÃ ng nÃ y.');
+            abort(409, 'Không thể hoàn lại tồn kho cho đơn hàng này.');
         }
     }
 }

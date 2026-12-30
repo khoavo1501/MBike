@@ -71,7 +71,7 @@ class RefundService
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
 
             if ($order->payment_status !== 'paid') {
-                throw new ConflictHttpException('ÄÆ¡n hÃ ng chÆ°a Ä‘Æ°á»£c thanh toÃ¡n, khÃ´ng thá»ƒ hoÃ n tiá»n.');
+                throw new ConflictHttpException('Đơn hàng chưa được thanh toán, không thể hoàn tiền.');
             }
 
             $payment = DB::table('payments')
@@ -97,7 +97,7 @@ class RefundService
             }
 
             if (! $payment) {
-                throw new ConflictHttpException('KhÃ´ng tÃ¬m tháº¥y giao dá»‹ch Ä‘Ã£ thanh toÃ¡n cá»§a Ä‘Æ¡n hÃ ng.');
+                throw new ConflictHttpException('Không tìm thấy giao dịch đã thanh toán của đơn hàng.');
             }
 
             return $this->createPendingForLockedPayment(
@@ -130,7 +130,7 @@ class RefundService
             $payment = DB::table('payments')->where('id', $paymentId)->lockForUpdate()->first();
 
             if (! $payment || ! in_array($payment->status, ['succeeded', 'partially_refunded'], true)) {
-                throw new ConflictHttpException('Giao dá»‹ch khÃ´ng á»Ÿ tráº¡ng thÃ¡i cÃ³ thá»ƒ hoÃ n tiá»n.');
+                throw new ConflictHttpException('Giao dịch không ở trạng thái có thể hoàn tiền.');
             }
 
             return $this->createPendingForLockedPayment(
@@ -299,7 +299,7 @@ class RefundService
 
             if ($existingRequestRefund) {
                 if ($existingRequestRefund->status === 'failed') {
-                    throw new ConflictHttpException('YÃªu cáº§u nÃ y Ä‘Ã£ cÃ³ giao dá»‹ch hoÃ n tiá»n bá»‹ tá»« chá»‘i.');
+                    throw new ConflictHttpException('Yêu cầu này đã có giao dịch hoàn tiền bị từ chối.');
                 }
 
                 return (int) $existingRequestRefund->id;
@@ -314,7 +314,7 @@ class RefundService
 
         if ($inFlightRefund) {
             if ($orderRequestId !== null) {
-                throw new ConflictHttpException('Giao dá»‹ch hoÃ n tiá»n khÃ¡c Ä‘ang Ä‘Æ°á»£c xá»­ lÃ½.');
+                throw new ConflictHttpException('Giao dịch hoàn tiền khác đang được xử lý.');
             }
 
             return (int) $inFlightRefund->id;
@@ -328,7 +328,7 @@ class RefundService
         $refundAmount = $amount ?? $remaining;
 
         if ($remaining <= 0 || $refundAmount <= 0 || $refundAmount > $remaining) {
-            throw new ConflictHttpException('Tá»•ng tiá»n hoÃ n khÃ´ng Ä‘Æ°á»£c vÆ°á»£t quÃ¡ sá»‘ tiá»n Ä‘Ã£ thanh toÃ¡n cÃ²n láº¡i.');
+            throw new ConflictHttpException('Tổng tiền hoàn không được vượt quá số tiền đã thanh toán còn lại.');
         }
 
         return (int) DB::table('refunds')->insertGetId([
@@ -435,7 +435,7 @@ class RefundService
         }
 
         if (! is_string($intent) || $intent === '') {
-            throw new ConflictHttpException('KhÃ´ng láº¥y Ä‘Æ°á»£c PaymentIntent cá»§a giao dá»‹ch Stripe.');
+            throw new ConflictHttpException('Không lấy được PaymentIntent của giao dịch Stripe.');
         }
 
         return $intent;

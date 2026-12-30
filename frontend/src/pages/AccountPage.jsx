@@ -330,7 +330,9 @@ export default function AccountPage() {
 
   const orderRequestTypes = orderDetail
     ? [
-        ...(orderDetail.status === 'confirmed' ? [{ value: 'cancel', label: 'Hủy đơn' }] : []),
+        ...(['confirmed', 'packing', 'shipping'].includes(orderDetail.status)
+          ? [{ value: 'cancel', label: 'Hủy đơn' }]
+          : []),
         ...(['delivered', 'completed'].includes(orderDetail.status)
           ? [{
               value: 'return',

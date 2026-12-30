@@ -32,7 +32,7 @@ class InternalOrderRequestService
                 ->findOrFail($requestId);
 
             if ($orderRequest->status !== 'pending') {
-                throw new ConflictHttpException('YÃªu cáº§u nÃ y Ä‘Ã£ Ä‘Æ°á»£c xá»­ lÃ½.');
+                throw new ConflictHttpException('Yêu cầu này đã được xử lý.');
             }
 
             if ($decision === 'approved') {
@@ -103,7 +103,7 @@ class InternalOrderRequestService
         };
 
         if (! $allowed) {
-            throw new ConflictHttpException('YÃªu cáº§u khÃ´ng cÃ²n phÃ¹ há»£p vá»›i tráº¡ng thÃ¡i Ä‘Æ¡n hÃ ng hiá»‡n táº¡i.');
+            throw new ConflictHttpException('Yêu cầu không còn phù hợp với trạng thái đơn hàng hiện tại.');
         }
     }
 
