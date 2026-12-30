@@ -4,10 +4,12 @@ import { ArrowLeft, Heart, MapPin, PackageCheck, ShieldCheck, UserRound } from '
 import { useAuthStore } from '../store/authStore.js'
 import { orderService } from '../services/orderService.js'
 import { wishlistService } from '../services/wishlistService.js'
-import { accountApi } from '../features/account/api/accountApi.js'
+import { accountApi, extractApiError } from '../features/account/api/accountApi.js'
 import CheckoutAddressDialog from '../features/account/components/CheckoutAddressDialog.jsx'
+import OrderChangeRequestDialog from '../features/account/components/OrderChangeRequestDialog.jsx'
 import OrderEditDialog from '../features/account/components/OrderEditDialog.jsx'
 import ProductCard from '../components/storefront/ProductCard.jsx'
+import client from '../api/client.js'
 
 const money = (value) =>
   new Intl.NumberFormat('vi-VN', {
@@ -25,6 +27,45 @@ const orderStatusLabels = {
   completed: 'Hoàn tất',
   rejected: 'Bị từ chối',
   cancelled: 'Đã hủy',
+  returned: 'Đã trả hàng',
+}
+
+const paymentMethodLabels = {
+  cod: 'COD',
+  stripe: 'Stripe',
+}
+
+const paymentStatusLabels = {
+  unpaid: 'Chưa thanh toán',
+  paid: 'Đã thanh toán',
+  failed: 'Thanh toán thất bại',
+  refunded: 'Đã hoàn tiền',
+}
+
+const requestTypeLabels = {
+  cancel: 'Hủy đơn',
+}
+
+const getRequestTypeLabel = (type, paymentStatus) => {
+  if (type === 'return') {
+    return paymentStatus === 'paid' ? 'Trả hàng và hoàn tiền' : 'Trả hàng'
+  }
+  if (type === 'refund') return 'Chỉ hoàn tiền (không trả hàng)'
+
+  return requestTypeLabels[type] || type
+}
+
+const requestStatusLabels = {
+  pending: 'Chờ duyệt',
+  approved: 'Đã duyệt',
+  rejected: 'Bị từ chối',
+}
+
+const refundStatusLabels = {
+  pending: 'Đang chờ xử lý',
+  processing: 'Đang xử lý',
+  succeeded: 'Đã hoàn tiền',
+  failed: 'Hoàn tiền thất bại',
 }
 
 const menu = [
@@ -53,9 +94,14 @@ export default function AccountPage() {
   const [orderAddresses, setOrderAddresses] = useState([])
   const [orderActionLoading, setOrderActionLoading] = useState(false)
   const [orderActionError, setOrderActionError] = useState('')
+  const [requestDialogOpen, setRequestDialogOpen] = useState(false)
+  const [requestSubmitting, setRequestSubmitting] = useState(false)
+  const [requestError, setRequestError] = useState('')
+  const [requestNotice, setRequestNotice] = useState('')
   const [addressDialogOpen, setAddressDialogOpen] = useState(false)
   const [addressSaving, setAddressSaving] = useState(false)
   const [addressSaveError, setAddressSaveError] = useState('')
+  const [paymentAction, setPaymentAction] = useState(false)
   const [wishlist, setWishlist] = useState([])
   const [wishlistLoading, setWishlistLoading] = useState(true)
   const [wishlistError, setWishlistError] = useState('')
@@ -102,17 +148,19 @@ export default function AccountPage() {
     setOrderDetailLoading(true)
     setOrderDetailError('')
 
-    Promise.all([orderService.get(orderId), orderService.timeline(orderId)])
-      .then(([order, timeline]) => {
+    Promise.all([
+      orderService.get(orderId),
+      orderService.timeline(orderId),
+      client.get(`/orders/${orderId}/payment`).catch(() => null),
+    ])
+      .then(([order, timeline, paymentResponse]) => {
         if (!active) return
-        setOrderDetail(order)
+        setOrderDetail({ ...order, paid_at: paymentResponse?.data?.paid_at ?? null })
         setOrderTimeline(Array.isArray(timeline) ? timeline : [])
       })
       .catch((error) => {
         if (!active) return
-        setOrderDetailError(
-          error.response?.data?.message || 'Không tải được chi tiết đơn hàng.',
-        )
+        setOrderDetailError(error.response?.data?.message || 'Không tải được chi tiết đơn hàng.')
       })
       .finally(() => {
         if (active) setOrderDetailLoading(false)
@@ -195,6 +243,57 @@ export default function AccountPage() {
     }
   }
 
+  const submitOrderRequest = async (payload) => {
+    setRequestSubmitting(true)
+    setRequestError('')
+    setRequestNotice('')
+
+    try {
+      const createdRequest = await orderService.requestChange(orderId, payload)
+      setOrderDetail((current) => ({
+        ...current,
+        requests: [createdRequest, ...(current?.requests || [])],
+      }))
+      setRequestDialogOpen(false)
+      setRequestNotice('Yêu cầu đã được gửi. Cửa hàng sẽ xem xét và cập nhật kết quả tại đây.')
+    } catch (error) {
+      setRequestError(extractApiError(error, 'Không gửi được yêu cầu. Vui lòng thử lại.'))
+    } finally {
+      setRequestSubmitting(false)
+    }
+  }
+
+  const payOrder = async () => {
+    setPaymentAction(true)
+    setOrderActionError('')
+    try {
+      const { data } = await client.post('/payments/stripe/intent', { order_id: orderId })
+      window.location.assign(data.url)
+    } catch (error) {
+      setOrderActionError(error.response?.data?.message || 'Không thể mở thanh toán Stripe.')
+    } finally {
+      setPaymentAction(false)
+    }
+  }
+
+  const downloadInvoice = async () => {
+    setPaymentAction(true)
+    setOrderActionError('')
+    try {
+      const response = await client.get(`/orders/${orderId}/invoice`, { responseType: 'blob' })
+      const url = URL.createObjectURL(response.data)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `${orderDetail.order_code}.pdf`
+      anchor.click()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      setOrderActionError(error.response?.data?.message || 'Không thể tải hóa đơn.')
+    } finally {
+      setPaymentAction(false)
+    }
+  }
+
   useEffect(() => {
     if (!isWishlist) return
     let active = true
@@ -223,11 +322,31 @@ export default function AccountPage() {
     ? 'Xe yêu thích'
     : isOrderDetail
       ? 'Chi tiết đơn hàng'
-    : isOrders
-      ? 'Lịch sử đơn hàng'
-      : isAddresses
-        ? 'Sổ địa chỉ'
-        : 'Tài khoản của tôi'
+      : isOrders
+        ? 'Lịch sử đơn hàng'
+        : isAddresses
+          ? 'Sổ địa chỉ'
+          : 'Tài khoản của tôi'
+
+  const orderRequestTypes = orderDetail
+    ? [
+        ...(['confirmed', 'packing', 'shipping'].includes(orderDetail.status)
+          ? [{ value: 'cancel', label: 'Hủy đơn' }]
+          : []),
+        ...(['delivered', 'completed'].includes(orderDetail.status)
+          ? [{
+              value: 'return',
+              label: getRequestTypeLabel('return', orderDetail.payment_status),
+            }]
+          : []),
+      ]
+    : []
+  const requestButtonLabel = orderRequestTypes[0]?.value === 'return'
+    ? 'Yêu cầu trả hàng'
+    : 'Yêu cầu hủy đơn'
+  const hasPendingOrderRequest = (orderDetail?.requests || []).some(
+    (request) => request.status === 'pending',
+  )
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-10 lg:px-8">
@@ -307,12 +426,18 @@ export default function AccountPage() {
             orderDetailLoading ? (
               <p className="mt-6 text-sm text-muted-foreground">Đang tải chi tiết đơn hàng...</p>
             ) : orderDetailError ? (
-              <p role="alert" className="mt-6 rounded-xl border border-destructive/30 bg-white p-4 text-sm text-destructive">
+              <p
+                role="alert"
+                className="mt-6 rounded-xl border border-destructive/30 bg-white p-4 text-sm text-destructive"
+              >
                 {orderDetailError}
               </p>
             ) : orderDetail ? (
               <div className="mt-6 space-y-5">
-                <Link to="/account/orders" className="text-sm font-medium text-primary hover:underline">
+                <Link
+                  to="/account/orders"
+                  className="text-sm font-medium text-primary hover:underline"
+                >
                   ← Quay lại danh sách đơn hàng
                 </Link>
                 <section className="rounded-xl border p-5">
@@ -320,7 +445,9 @@ export default function AccountPage() {
                     <div>
                       <h3 className="text-lg font-semibold">Đơn {orderDetail.order_code}</h3>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {orderDetail.created_at ? new Date(orderDetail.created_at).toLocaleString('vi-VN') : '—'}
+                        {orderDetail.created_at
+                          ? new Date(orderDetail.created_at).toLocaleString('vi-VN')
+                          : '—'}
                       </p>
                     </div>
                     <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
@@ -328,11 +455,55 @@ export default function AccountPage() {
                     </span>
                   </div>
                   <div className="mt-5 grid gap-2 border-t pt-4 text-sm sm:grid-cols-2">
-                    <p><span className="text-muted-foreground">Người nhận: </span>{orderDetail.receiver_name}</p>
-                    <p><span className="text-muted-foreground">Điện thoại: </span>{orderDetail.receiver_phone}</p>
-                    <p className="sm:col-span-2"><span className="text-muted-foreground">Địa chỉ: </span>{orderDetail.shipping_address}</p>
-                    <p><span className="text-muted-foreground">Thanh toán: </span>{orderDetail.payment_method?.toUpperCase()}</p>
+                    <p>
+                      <span className="text-muted-foreground">Người nhận: </span>
+                      {orderDetail.receiver_name}
+                    </p>
+                    <p>
+                      <span className="text-muted-foreground">Điện thoại: </span>
+                      {orderDetail.receiver_phone}
+                    </p>
+                    <p className="sm:col-span-2">
+                      <span className="text-muted-foreground">Địa chỉ: </span>
+                      {orderDetail.shipping_address}
+                    </p>
+                    <p>
+                      <span className="text-muted-foreground">Phương thức: </span>
+                      {paymentMethodLabels[orderDetail.payment_method] || '—'}
+                    </p>
+                    <p>
+                      <span className="text-muted-foreground">Trạng thái thanh toán: </span>
+                      {paymentStatusLabels[orderDetail.payment_status] || 'Chưa thanh toán'}
+                    </p>
+                    {orderDetail.paid_at && (
+                      <p>
+                        <span className="text-muted-foreground">Thời điểm trả: </span>
+                        {new Date(orderDetail.paid_at).toLocaleString('vi-VN')}
+                      </p>
+                    )}
                   </div>
+                  {orderDetail.payment_method === 'stripe' &&
+                    orderDetail.status === 'pending' &&
+                    orderDetail.payment_status !== 'paid' && (
+                      <button
+                        type="button"
+                        onClick={() => void payOrder()}
+                        disabled={paymentAction}
+                        className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                      >
+                        {paymentAction ? 'Đang mở Stripe...' : 'Thanh toán lại'}
+                      </button>
+                    )}
+                  {orderDetail.payment_status === 'paid' && (
+                    <button
+                      type="button"
+                      onClick={() => void downloadInvoice()}
+                      disabled={paymentAction}
+                      className="mt-4 rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-50"
+                    >
+                      {paymentAction ? 'Đang tạo hóa đơn...' : 'Tải hóa đơn'}
+                    </button>
+                  )}
                   {orderDetail.status === 'pending' && !editingOrder && (
                     <div className="mt-5 flex flex-wrap gap-2 border-t pt-4">
                       <button
@@ -353,27 +524,108 @@ export default function AccountPage() {
                       </button>
                     </div>
                   )}
-                  {orderActionError && !editingOrder && <p role="alert" className="mt-3 text-sm text-destructive">{orderActionError}</p>}
+                  {orderActionError && !editingOrder && (
+                    <p role="alert" className="mt-3 text-sm text-destructive">
+                      {orderActionError}
+                    </p>
+                  )}
+                  {requestNotice && (
+                    <p role="status" className="mt-3 text-sm text-emerald-700">
+                      {requestNotice}
+                    </p>
+                  )}
+                  {orderRequestTypes.length > 0 && !hasPendingOrderRequest && (
+                    <div className="mt-4 border-t pt-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRequestError('')
+                          setRequestDialogOpen(true)
+                        }}
+                        className="rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-muted"
+                      >
+                        {requestButtonLabel}
+                      </button>
+                    </div>
+                  )}
                 </section>
+
+                {(orderDetail.requests || []).length > 0 && (
+                  <section className="rounded-xl border p-5">
+                    <h3 className="font-semibold">Yêu cầu đã gửi</h3>
+                    <div className="mt-3 space-y-3">
+                      {orderDetail.requests.map((request) => (
+                        <article key={request.id} className="rounded-lg bg-muted/40 p-4 text-sm">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="font-semibold">
+                              {getRequestTypeLabel(request.type, orderDetail.payment_status)}
+                            </p>
+                            <span className="rounded-full bg-white px-3 py-1 text-xs font-medium">
+                              {requestStatusLabels[request.status] || request.status}
+                            </span>
+                          </div>
+                          <p className="mt-2 text-muted-foreground">Lý do: {request.reason}</p>
+                          {request.decision_note && (
+                            <p className="mt-2">
+                              <span className="font-medium">Ghi chú của Manager: </span>
+                              {request.decision_note}
+                            </p>
+                          )}
+                          {request.refund && (
+                            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+                              <p>
+                                <span className="font-medium">Hoàn tiền: </span>
+                                {refundStatusLabels[request.refund.status] || request.refund.status}
+                              </p>
+                              <p>{money(Number(request.refund.amount || 0))}</p>
+                              {request.refund.processed_at && (
+                                <p className="text-muted-foreground">
+                                  {new Date(request.refund.processed_at).toLocaleString('vi-VN')}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                )}
 
                 <section className="rounded-xl border p-5">
                   <h3 className="font-semibold">Sản phẩm trong đơn</h3>
                   <div className="mt-3 divide-y">
                     {(orderDetail.order_items || []).map((item) => (
-                      <div key={item.id} className="flex flex-wrap justify-between gap-3 py-3 text-sm">
+                      <div
+                        key={item.id}
+                        className="flex flex-wrap justify-between gap-3 py-3 text-sm"
+                      >
                         <div>
                           <p className="font-medium">{item.product_name}</p>
-                          <p className="mt-1 text-muted-foreground">{item.variant_label} · {item.sku} · SL {item.quantity}</p>
+                          <p className="mt-1 text-muted-foreground">
+                            {item.variant_label} · {item.sku} · SL {item.quantity}
+                          </p>
                         </div>
                         <span className="font-medium">{money(Number(item.line_total || 0))}</span>
                       </div>
                     ))}
                   </div>
                   <div className="mt-3 grid gap-2 border-t pt-4 text-sm">
-                    <div className="flex justify-between"><span className="text-muted-foreground">Tiền hàng</span><span>{money(Number(orderDetail.subtotal || 0))}</span></div>
-                    <div className="flex justify-between"><span className="text-muted-foreground">Phí vận chuyển</span><span>{money(Number(orderDetail.shipping_fee || 0))}</span></div>
-                    <div className="flex justify-between"><span className="text-muted-foreground">Giảm giá</span><span>-{money(Number(orderDetail.discount_total || 0))}</span></div>
-                    <div className="flex justify-between border-t pt-3 font-semibold"><span>Tổng đơn</span><span>{money(Number(orderDetail.grand_total || 0))}</span></div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Tiền hàng</span>
+                      <span>{money(Number(orderDetail.subtotal || 0))}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Phí vận chuyển</span>
+                      <span>{money(Number(orderDetail.shipping_fee || 0))}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Giảm giá</span>
+                      <span>-{money(Number(orderDetail.discount_total || 0))}</span>
+                    </div>
+                    <div className="flex justify-between border-t pt-3 font-semibold">
+                      <span>Tổng đơn</span>
+                      <span>{money(Number(orderDetail.grand_total || 0))}</span>
+                    </div>
                   </div>
                 </section>
 
@@ -385,9 +637,13 @@ export default function AccountPage() {
                         <li key={entry.id} className="flex gap-3 text-sm">
                           <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
                           <div>
-                            <p className="font-medium">{orderStatusLabels[entry.to_status] || entry.to_status}</p>
+                            <p className="font-medium">
+                              {orderStatusLabels[entry.to_status] || entry.to_status}
+                            </p>
                             <p className="mt-1 text-xs text-muted-foreground">
-                              {entry.created_at ? new Date(entry.created_at).toLocaleString('vi-VN') : ''}
+                              {entry.created_at
+                                ? new Date(entry.created_at).toLocaleString('vi-VN')
+                                : ''}
                               {entry.note ? ` · ${entry.note}` : ''}
                             </p>
                           </div>
@@ -395,18 +651,24 @@ export default function AccountPage() {
                       ))}
                     </ol>
                   ) : (
-                    <p className="mt-3 text-sm text-muted-foreground">Chưa có lịch sử trạng thái.</p>
+                    <p className="mt-3 text-sm text-muted-foreground">
+                      Chưa có lịch sử trạng thái.
+                    </p>
                   )}
                 </section>
               </div>
             ) : null
-          ) : isOrders ? (ordersLoading ? (
-            <p className="mt-6 text-sm text-muted-foreground">Đang tải lịch sử đơn hàng...</p>
-          ) : ordersError ? (
-            <p role="alert" className="mt-6 rounded-xl border border-destructive/30 bg-white p-4 text-sm text-destructive">
-              {ordersError}
-            </p>
-          ) : orders.length ? (
+          ) : isOrders ? (
+            ordersLoading ? (
+              <p className="mt-6 text-sm text-muted-foreground">Đang tải lịch sử đơn hàng...</p>
+            ) : ordersError ? (
+              <p
+                role="alert"
+                className="mt-6 rounded-xl border border-destructive/30 bg-white p-4 text-sm text-destructive"
+              >
+                {ordersError}
+              </p>
+            ) : orders.length ? (
               <div className="mt-6 space-y-3">
                 {orders.map((order) => (
                   <article key={order.id} className="rounded-xl border p-4">
@@ -414,7 +676,27 @@ export default function AccountPage() {
                       <div>
                         <p className="font-semibold">Đơn hàng {order.order_code}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {order.created_at ? new Date(order.created_at).toLocaleDateString('vi-VN') : '—'}
+                          {order.created_at
+                            ? new Date(order.created_at).toLocaleDateString('vi-VN')
+                            : '—'}
+                        </p>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Thanh toán:{' '}
+                          <span className="font-medium text-foreground">
+                            {paymentMethodLabels[order.payment_method] || '—'}
+                          </span>
+                          <span className="mx-2">·</span>
+                          <span
+                            className={
+                              order.payment_status === 'paid'
+                                ? 'font-medium text-emerald-700'
+                                : order.payment_status === 'failed'
+                                  ? 'font-medium text-destructive'
+                                  : 'font-medium text-amber-700'
+                            }
+                          >
+                            {paymentStatusLabels[order.payment_status] || 'Chưa thanh toán'}
+                          </span>
                         </p>
                       </div>
                       <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
@@ -449,7 +731,9 @@ export default function AccountPage() {
                     <button
                       type="button"
                       disabled={orderPage >= ordersMeta.last_page || ordersLoading}
-                      onClick={() => setOrderPage((page) => Math.min(ordersMeta.last_page, page + 1))}
+                      onClick={() =>
+                        setOrderPage((page) => Math.min(ordersMeta.last_page, page + 1))
+                      }
                       className="rounded-lg border px-3 py-2 disabled:opacity-50"
                     >
                       Trang sau
@@ -508,6 +792,17 @@ export default function AccountPage() {
         }}
         onSave={saveNewAddress}
       />
+      {orderDetail && requestDialogOpen && (
+        <OrderChangeRequestDialog
+          open
+          order={orderDetail}
+          requestTypes={orderRequestTypes}
+          submitting={requestSubmitting}
+          error={requestError}
+          onOpenChange={setRequestDialogOpen}
+          onSubmit={submitOrderRequest}
+        />
+      )}
     </main>
   )
 }

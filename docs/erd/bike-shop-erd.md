@@ -396,6 +396,9 @@ erDiagram
     text reason
     varchar status "pending, processing, succeeded, failed"
     varchar provider_ref
+    text error_message "thông tin lỗi Stripe đã rút gọn"
+    timestamp first_attempt_at "lần gọi Stripe đầu; kiểm tra cửa sổ idempotency 24 giờ"
+    boolean stripe_metadata_enabled "metadata refund_id tồn tại trên Stripe"
     bigint requested_by FK
     bigint approved_by FK "Manager"
     timestamp created_at
@@ -824,7 +827,7 @@ erDiagram
 | `users.status` | `active`, `locked`, `pending_verification` |
 | `products.status` | `active`, `hidden` |
 | `orders.channel` | `online`, `pos` |
-| `orders.status` | `pending` (chờ xác nhận), `confirmed`, `packing`, `shipping`, `delivered`, `completed`, `rejected`, `cancelled` |
+| `orders.status` | `pending` (chờ xác nhận), `confirmed`, `packing`, `shipping`, `delivered`, `completed`, `rejected`, `cancelled`, `returned` |
 | `orders.payment_status` | `unpaid`, `paid`, `failed`, `refunded` |
 | `orders.payment_method` / `payments.method` | `cod`, `stripe`, `cash` |
 | `payments.status` | `pending`, `succeeded`, `failed`, `refunded`, `partially_refunded` |
@@ -844,7 +847,7 @@ erDiagram
 
 **Luồng trạng thái đơn:**
 `pending → confirmed → packing → shipping → delivered → completed`
-Nhánh phụ: `pending → rejected`, `pending|confirmed → cancelled`. Đơn POS đi thẳng `completed` sau khi thanh toán.
+Nhánh phụ: `pending → rejected`, `pending|confirmed → cancelled`, `delivered|completed → returned` (Manager duyệt yêu cầu trả hàng). Đơn POS đi thẳng `completed` sau khi thanh toán.
 
 ---
 

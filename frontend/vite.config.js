@@ -20,6 +20,11 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5173,
+      watch: {
+        // Docker Desktop bind mounts on Windows often do not forward native file events.
+        usePolling: env.VITE_USE_POLLING === 'true',
+        interval: 1000,
+      },
       proxy: {
         '/api': { target, changeOrigin: true },
         '/up': { target, changeOrigin: true },

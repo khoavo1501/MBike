@@ -22,6 +22,7 @@ services:
     working_dir: /var/www/html
     volumes:
       - ./backend:/var/www/html
+      - backend_vendor:/var/www/html/vendor
     environment:
       APP_ENV: local
       APP_DEBUG: "true"
@@ -36,6 +37,7 @@ services:
       CACHE_STORE: database
       SESSION_DRIVER: database
       QUEUE_CONNECTION: database
+      PHP_CLI_SERVER_WORKERS: 4
     depends_on:
       db:
         condition: service_healthy
@@ -51,7 +53,8 @@ services:
       - frontend_node_modules:/app/node_modules
     environment:
       VITE_API_PROXY_TARGET: http://backend:8000
-    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+      VITE_USE_POLLING: "true"
+    command: sh -c "if [ ! -x node_modules/.bin/vite ] || [ ! -d node_modules/@tailwindcss/vite ]; then npm install --no-audit --no-fund; fi; npm run dev -- --host 0.0.0.0"
     depends_on:
       - backend
     ports:
@@ -59,4 +62,5 @@ services:
 
 volumes:
   pgdata:
+  backend_vendor:
   frontend_node_modules:

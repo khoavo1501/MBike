@@ -72,6 +72,41 @@ class CheckoutQuoteFeatureTest extends CartModuleTestCase
             ->assertJsonPath('data.coupon.code', 'QUOTE100');
     }
 
+    public function test_quote_restores_coupon_applied_to_cart_without_coupon_code_parameter(): void
+    {
+        $token = $this->customerToken('quote-restored-coupon@example.com');
+        $product = $this->createProduct();
+        $variant = $this->createVariant($product, 'QUOTE-RESTORE-001', price: 1000);
+        $this->withToken($token)
+            ->postJson('/api/v1/cart/items', ['variant_id' => $variant->id, 'quantity' => 2])
+            ->assertCreated();
+
+        $coupon = Coupon::query()->create([
+            'code' => 'RESTORE500',
+            'type' => 'fixed',
+            'value' => 500,
+            'min_order_value' => 0,
+            'per_user_limit' => 1,
+            'starts_at' => now()->subMinute(),
+            'ends_at' => now()->addDay(),
+            'is_active' => true,
+        ]);
+
+        $this->withToken($token)
+            ->postJson('/api/v1/cart/coupon', ['code' => 'RESTORE500'])
+            ->assertOk();
+
+        $this->withToken($token)
+            ->postJson('/api/v1/checkout/quote', [])
+            ->assertOk()
+            ->assertJsonPath('data.subtotal', 2000)
+            ->assertJsonPath('data.discount_total', 500)
+            ->assertJsonPath('data.grand_total', 1500)
+            ->assertJsonPath('data.coupon.valid', true)
+            ->assertJsonPath('data.coupon.code', $coupon->code)
+            ->assertJsonPath('data.coupon.discount_total', 500);
+    }
+
     public function test_empty_cart_returns_zero_quote_and_invalid_coupon_code_is_rejected(): void
     {
         $token = $this->customerToken('quote-empty@example.com');

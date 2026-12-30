@@ -61,8 +61,12 @@ class OrderPaymentSchemaTest extends TestCase
         }
 
         $this->assertTrue(Schema::hasColumns('payments', [
-            'id', 'order_id', 'method', 'provider', 'provider_ref', 'amount', 'currency',
+            'id', 'order_id', 'method', 'provider', 'provider_ref', 'provider_session_id', 'amount', 'currency',
             'status', 'paid_at', 'raw_payload', 'created_at', 'updated_at',
+        ]));
+        $this->assertTrue(Schema::hasColumns('refunds', [
+            'id', 'payment_id', 'order_id', 'amount', 'status', 'provider_ref',
+            'error_message', 'first_attempt_at', 'stripe_metadata_enabled', 'processed_at',
         ]));
         $this->assertTrue(Schema::hasColumns('invoices', [
             'id', 'invoice_no', 'order_id', 'issued_by', 'total', 'pdf_path', 'issued_at',
@@ -80,7 +84,7 @@ class OrderPaymentSchemaTest extends TestCase
     public function test_order_enum_values_match_the_erd_contract(): void
     {
         $this->assertSame(
-            ['pending', 'confirmed', 'packing', 'shipping', 'delivered', 'completed', 'rejected', 'cancelled'],
+            ['pending', 'confirmed', 'packing', 'shipping', 'delivered', 'completed', 'rejected', 'cancelled', 'returned'],
             array_column(OrderStatus::cases(), 'value'),
         );
         $this->assertSame(['unpaid', 'paid', 'failed', 'refunded'], array_column(PaymentStatus::cases(), 'value'));

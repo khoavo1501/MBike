@@ -4,6 +4,7 @@ namespace App\Modules\Order\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Order\Exceptions\OrderWorkflowException;
+use App\Modules\Order\Http\Requests\DecideSpecialOrderRequest;
 use App\Modules\Order\Http\Requests\EscalateOrderRequest;
 use App\Modules\Order\Http\Requests\InternalOrderIndexRequest;
 use App\Modules\Order\Http\Requests\RejectOrderRequest;
@@ -19,7 +20,12 @@ class InternalOrderController extends Controller
     public function index(InternalOrderIndexRequest $request)
     {
         $filters = $request->validated();
-        $query = Order::query()->with('user:id,full_name,email,phone')->withCount('items');
+        $query = Order::query()
+            ->with('user:id,full_name,email,phone')
+            ->with(['actions' => fn ($actions) => $actions
+                ->whereIn('action', ['approve_special', 'reject_special'])
+                ->latest('id')])
+            ->withCount('items');
 
         $query
             ->when($filters['status'] ?? null, fn ($orders, $status) => $orders->where('status', $status))
@@ -39,6 +45,9 @@ class InternalOrderController extends Controller
         return new OrderResource($order->load([
             'user:id,full_name,email,phone',
             'items' => fn ($items) => $items->orderBy('id'),
+            'actions' => fn ($actions) => $actions
+                ->whereIn('action', ['approve_special', 'reject_special'])
+                ->latest('id'),
         ])->loadCount('items'));
     }
 
@@ -79,6 +88,19 @@ class InternalOrderController extends Controller
         return $this->runWorkflow(fn () => $workflow->escalate(
             $order->id,
             (int) $request->user()->id,
+            $request->validated('note'),
+        ));
+    }
+
+    public function approveSpecial(
+        DecideSpecialOrderRequest $request,
+        Order $order,
+        InternalOrderWorkflowService $workflow,
+    ): OrderResource|JsonResponse {
+        return $this->runWorkflow(fn () => $workflow->decideSpecial(
+            $order->id,
+            (int) $request->user()->id,
+            $request->validated('decision'),
             $request->validated('note'),
         ));
     }

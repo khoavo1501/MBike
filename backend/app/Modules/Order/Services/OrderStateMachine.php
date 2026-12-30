@@ -20,6 +20,7 @@ class OrderStateMachine
         'completed' => [],
         'rejected' => [],
         'cancelled' => [],
+        'returned' => [],
     ];
 
     public function canTransition(OrderStatus $from, OrderStatus $to): bool

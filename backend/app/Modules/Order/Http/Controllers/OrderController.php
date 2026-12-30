@@ -5,6 +5,7 @@ namespace App\Modules\Order\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Order\Http\Requests\CancelOrderRequest;
 use App\Modules\Order\Http\Requests\IndexOrdersRequest;
+use App\Modules\Order\Http\Requests\StoreOrderChangeRequest;
 use App\Modules\Order\Http\Requests\StoreOrderRequest;
 use App\Modules\Order\Http\Requests\UpdateOrderRequest;
 use App\Modules\Order\Http\Resources\CustomerOrderResource;
@@ -61,5 +62,20 @@ class OrderController extends Controller
             $id,
             $request->validated()['reason'] ?? null,
         ));
+    }
+
+    public function requestChange(
+        StoreOrderChangeRequest $request,
+        int $id,
+        OrderService $orders,
+    ): JsonResponse {
+        $orderRequest = $orders->requestForCustomer(
+            $request->user(),
+            $id,
+            $request->validated('type'),
+            $request->validated('reason'),
+        );
+
+        return response()->json(['data' => $orderRequest], 201);
     }
 }

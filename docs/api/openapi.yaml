@@ -352,7 +352,7 @@ paths:
           name: status
           schema:
             type: string
-            enum: [pending, confirmed, packing, shipping, delivered, completed, rejected, cancelled]
+            enum: [pending, confirmed, packing, shipping, delivered, completed, rejected, cancelled, returned]
         - in: query
           name: channel
           schema:
@@ -489,6 +489,7 @@ paths:
       tags: [Cart & Order]
       x-roles: [Staff, Manager, Admin]
       summary: '[Staff, Manager, Admin] Cập nhật trạng thái đơn hàng'
+      description: Khi đơn COD được chuyển từ shipping sang delivered, backend tự ghi nhận payment đã thu và chuyển payment_status thành paid. Đơn Stripe không đổi payment_status theo trạng thái giao hàng.
       security:
         - bearerAuth: []
       parameters:
@@ -521,6 +522,53 @@ paths:
           description: Chuyển trạng thái không hợp lệ
         '422':
           description: Trạng thái không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /internal/orders/{order}/approve-special:
+    post:
+      tags: [Cart & Order]
+      x-roles: [Manager]
+      summary: Duyệt hoặc từ chối đơn giá trị cao
+      description: Đơn pending vượt ORDER_SPECIAL_APPROVAL_THRESHOLD phải được Manager duyệt trước khi Staff xác nhận.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: order
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [approved, rejected]
+                note:
+                  type: string
+                  nullable: true
+                  maxLength: 1000
+      responses:
+        '200':
+          description: Quyết định đã được ghi vào order_actions
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Chỉ Manager được phép quyết định
+        '404':
+          description: Không tìm thấy đơn hàng
+        '409':
+          description: Đơn không pending hoặc không vượt ngưỡng đặc biệt
+        '422':
+          description: Quyết định không hợp lệ
           content:
             application/json:
               schema:
@@ -1362,7 +1410,7 @@ paths:
           name: status
           schema:
             type: string
-            enum: [pending, confirmed, packing, shipping, delivered, completed, rejected, cancelled]
+            enum: [pending, confirmed, packing, shipping, delivered, completed, rejected, cancelled, returned]
         - in: query
           name: page
           schema: { type: integer, minimum: 1, default: 1 }

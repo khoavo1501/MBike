@@ -42,4 +42,9 @@ export const orderService = {
     })
     return response.data?.data ?? response.data
   },
+
+  async requestChange(id, payload) {
+    const response = await client.post(`/orders/${id}/return-request`, payload)
+    return response.data?.data ?? response.data
+  },
 }

@@ -15,6 +15,7 @@ import { cartService } from '../services/cartService.js'
 import { orderService } from '../services/orderService.js'
 import { useAuthStore } from '../store/authStore.js'
 import { accountApi, extractApiError } from '../features/account/api/accountApi.js'
+import client from '../api/client.js'
 import AddressRadioCard from '../features/account/components/AddressRadioCard.jsx'
 import CheckoutAddressDialog from '../features/account/components/CheckoutAddressDialog.jsx'
 
@@ -43,6 +44,7 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState('cod')
   const [discountCode, setDiscountCode] = useState('')
   const [appliedDiscount, setAppliedDiscount] = useState(null)
+  const [couponAttached, setCouponAttached] = useState(false)
   const [discountError, setDiscountError] = useState('')
   const [discountLoading, setDiscountLoading] = useState(false)
   const [quote, setQuote] = useState(null)
@@ -87,9 +89,10 @@ export default function CheckoutPage() {
     setAddressSaveError('')
 
     try {
-      const response = addressDialog.mode === 'edit'
-        ? await accountApi.updateAddress(addressDialog.address.id, form)
-        : await accountApi.createAddress(form)
+      const response =
+        addressDialog.mode === 'edit'
+          ? await accountApi.updateAddress(addressDialog.address.id, form)
+          : await accountApi.createAddress(form)
       const savedAddress = response?.data?.data ?? response?.data ?? response
       const nextAddresses = await loadAddresses()
       setSelectedAddressId(
@@ -149,7 +152,21 @@ export default function CheckoutPage() {
         return cartService
           .getQuote()
           .then((nextQuote) => {
-            if (active && nextQuote) setQuote(nextQuote)
+            if (!active || !nextQuote) return
+
+            setQuote(nextQuote)
+            if (nextQuote.coupon) {
+              setDiscountCode(nextQuote.coupon.code)
+              setCouponAttached(true)
+              if (nextQuote.coupon.valid) {
+                setAppliedDiscount({
+                  code: nextQuote.coupon.code,
+                  amount: Number(nextQuote.discount_total ?? nextQuote.coupon.discount_total ?? 0),
+                })
+              } else {
+                setDiscountError(nextQuote.coupon.message)
+              }
+            }
           })
           .catch(() => {})
       })
@@ -187,6 +204,7 @@ export default function CheckoutPage() {
         code: result.code,
         amount: Number(result.discount_total),
       })
+      setCouponAttached(true)
       setDiscountCode(result.code)
     } catch (error) {
       const validationError = error.response?.data?.errors?.code?.[0]
@@ -206,6 +224,7 @@ export default function CheckoutPage() {
       const nextQuote = await cartService.getQuote()
       if (nextQuote) setQuote(nextQuote)
       setAppliedDiscount(null)
+      setCouponAttached(false)
       setDiscountCode('')
     } catch (error) {
       setDiscountError(error.response?.data?.message || error.message)
@@ -238,8 +257,19 @@ export default function CheckoutPage() {
         payment_method: paymentMethod,
         coupon_code: appliedDiscount?.code || quote?.coupon?.code || undefined,
       })
-
       window.dispatchEvent(new Event('mbike:cart-updated'))
+
+      if (paymentMethod === 'stripe') {
+        try {
+          const { data } = await client.post('/payments/stripe/intent', { order_id: order.id })
+          window.location.assign(data.url)
+          return
+        } catch {
+          navigate(`/account/orders/${order.id}`, { state: { paymentStartFailed: true } })
+          return
+        }
+      }
+
       navigate('/checkout/success', {
         state: {
           order: {
@@ -250,8 +280,12 @@ export default function CheckoutPage() {
         },
       })
     } catch (error) {
-      const firstError = Object.values(error.response?.data?.errors ?? {}).flat().find(Boolean)
-      setSubmitError(firstError || error.response?.data?.message || 'Không thể đặt hàng. Vui lòng thử lại.')
+      const firstError = Object.values(error.response?.data?.errors ?? {})
+        .flat()
+        .find(Boolean)
+      setSubmitError(
+        firstError || error.response?.data?.message || 'Không thể đặt hàng. Vui lòng thử lại.',
+      )
     } finally {
       setSubmitting(false)
     }
@@ -325,7 +359,10 @@ export default function CheckoutPage() {
             {addressesLoading ? (
               <p className="mt-5 text-sm text-muted-foreground">Đang tải sổ địa chỉ...</p>
             ) : addressError ? (
-              <p role="alert" className="mt-5 rounded-xl border border-destructive/30 bg-white p-4 text-sm text-destructive">
+              <p
+                role="alert"
+                className="mt-5 rounded-xl border border-destructive/30 bg-white p-4 text-sm text-destructive"
+              >
                 {addressError}
               </p>
             ) : addresses.length === 0 ? (
@@ -355,7 +392,9 @@ export default function CheckoutPage() {
                 className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-primary/80"
               >
                 {showAllAddresses ? 'Thu gọn' : 'Xem thêm'}
-                <ChevronDown className={`size-4 transition-transform ${showAllAddresses ? 'rotate-180' : ''}`} />
+                <ChevronDown
+                  className={`size-4 transition-transform ${showAllAddresses ? 'rotate-180' : ''}`}
+                />
               </button>
             )}
 
@@ -420,7 +459,7 @@ export default function CheckoutPage() {
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <label
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${paymentMethod === 'cod' ? 'border-primary bg-secondary/40' : 'hover:border-primary/50'}`}
+                className={`flex min-h-24 cursor-pointer items-start gap-3 rounded-xl border p-4 transition focus-within:ring-2 focus-within:ring-primary/20 ${paymentMethod === 'cod' ? 'border-primary bg-secondary/40' : 'border-border hover:border-primary/50'}`}
               >
                 <input
                   type="radio"
@@ -428,21 +467,32 @@ export default function CheckoutPage() {
                   value="cod"
                   checked={paymentMethod === 'cod'}
                   onChange={() => setPaymentMethod('cod')}
-                  className="mt-1 accent-primary"
+                  className="mt-1 size-4 shrink-0 accent-primary"
                 />
-                <span className="text-sm font-semibold">Thanh toán khi nhận hàng (COD)</span>
+                <span>
+                  <span className="block text-sm font-semibold">Thanh toán khi nhận hàng</span>
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                    Trả tiền khi nhận xe (COD)
+                  </span>
+                </span>
               </label>
               <label
-                className="flex cursor-not-allowed items-start gap-3 rounded-xl border bg-muted/40 p-4 opacity-60"
+                className={`flex min-h-24 cursor-pointer items-start gap-3 rounded-xl border p-4 transition focus-within:ring-2 focus-within:ring-primary/20 ${paymentMethod === 'stripe' ? 'border-primary bg-secondary/40' : 'border-border hover:border-primary/50'}`}
               >
                 <input
                   type="radio"
                   name="payment-method"
                   value="stripe"
-                  disabled
-                  className="mt-1 accent-primary"
+                  checked={paymentMethod === 'stripe'}
+                  onChange={() => setPaymentMethod('stripe')}
+                  className="mt-1 size-4 shrink-0 accent-primary"
                 />
-                <span className="text-sm font-semibold">Thẻ quốc tế (Stripe) · Chưa hỗ trợ</span>
+                <span>
+                  <span className="block text-sm font-semibold">Thanh toán qua Stripe</span>
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                    Thanh toán an toàn bằng thẻ thông qua Stripe
+                  </span>
+                </span>
               </label>
             </div>
           </section>
@@ -456,11 +506,11 @@ export default function CheckoutPage() {
                 value={discountCode}
                 onChange={(event) => setDiscountCode(event.target.value)}
                 placeholder="Nhập mã giảm giá"
-                disabled={discountLoading || Boolean(appliedDiscount)}
+                disabled={discountLoading || couponAttached}
                 aria-label="Mã giảm giá"
                 className="h-11 min-w-0 flex-1 rounded-xl border px-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
-              {appliedDiscount ? (
+              {couponAttached ? (
                 <button
                   type="button"
                   onClick={() => void removeDiscount()}
@@ -526,14 +576,19 @@ export default function CheckoutPage() {
             </p>
           )}
           {submitError && (
-            <p role="alert" className="rounded-xl border border-destructive/30 bg-white p-3 text-sm text-destructive">
+            <p
+              role="alert"
+              className="rounded-xl border border-destructive/30 bg-white p-3 text-sm text-destructive"
+            >
               {submitError}
             </p>
           )}
 
           <button
             type="submit"
-            disabled={submitting || addressesLoading || addresses.length === 0 || !selectedAddressId}
+            disabled={
+              submitting || addressesLoading || addresses.length === 0 || !selectedAddressId
+            }
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Check className="size-4" />
