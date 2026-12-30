@@ -27,7 +27,10 @@ PROMPT;
     ) {}
 
     /**
-     * @return array{user_message:ChatMessage, reply:ChatMessage}
+     * Lưu tin nhắn của khách và chỉ gọi RAG khi phiên còn do bot phụ trách.
+     * Phiên đã handoff (waiting_staff/with_staff) thì không tạo câu trả lời bot.
+     *
+     * @return array{user_message:ChatMessage, reply:?ChatMessage}
      */
     public function sendMessage(ChatSession $session, string $content): array
     {
@@ -41,6 +44,10 @@ PROMPT;
             'is_unanswered' => false,
             'created_at' => now(),
         ]);
+
+        if ($session->status !== 'bot') {
+            return ['user_message' => $userMessage, 'reply' => null];
+        }
 
         $history = $this->history($session, $userMessage->id);
 

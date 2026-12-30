@@ -86,6 +86,7 @@ export default function ChatTestPage() {
       const result = await chatbotService.sendMessage({ message: text })
       if (conversation !== conversationRef.current) return
       setSession(result.session)
+      if (!result.reply) return
       setMessages((current) => [
         ...current,
         {

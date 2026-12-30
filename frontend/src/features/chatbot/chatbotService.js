@@ -111,7 +111,7 @@ export const chatbotService = {
       )
 
       return {
-        reply: mapReply(data?.data?.reply),
+        reply: data?.data?.reply ? mapReply(data.data.reply) : null,
         userMessage: data?.data?.user_message ? mapMessage(data.data.user_message) : null,
       }
     } catch (error) {

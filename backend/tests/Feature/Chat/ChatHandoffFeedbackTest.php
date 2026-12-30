@@ -8,6 +8,7 @@ use App\Modules\Chat\Models\ChatMessage;
 use App\Modules\Chat\Models\ChatSession;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -85,6 +86,58 @@ class ChatHandoffFeedbackTest extends TestCase
 
         Sanctum::actingAs($other);
         $this->postJson("/api/v1/chat/sessions/{$secondSessionId}/handoff")->assertForbidden();
+    }
+
+    public function test_messages_after_handoff_are_saved_without_bot_reply(): void
+    {
+        Http::fake();
+        $staff = $this->createUserWithRole(RoleName::Staff, 'st300');
+
+        $created = $this->postJson('/api/v1/chat/sessions')->assertCreated();
+        $sessionId = $created->json('data.id');
+        $headers = ['X-Chat-Token' => $created->json('data.token')];
+
+        // waiting_staff: khách gửi thêm tin vẫn được lưu nhưng bot không trả lời.
+        $this->postJson("/api/v1/chat/sessions/{$sessionId}/handoff", [], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'waiting_staff');
+
+        $this->postJson(
+            "/api/v1/chat/sessions/{$sessionId}/messages",
+            ['content' => 'Mình cần nhân viên hỗ trợ.'],
+            $headers,
+        )
+            ->assertCreated()
+            ->assertJsonPath('data.user_message.sender_type', 'user')
+            ->assertJsonPath('data.user_message.content', 'Mình cần nhân viên hỗ trợ.')
+            ->assertJsonPath('data.reply', null);
+
+        // with_staff: nhân viên đã nhận phiên, khách nhắn tiếp cũng không gọi bot.
+        Sanctum::actingAs($staff);
+        $this->postJson("/api/v1/internal/chat/sessions/{$sessionId}/accept")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'with_staff');
+
+        $this->postJson(
+            "/api/v1/chat/sessions/{$sessionId}/messages",
+            ['content' => 'Mình gửi thêm thông tin.'],
+            $headers,
+        )
+            ->assertCreated()
+            ->assertJsonPath('data.user_message.content', 'Mình gửi thêm thông tin.')
+            ->assertJsonPath('data.reply', null);
+
+        $this->assertSame(2, ChatMessage::query()
+            ->where('session_id', $sessionId)
+            ->where('sender_type', 'user')
+            ->count());
+        $this->assertSame(0, ChatMessage::query()
+            ->where('session_id', $sessionId)
+            ->where('sender_type', 'bot')
+            ->count());
+
+        // Không có request nào gọi tới Gemini/embedding.
+        Http::assertNothingSent();
     }
 
     public function test_owner_can_send_feedback_on_bot_message_with_guards(): void

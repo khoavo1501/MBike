@@ -51,7 +51,7 @@ class ChatMessageController extends Controller
         return response()->json([
             'data' => [
                 'user_message' => new ChatMessageResource($result['user_message']),
-                'reply' => new ChatMessageResource($result['reply']),
+                'reply' => $result['reply'] ? new ChatMessageResource($result['reply']) : null,
             ],
         ], 201);
     }
