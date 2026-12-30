@@ -3,8 +3,8 @@
 namespace App\Modules\Catalog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Catalog\Http\Requests\ProductIndexRequest;
 use App\Modules\Catalog\Http\Requests\ProductImageRequest;
+use App\Modules\Catalog\Http\Requests\ProductIndexRequest;
 use App\Modules\Catalog\Http\Requests\StoreProductRequest;
 use App\Modules\Catalog\Http\Requests\UpdateProductRequest;
 use App\Modules\Catalog\Http\Resources\ProductImageResource;

@@ -2,8 +2,8 @@
 
 namespace App\Modules\Catalog\Services;
 
-use App\Modules\Catalog\Models\ProductImage;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Models\ProductImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -36,8 +36,10 @@ class ProductImageStorage
                 }
                 if ($image) {
                     $image->update($data);
+
                     return $image->fresh();
                 }
+
                 return $product->images()->create($data);
             });
         } catch (Throwable $error) {
@@ -50,6 +52,7 @@ class ProductImageStorage
         if ($oldUrl !== null && $oldUrl !== $saved->url) {
             $this->deleteIfUnused($oldUrl);
         }
+
         return $saved;
     }
 
