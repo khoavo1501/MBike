@@ -440,6 +440,7 @@ Tin nhắn realtime dùng WebSocket (Laravel Reverb hoặc Pusher). Các endpoin
 | POST | `/notifications/read-all` | Đọc tất cả | User |
 | GET | `/internal/notifications` | Thông báo nội bộ: đơn mới, khiếu nại, leo thang, sắp hết hàng | Staff, Manager, Admin |
 | PATCH | `/internal/notifications/{id}/read` | Đánh dấu đã đọc | Staff, Manager, Admin |
+| POST | `/internal/notifications/read-all` | Đọc tất cả thông báo nội bộ | Staff, Manager, Admin |
 
 **Mail tự động (queue, Mailtrap):** OTP quên mật khẩu, xác thực email, xác nhận đơn, đổi trạng thái đơn, hóa đơn/bill, cập nhật khiếu nại.
 

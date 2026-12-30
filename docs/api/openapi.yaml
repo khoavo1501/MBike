@@ -1840,6 +1840,19 @@ paths:
         '403':
           description: Không đủ quyền
 
+  /internal/notifications/read-all:
+    post:
+      tags: [Notification]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Đánh dấu tất cả thông báo nội bộ đã đọc'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Thành công
+        '403':
+          description: Không đủ quyền
+
   /products/{id}/reviews:
     get:
       tags: [Review & Complaint]
