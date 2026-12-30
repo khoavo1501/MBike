@@ -4,6 +4,7 @@ import { ArrowLeft, Minus, Plus, ShoppingBag, Star } from 'lucide-react'
 import ProductGallery from '../components/storefront/ProductGallery.jsx'
 import RelatedProducts from '../components/storefront/RelatedProducts.jsx'
 import VariantSelector from '../components/storefront/VariantSelector.jsx'
+import CompareButton from '../features/catalog/compare/CompareButton.jsx'
 import { catalogService } from '../services/repositories.js'
 import { mockRepository } from '../services/mock/repository.js'
 
@@ -95,6 +96,7 @@ function ProductContent({ product }) {
             <ShoppingBag className="size-4" /> {added ? 'Đã thêm vào giỏ' : 'Thêm vào giỏ hàng'}
           </button>
         </div>
+        <div className="mt-4"><CompareButton product={product} showGuidance /></div>
       </section>
     </div>
     <section className="mt-16 rounded-2xl border bg-white p-6 sm:p-9">

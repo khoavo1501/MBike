@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { cartService } from '../../services/cartService.js'
 import { wishlistService } from '../../services/wishlistService.js'
 import { useAuthStore } from '../../store/authStore.js'
+import CompareButton from '../../features/catalog/compare/CompareButton.jsx'
 
 const money = (value) =>
   new Intl.NumberFormat('vi-VN', {
@@ -149,6 +150,7 @@ export default function ProductCard({ product }) {
             {cartError}
           </p>
         )}
+        <div className="mt-3"><CompareButton product={product} /></div>
       </div>
     </article>
   )
