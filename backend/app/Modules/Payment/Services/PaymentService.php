@@ -281,5 +281,4 @@ class PaymentService
     {
         return $this->invoices->download($order);
     }
-
 }
