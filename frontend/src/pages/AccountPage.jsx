@@ -790,9 +790,9 @@ export default function AccountPage() {
         }}
         onSave={saveNewAddress}
       />
-      {orderDetail && (
+      {orderDetail && requestDialogOpen && (
         <OrderChangeRequestDialog
-          open={requestDialogOpen}
+          open
           order={orderDetail}
           requestTypes={orderRequestTypes}
           submitting={requestSubmitting}

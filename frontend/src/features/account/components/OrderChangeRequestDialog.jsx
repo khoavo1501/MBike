@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -33,11 +33,6 @@ export default function OrderChangeRequestDialog({
     : 'Yêu cầu trả hàng/hoàn tiền'
   const type = initialType
   const [reason, setReason] = useState('')
-
-  useEffect(() => {
-    if (!open) return
-    setReason('')
-  }, [open, initialType])
 
   const close = () => {
     if (!submitting) onOpenChange(false)
