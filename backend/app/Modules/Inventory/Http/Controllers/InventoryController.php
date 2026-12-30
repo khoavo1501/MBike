@@ -12,7 +12,10 @@ use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Models\InventoryDocument;
 use App\Modules\Inventory\Models\InventoryMovement;
 use App\Modules\Inventory\Services\InventoryDocumentService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 
 class InventoryController extends Controller
 {
@@ -67,7 +70,11 @@ class InventoryController extends Controller
             'items.*.quantity' => ['required', 'integer', 'min:1'],
         ]);
 
-        $document = $documents->createReceipt($data['items'], trim($data['reason']), $request->user()?->id);
+        try {
+            $document = $documents->createReceipt($data['items'], trim($data['reason']), $request->user()?->id);
+        } catch (InventoryConflictException|ModelNotFoundException|InvalidArgumentException $exception) {
+            return $this->documentError($exception);
+        }
 
         return InventoryDocumentResource::make($document)->response()->setStatusCode(201);
     }
@@ -83,8 +90,8 @@ class InventoryController extends Controller
 
         try {
             $document = $documents->createIssue($data['items'], trim($data['reason']), $request->user()?->id);
-        } catch (InventoryConflictException $exception) {
-            return response()->json(['message' => $exception->getMessage()], 409);
+        } catch (InventoryConflictException|ModelNotFoundException|InvalidArgumentException $exception) {
+            return $this->documentError($exception);
         }
 
         return InventoryDocumentResource::make($document)->response()->setStatusCode(201);
@@ -147,7 +154,11 @@ class InventoryController extends Controller
             'items.*.delta' => ['required', 'integer', 'min:-2147483648', 'max:2147483647', 'not_in:0'],
         ]);
 
-        $document = $documents->createAdjustment($data['items'], trim($data['reason']), $request->user()?->id);
+        try {
+            $document = $documents->createAdjustment($data['items'], trim($data['reason']), $request->user()?->id);
+        } catch (InventoryConflictException|ModelNotFoundException|InvalidArgumentException $exception) {
+            return $this->documentError($exception);
+        }
 
         return InventoryDocumentResource::make($document)->response()->setStatusCode(201);
     }
@@ -166,8 +177,8 @@ class InventoryController extends Controller
                 $request->user()?->id,
                 $data['review_note'] ?? null,
             );
-        } catch (InventoryConflictException $exception) {
-            return response()->json(['message' => $exception->getMessage()], 409);
+        } catch (InventoryConflictException|ModelNotFoundException|InvalidArgumentException $exception) {
+            return $this->documentError($exception);
         }
 
         return InventoryDocumentResource::make($document);
@@ -189,5 +200,22 @@ class InventoryController extends Controller
                         ->orWhereHas('product', fn ($product) => $product->whereLike('name', "%{$term}%"));
                 });
             });
+    }
+
+    private function documentError(
+        InventoryConflictException|ModelNotFoundException|InvalidArgumentException $exception,
+    ): JsonResponse {
+        $status = match (true) {
+            $exception instanceof InventoryConflictException => 409,
+            $exception instanceof ModelNotFoundException => 404,
+            default => 422,
+        };
+        $message = $exception instanceof ModelNotFoundException
+            ? ($exception->getModel() === InventoryDocument::class
+                ? 'Không tìm thấy phiếu kho.'
+                : 'Không tìm thấy dòng tồn kho cho biến thể đã chọn.')
+            : $exception->getMessage();
+
+        return response()->json(['message' => $message], $status);
     }
 }
