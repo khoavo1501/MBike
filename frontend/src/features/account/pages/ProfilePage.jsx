@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore.js'
 import { accountApi, extractApiError } from '../api/accountApi.js'
+import ActiveSessionsPanel from '../components/ActiveSessionsPanel.jsx'
 import AddressBookPanel from '../components/AddressBookPanel.jsx'
 import '../styles/account.css'
 
@@ -323,6 +324,8 @@ export default function ProfilePage() {
           </button>
         </form>
       )}
+
+      {activeTab === 'password' && <ActiveSessionsPanel />}
 
       {activeTab === 'addresses' && <AddressBookPanel />}
     </section>
