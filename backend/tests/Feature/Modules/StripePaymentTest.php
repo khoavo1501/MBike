@@ -93,6 +93,61 @@ class StripePaymentTest extends CartModuleTestCase
         ]);
     }
 
+    public function test_async_payment_succeeded_marks_payment_and_order_paid(): void
+    {
+        $customer = $this->makeCustomer('stripe-async-paid@example.com');
+        $orderId = $this->createOrder($customer);
+        $paymentId = $this->createSessionPayment($orderId, 'cs_async_paid');
+
+        $this->postStripeWebhook(
+            'evt_async_paid',
+            'checkout.session.async_payment_succeeded',
+            'cs_async_paid',
+            'unpaid',
+            $paymentId,
+        )->assertOk();
+
+        $this->assertDatabaseHas('payments', ['id' => $paymentId, 'status' => 'succeeded']);
+        $this->assertDatabaseHas('orders', ['id' => $orderId, 'payment_status' => 'paid']);
+    }
+
+    public function test_completed_unpaid_event_is_recorded_and_waits_for_async_result(): void
+    {
+        $customer = $this->makeCustomer('stripe-async-pending@example.com');
+        $orderId = $this->createOrder($customer);
+        $paymentId = $this->createSessionPayment($orderId, 'cs_async_pending');
+
+        $this->postStripeWebhook(
+            'evt_async_completed_unpaid',
+            'checkout.session.completed',
+            'cs_async_pending',
+            'unpaid',
+            $paymentId,
+        )->assertOk();
+
+        $this->assertDatabaseCount('stripe_webhook_events', 1);
+        $this->assertDatabaseHas('payments', ['id' => $paymentId, 'status' => 'pending']);
+        $this->assertDatabaseHas('orders', ['id' => $orderId, 'payment_status' => 'unpaid']);
+    }
+
+    public function test_expired_checkout_marks_payment_failed_and_order_failed(): void
+    {
+        $customer = $this->makeCustomer('stripe-expired@example.com');
+        $orderId = $this->createOrder($customer);
+        $paymentId = $this->createSessionPayment($orderId, 'cs_expired');
+
+        $this->postStripeWebhook(
+            'evt_expired',
+            'checkout.session.expired',
+            'cs_expired',
+            'unpaid',
+            $paymentId,
+        )->assertOk();
+
+        $this->assertDatabaseHas('payments', ['id' => $paymentId, 'status' => 'failed']);
+        $this->assertDatabaseHas('orders', ['id' => $orderId, 'payment_status' => 'failed']);
+    }
+
     public function test_webhook_for_unknown_payment_is_rejected_without_recording_event(): void
     {
         $customer = $this->makeCustomer('stripe-unknown-payment@example.com');
@@ -186,6 +241,27 @@ class StripePaymentTest extends CartModuleTestCase
         ]);
     }
 
+    public function test_duplicate_async_payment_succeeded_event_is_idempotent(): void
+    {
+        $customer = $this->makeCustomer('stripe-async-duplicate@example.com');
+        $orderId = $this->createOrder($customer);
+        $paymentId = $this->createSessionPayment($orderId, 'cs_async_duplicate');
+        $payload = $this->stripeEventPayload(
+            'evt_async_duplicate',
+            'checkout.session.async_payment_succeeded',
+            'cs_async_duplicate',
+            'unpaid',
+            $paymentId,
+        );
+
+        $this->sendSignedWebhook($payload)->assertOk();
+        $this->sendSignedWebhook($payload)->assertOk();
+
+        $this->assertDatabaseCount('stripe_webhook_events', 1);
+        $this->assertDatabaseHas('payments', ['id' => $paymentId, 'status' => 'succeeded']);
+        $this->assertDatabaseHas('orders', ['id' => $orderId, 'payment_status' => 'paid']);
+    }
+
     public function test_webhook_with_invalid_signature_is_rejected(): void
     {
         config(['services.stripe.webhook_secret' => self::WEBHOOK_SECRET]);
@@ -269,14 +345,30 @@ class StripePaymentTest extends CartModuleTestCase
         ]);
     }
 
+    private function createSessionPayment(int $orderId, string $sessionId): int
+    {
+        return (int) DB::table('payments')->insertGetId([
+            'order_id' => $orderId,
+            'method' => 'stripe',
+            'provider' => 'stripe',
+            'provider_session_id' => $sessionId,
+            'amount' => 2500,
+            'currency' => 'VND',
+            'status' => 'pending',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
     private function postStripeWebhook(
         string $eventId,
         string $type,
         string $sessionId,
         string $paymentStatus,
+        ?int $paymentId = null,
     ) {
         return $this->sendSignedWebhook(
-            $this->stripeEventPayload($eventId, $type, $sessionId, $paymentStatus),
+            $this->stripeEventPayload($eventId, $type, $sessionId, $paymentStatus, $paymentId),
         );
     }
 

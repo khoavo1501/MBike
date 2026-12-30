@@ -136,24 +136,14 @@ class PaymentService
                 return;
             }
 
-            $payment = DB::table('payments')
-                ->where('provider', 'stripe')
-                ->where(function ($query) use ($session): void {
-                    $query->where('provider_session_id', $session->id ?? null);
-                    if (isset($session->metadata->payment_id)) {
-                        $query->orWhere('id', (int) $session->metadata->payment_id);
-                    }
-                    // Keep processing sessions created before provider_session_id was added.
-                    $query->orWhere('provider_ref', $session->id ?? null);
-                })
-                ->lockForUpdate()
-                ->first();
+            $payment = $this->findPaymentForSession($session);
 
             if (! $payment) {
                 if (in_array($event->type, [
                     'checkout.session.completed',
                     'checkout.session.expired',
                     'checkout.session.async_payment_failed',
+                    'checkout.session.async_payment_succeeded',
                 ], true)) {
                     abort(404, 'Payment for Stripe Checkout session was not found.');
                 }
@@ -161,56 +151,94 @@ class PaymentService
                 return;
             }
 
-            if (
-                $event->type === 'checkout.session.completed'
-                && ($session->payment_status ?? null) === 'paid'
-            ) {
-                DB::table('payments')
-                    ->where('id', $payment->id)
-                    ->update([
-                        'status' => 'succeeded',
-                        'provider_ref' => is_string($session->payment_intent ?? null)
-                            ? $session->payment_intent
-                            : ($session->payment_intent->id ?? $payment->provider_ref),
-                        'paid_at' => now(),
-                        'raw_payload' => json_encode($event->toArray()),
-                        'updated_at' => now(),
-                    ]);
+            switch ($event->type) {
+                case 'checkout.session.completed':
+                    if (($session->payment_status ?? null) === 'paid') {
+                        $this->markPaymentPaid($payment, $session, $event);
+                    }
+                    // Async methods can complete this session before payment settles.
+                    return;
 
-                DB::table('orders')
-                    ->where('id', $payment->order_id)
-                    ->where('payment_status', '!=', 'paid')
-                    ->update([
-                        'payment_status' => 'paid',
-                        'updated_at' => now(),
-                    ]);
+                case 'checkout.session.async_payment_succeeded':
+                    $this->markPaymentPaid($payment, $session, $event);
+                    return;
 
-                return;
+                case 'checkout.session.async_payment_failed':
+                case 'checkout.session.expired':
+                    $this->markPaymentFailed($payment, $event);
+                    return;
             }
+        });
+    }
 
-            if (! in_array($event->type, [
-                'checkout.session.expired',
-                'checkout.session.async_payment_failed',
-            ], true)) {
-                return;
-            }
+    private function findPaymentForSession(object $session): ?object
+    {
+        if (! isset($session->id) && ! isset($session->metadata->payment_id)) {
+            return null;
+        }
 
+        return DB::table('payments')
+            ->where('provider', 'stripe')
+            ->where(function ($query) use ($session): void {
+                if (isset($session->id)) {
+                    $query->where('provider_session_id', $session->id);
+                    // Keep processing sessions created before provider_session_id was added.
+                    $query->orWhere('provider_ref', $session->id);
+                }
+                if (isset($session->metadata->payment_id)) {
+                    $query->orWhere('id', (int) $session->metadata->payment_id);
+                }
+            })
+            ->lockForUpdate()
+            ->first();
+    }
+
+    private function markPaymentPaid(object $payment, object $session, Event $event): void
+    {
+        if ($payment->status !== 'succeeded') {
             DB::table('payments')
                 ->where('id', $payment->id)
                 ->update([
-                    'status' => 'failed',
+                    'status' => 'succeeded',
+                    'provider_ref' => is_string($session->payment_intent ?? null)
+                        ? $session->payment_intent
+                        : ($session->payment_intent->id ?? $payment->provider_ref),
+                    'paid_at' => $payment->paid_at ?? now(),
                     'raw_payload' => json_encode($event->toArray()),
                     'updated_at' => now(),
                 ]);
+        }
 
-            DB::table('orders')
-                ->where('id', $payment->order_id)
-                ->where('payment_status', 'unpaid')
-                ->update([
-                    'payment_status' => 'failed',
-                    'updated_at' => now(),
-                ]);
-        });
+        DB::table('orders')
+            ->where('id', $payment->order_id)
+            ->where('payment_status', '!=', 'paid')
+            ->update([
+                'payment_status' => 'paid',
+                'updated_at' => now(),
+            ]);
+    }
+
+    private function markPaymentFailed(object $payment, Event $event): void
+    {
+        if ($payment->status === 'succeeded') {
+            return;
+        }
+
+        DB::table('payments')
+            ->where('id', $payment->id)
+            ->update([
+                'status' => 'failed',
+                'raw_payload' => json_encode($event->toArray()),
+                'updated_at' => now(),
+            ]);
+
+        DB::table('orders')
+            ->where('id', $payment->order_id)
+            ->where('payment_status', 'unpaid')
+            ->update([
+                'payment_status' => 'failed',
+                'updated_at' => now(),
+            ]);
     }
 
     public function expireForOrder(int $orderId): void
