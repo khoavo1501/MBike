@@ -29,6 +29,7 @@ const ForgotPasswordPage = lazy(() => import('./features/account/pages/ForgotPas
 const VerifyEmailPage = lazy(() => import('./features/account/pages/VerifyEmailPage.jsx'))
 const SocialCallbackPage = lazy(() => import('./features/account/pages/SocialCallbackPage.jsx'))
 const InternalChangePasswordPage = lazy(() => import('./features/account/pages/InternalChangePasswordPage.jsx'))
+const InternalProfilePage = lazy(() => import('./features/account/pages/InternalProfilePage.jsx'))
 const ProfilePage = lazy(() => import('./features/account/pages/ProfilePage.jsx'))
 const StaffAccountsPage = lazy(() => import('./features/account/pages/StaffAccountsPage.jsx'))
 const CustomersPage = lazy(() => import('./features/account/pages/CustomersPage.jsx'))
@@ -147,6 +148,7 @@ export const router = createBrowserRouter([
       { path: '/admin/accounts/staff', element: page(StaffAccountsPage) },
       { path: '/admin/accounts/customers', element: page(CustomersPage) },
       { path: '/admin/audit-logs', element: page(AuditLogsPage) },
+      { path: '/admin/profile', element: page(InternalProfilePage) },
       ...portalRoutes('/admin', admin),
     ],
   },
@@ -162,6 +164,7 @@ export const router = createBrowserRouter([
       { path: '/manager/categories', element: page(ManagerTaxonomyPage, { resource: 'categories' }) },
       { path: '/manager/brands', element: page(ManagerTaxonomyPage, { resource: 'brands' }) },
       { path: '/manager/staff', element: page(StaffAccountsPage) },
+      { path: '/manager/profile', element: page(InternalProfilePage) },
       ...portalRoutes('/manager', manager),
     ],
   },
@@ -169,6 +172,7 @@ export const router = createBrowserRouter([
     element: <RouteGuard roles={['staff', 'manager']} />,
     children: [
       { path: '/staff/orders/:id', element: page(StaffOrderDetailPage, { role: 'staff' }) },
+      { path: '/staff/profile', element: page(InternalProfilePage) },
       ...portalRoutes('/staff', staff),
       { path: '/pos', element: page(PosPage) },
       { path: '/pos/history', element: page(PortalPage) },

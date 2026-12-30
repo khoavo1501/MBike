@@ -29,6 +29,7 @@ const MENUS = {
     ['Audit log', '/admin/audit-logs', Activity],
     ['Thống kê', '/admin/statistics', CircleDollarSign],
     ['Xuất dữ liệu', '/admin/exports', ArrowDownToLine],
+    ['Hồ sơ & bảo mật', '/admin/profile', Users],
   ],
   manager: [
     ['Tổng quan', '/manager/dashboard', LayoutDashboard],
@@ -47,6 +48,17 @@ const MENUS = {
     ['Đánh giá & Khiếu nại', '/manager/reviews', Activity],
     ['Chatbot & tri thức', '/manager/chat/knowledge', Bell],
     ['Thống kê', '/manager/statistics', CircleDollarSign],
+    ['Hồ sơ & bảo mật', '/manager/profile', Users],
+  ],
+  staff: [
+    ['Tổng quan', '/staff/dashboard', LayoutDashboard],
+    ['Đơn hàng', '/staff/orders', ClipboardList],
+    ['Kho hàng', '/staff/inventory', Package],
+    ['Khiếu nại', '/staff/complaints', Activity],
+    ['Chat khách hàng', '/staff/chat', Bell],
+    ['Thông báo', '/staff/notifications', Bell],
+    ['Bán tại quầy (POS)', '/pos', ShoppingCart],
+    ['Hồ sơ & bảo mật', '/staff/profile', Users],
   ],
 }
 

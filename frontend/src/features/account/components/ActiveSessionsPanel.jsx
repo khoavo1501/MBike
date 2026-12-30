@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useAuthStore } from '../../../store/authStore.js'
 import { accountApi, extractApiError } from '../api/accountApi.js'
+
+const INTERNAL_ROLES = ['admin', 'manager', 'staff']
 
 function formatTime(isoString) {
   if (!isoString) return 'Chưa có'
@@ -10,30 +13,39 @@ function formatTime(isoString) {
   }
 }
 
-export default function ActiveSessionsPanel() {
+export default function ActiveSessionsPanel({ internal }) {
+  const role = useAuthStore((s) => s.role)
+  const isInternal = typeof internal === 'boolean' ? internal : INTERNAL_ROLES.includes(role)
+
   const [sessions, setSessions] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
 
+  const listFn = isInternal ? accountApi.listInternalSessions : accountApi.listSessions
+  const revokeFn = isInternal ? accountApi.revokeInternalSession : accountApi.revokeSession
+  const revokeOthersFn = isInternal
+    ? accountApi.revokeOtherInternalSessions
+    : accountApi.revokeOtherSessions
+
   const refreshSessions = useCallback(async () => {
     try {
-      const res = await accountApi.listSessions()
+      const res = await listFn()
       setSessions(res?.data ?? [])
     } catch (err) {
       setError(extractApiError(err, 'Không thể tải danh sách phiên đăng nhập.'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [listFn])
 
   useEffect(() => {
     let cancelled = false
 
     const load = async () => {
       try {
-        const res = await accountApi.listSessions()
+        const res = await listFn()
         if (!cancelled) {
           setSessions(res?.data ?? [])
         }
@@ -52,14 +64,14 @@ export default function ActiveSessionsPanel() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [listFn])
 
   const handleRevoke = async (sessionId) => {
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      await accountApi.revokeSession(sessionId)
+      await revokeFn(sessionId)
       setNotice('Đã thu hồi phiên đăng nhập.')
       await refreshSessions()
     } catch (err) {
@@ -74,7 +86,7 @@ export default function ActiveSessionsPanel() {
     setError('')
     setNotice('')
     try {
-      const res = await accountApi.revokeOtherSessions()
+      const res = await revokeOthersFn()
       const count = res?.data?.revoked_count ?? 0
       setNotice(`Đã đăng xuất ${count} thiết bị khác.`)
       await refreshSessions()
