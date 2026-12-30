@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, Heart, MapPin, PackageCheck, ShieldCheck, UserRound } from 'lucide-react'
+import { ArrowLeft, Heart, PackageCheck } from 'lucide-react'
+import CustomerAccountNavigation from '../features/account/components/CustomerAccountNavigation.jsx'
 import { useAuthStore } from '../store/authStore.js'
 import { orderService } from '../services/orderService.js'
 import { wishlistService } from '../services/wishlistService.js'
@@ -26,15 +27,6 @@ const orderStatusLabels = {
   rejected: 'Bị từ chối',
   cancelled: 'Đã hủy',
 }
-
-const menu = [
-  [UserRound, 'Tổng quan', '/account'],
-  [UserRound, 'Hồ sơ cá nhân', '/account/profile'],
-  [PackageCheck, 'Đơn hàng', '/account/orders'],
-  [MapPin, 'Địa chỉ', '/account/addresses'],
-  [Heart, 'Yêu thích', '/account/wishlist'],
-  [ShieldCheck, 'Bảo mật', '/account/security'],
-]
 
 export default function AccountPage() {
   const user = useAuthStore((state) => state.user)
@@ -230,7 +222,7 @@ export default function AccountPage() {
         : 'Tài khoản của tôi'
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-10 lg:px-8">
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:py-10 lg:px-8">
       <Link
         to="/"
         className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"
@@ -239,29 +231,14 @@ export default function AccountPage() {
         Quay lại trang chủ
       </Link>
       <p className="text-xs font-bold uppercase tracking-[.2em] text-primary">My MBike</p>
-      <h1 className="mt-2 text-3xl font-semibold">Xin chào, {user?.full_name || 'bạn'}!</h1>
+      <h1 className="mt-2 break-words text-2xl font-semibold sm:text-3xl">Xin chào, {user?.full_name || 'bạn'}!</h1>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[240px_1fr]">
-        <nav className="h-fit rounded-2xl border bg-white p-3">
-          {menu.map(([Icon, label, to]) => (
-            <Link
-              key={to}
-              to={to}
-              className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm ${
-                location.pathname === to || (to === '/account/orders' && isOrderDetail)
-                  ? 'bg-secondary font-semibold text-primary'
-                  : 'text-muted-foreground hover:bg-muted'
-              }`}
-            >
-              <Icon className="size-4" />
-              {label}
-            </Link>
-          ))}
-        </nav>
+      <div className="mt-6 grid min-w-0 gap-4 lg:mt-8 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6">
+        <CustomerAccountNavigation />
 
-        <section className="min-w-0 rounded-2xl border bg-white p-6">
-          <div className="flex items-center justify-between gap-4">
-            <div>
+        <section className="min-w-0 rounded-2xl border bg-white p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 break-words">
               <h2 className="text-xl font-semibold">{heading}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {user?.email || 'customer@example.com'}

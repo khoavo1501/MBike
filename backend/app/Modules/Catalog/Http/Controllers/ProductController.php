@@ -3,6 +3,7 @@
 namespace App\Modules\Catalog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Catalog\Http\Requests\ProductImageRequest;
 use App\Modules\Catalog\Http\Requests\ProductIndexRequest;
 use App\Modules\Catalog\Http\Requests\StoreProductRequest;
 use App\Modules\Catalog\Http\Requests\UpdateProductRequest;
@@ -12,6 +13,7 @@ use App\Modules\Catalog\Http\Resources\ProductVariantResource;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductImage;
 use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Catalog\Services\ProductImageStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -169,43 +171,25 @@ class ProductController extends Controller
         return response()->json(['message' => 'Product variant deleted.']);
     }
 
-    public function storeImage(Request $request, Product $product)
+    public function storeImage(ProductImageRequest $request, Product $product, ProductImageStorage $storage)
     {
-        $data = $request->validate(['variant_id' => ['nullable', 'integer', Rule::exists('product_variants', 'id')->where('product_id', $product->id)->whereNull('deleted_at')], 'url' => ['required', 'url', 'max:2048'], 'is_primary' => ['sometimes', 'boolean'], 'sort_order' => ['sometimes', 'integer', 'min:0']]);
-        $image = DB::transaction(function () use ($product, $data) {
-            if ($data['is_primary'] ?? false) {
-                $product->images()->update(['is_primary' => false]);
-            }
-
-            return $product->images()->create($data);
-        });
+        $image = $storage->save($product, $request->validated());
 
         return (new ProductImageResource($image))->response()->setStatusCode(201);
     }
 
-    public function updateImage(Request $request, Product $product, ProductImage $image)
+    public function updateImage(ProductImageRequest $request, Product $product, ProductImage $image, ProductImageStorage $storage)
     {
         abort_unless($image->product_id === $product->id, 404);
-        $data = $request->validate([
-            'variant_id' => ['sometimes', 'nullable', 'integer', Rule::exists('product_variants', 'id')->where('product_id', $product->id)->whereNull('deleted_at')],
-            'url' => ['sometimes', 'required', 'url', 'max:2048'],
-            'is_primary' => ['sometimes', 'boolean'],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-        ]);
-        DB::transaction(function () use ($product, $image, $data) {
-            if ($data['is_primary'] ?? false) {
-                $product->images()->whereKeyNot($image->id)->update(['is_primary' => false]);
-            }
-            $image->update($data);
-        });
+        $image = $storage->save($product, $request->validated(), $image);
 
         return new ProductImageResource($image);
     }
 
-    public function destroyImage(Product $product, ProductImage $image)
+    public function destroyImage(Product $product, ProductImage $image, ProductImageStorage $storage)
     {
         abort_unless($image->product_id === $product->id, 404);
-        $image->delete();
+        $storage->delete($image);
 
         return response()->json(['message' => 'Product image deleted.']);
     }

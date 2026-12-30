@@ -4,6 +4,7 @@ import { ArrowLeft, Minus, Plus, ShoppingBag, Star } from 'lucide-react'
 import ProductGallery from '../components/storefront/ProductGallery.jsx'
 import RelatedProducts from '../components/storefront/RelatedProducts.jsx'
 import VariantSelector from '../components/storefront/VariantSelector.jsx'
+import CompareButton from '../features/catalog/compare/CompareButton.jsx'
 import { catalogService } from '../services/repositories.js'
 import { mockRepository } from '../services/mock/repository.js'
 
@@ -57,13 +58,13 @@ function ProductContent({ product }) {
     setAdded(true)
   }
 
-  return <main className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+  return <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8 lg:px-8">
     <Link to="/products" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary">
       <ArrowLeft className="size-4" /> Quay lại bộ sưu tập
     </Link>
-    <div className="mt-7 grid gap-10 lg:grid-cols-2">
+    <div className="mt-5 grid min-w-0 gap-5 lg:mt-7 lg:grid-cols-2 lg:gap-10">
       <ProductGallery product={product} variant={selected} />
-      <section className="py-3">
+      <section className="min-w-0 py-3">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-primary">
           {[product.brand, product.category?.name || product.type].filter(Boolean).join(' · ')}
         </p>
@@ -95,12 +96,13 @@ function ProductContent({ product }) {
             <ShoppingBag className="size-4" /> {added ? 'Đã thêm vào giỏ' : 'Thêm vào giỏ hàng'}
           </button>
         </div>
+        <div className="mt-4"><CompareButton product={product} showGuidance /></div>
       </section>
     </div>
-    <section className="mt-16 rounded-2xl border bg-white p-6 sm:p-9">
+    <section className="mt-8 rounded-2xl border bg-white p-4 sm:mt-16 sm:p-9">
       <h2 className="text-xl font-semibold">Thông số kỹ thuật</h2>
       {Object.keys(product.specs).length ? <dl className="mt-5 grid gap-3 sm:grid-cols-2">
-        {Object.entries(product.specs).map(([key, value]) => <div key={key} className="flex justify-between gap-4 border-b py-3 text-sm">
+        {Object.entries(product.specs).map(([key, value]) => <div key={key} className="flex flex-wrap justify-between gap-2 break-words border-b py-3 text-sm">
           <dt className="text-muted-foreground">{key.replaceAll('_', ' ')}</dt>
           <dd className="font-medium">{typeof value === 'object' ? JSON.stringify(value) : String(value)}</dd>
         </div>)}

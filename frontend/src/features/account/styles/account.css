@@ -151,7 +151,7 @@
 
 .address-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: var(--space-3);
 }
 
@@ -320,4 +320,12 @@
   .form-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.account-tabs { flex-wrap: wrap; }
+.field, .field input, .field select, .field textarea { min-width: 0; }
+@media (max-width: 640px) {
+  .account-card { width: 100%; margin: 1rem auto; }
+  .card { padding: 1rem; }
+  .account-tab { padding: 0.5rem 0.75rem; }
 }

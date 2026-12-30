@@ -52,7 +52,7 @@ export default function SearchSuggestions() {
   }
   return <form onSubmit={submit} onBlur={(event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) { setOpen(false); setActiveIndex(-1) }
-  }} className="relative order-last flex w-full items-center rounded-full border bg-muted/60 px-4 md:order-none md:ml-auto md:max-w-sm md:flex-1">
+  }} className="relative flex w-full items-center rounded-full border bg-muted/60 px-4">
     <Search className="size-4 text-muted-foreground" />
     <input role="combobox" aria-label="Tìm xe, thương hiệu" aria-autocomplete="list" aria-expanded={expanded}
       aria-controls={id} aria-activedescendant={expanded && activeIndex >= 0 ? id + '-' + activeIndex : undefined}
@@ -60,7 +60,7 @@ export default function SearchSuggestions() {
       onChange={(event) => { setQuery(event.target.value); setOpen(true); setActiveIndex(-1) }}
       placeholder="Tìm xe, thương hiệu..." className="h-10 min-w-0 flex-1 bg-transparent px-3 text-sm outline-none" />
     <button aria-label="Tìm kiếm"><Search className="size-4 text-muted-foreground" /></button>
-    {expanded && <div className="absolute left-0 right-0 top-full z-50 mt-2 rounded-xl border bg-white p-2 shadow-lg">
+    {expanded && <div className="absolute left-0 right-0 top-full z-50 mt-2 max-h-[min(50dvh,24rem)] overflow-y-auto rounded-xl border bg-white p-2 shadow-lg">
       <div id={id} role="listbox" aria-label="Gợi ý sản phẩm">
         {items.map((item, index) => <button type="button" role="option" aria-selected={index === activeIndex}
           id={id + '-' + index} key={item.id} tabIndex={-1} onMouseDown={(event) => event.preventDefault()}

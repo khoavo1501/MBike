@@ -1,3 +1,4 @@
+import AccountPortalShell from '../../account/components/AccountPortalShell.jsx'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ClipboardList, MapPin, PackageCheck, Send, ShieldAlert } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
@@ -84,7 +85,8 @@ export default function StaffOrderDetailPage({ role = 'staff' }) {
   const nextStatus = order ? nextStatuses[order.status] : null
 
   return (
-    <main className="min-h-screen bg-muted/50">
+    <AccountPortalShell title="Chi tiết đơn hàng">
+    <div className="min-w-0">
       <header className="border-b bg-white px-5 py-4 sm:px-8">
         <Link to={`/${role}/orders`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary">
           <ArrowLeft className="size-4" /> Quay lại danh sách đơn
@@ -267,6 +269,7 @@ export default function StaffOrderDetailPage({ role = 'staff' }) {
           </>
         )}
       </div>
-    </main>
+    </div>
+    </AccountPortalShell>
   )
 }

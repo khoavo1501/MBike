@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { cartService } from '../../services/cartService.js'
 import { wishlistService } from '../../services/wishlistService.js'
 import { useAuthStore } from '../../store/authStore.js'
+import CompareButton from '../../features/catalog/compare/CompareButton.jsx'
 
 const money = (value) =>
   new Intl.NumberFormat('vi-VN', {
@@ -76,16 +77,16 @@ export default function ProductCard({ product }) {
   }
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card transition hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-950/5">
-      <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-        <Link to={`/products/${product.slug}`}>
+      <div className="relative aspect-[4/3] overflow-hidden bg-white">
+        <Link to={`/products/${product.slug}`} className="block h-full">
           <img
             src={product.image}
             alt={product.name}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+            className="h-full w-full object-contain transition duration-500"
             loading="lazy"
             onError={(e) => {
-              e.currentTarget.src =
-                'https://images.unsplash.com/photo-1485965120184-e220f721d03e?auto=format&fit=crop&w=900&q=80'
+              const fallback = 'https://images.unsplash.com/photo-1485965120184-e220f721d03e?auto=format&fit=crop&w=900&q=80'
+              if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
             }}
           />
         </Link>
@@ -108,7 +109,7 @@ export default function ProductCard({ product }) {
           </p>
         )}
       </div>
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex min-w-0 flex-1 flex-col p-4">
         <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-muted-foreground">
           <span>{product.brand}</span>
           <span className="inline-flex items-center gap-1 normal-case tracking-normal">
@@ -122,7 +123,7 @@ export default function ProductCard({ product }) {
         >
           {product.name}
         </Link>
-        <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
           <span className="font-bold text-primary">{money(product.price)}</span>
           <div className="flex items-center gap-2">
             <button
@@ -149,6 +150,7 @@ export default function ProductCard({ product }) {
             {cartError}
           </p>
         )}
+        <div className="mt-3"><CompareButton product={product} /></div>
       </div>
     </article>
   )

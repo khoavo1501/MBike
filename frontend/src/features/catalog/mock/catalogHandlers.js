@@ -15,6 +15,25 @@ const publicTree = (items) => items.filter((item) => item.is_active).map((item) 
   ...item, children: publicTree(item.children || []),
 }))
 
+async function relationPayload(request) {
+  if (!request.headers.get('content-type')?.includes('multipart/form-data')) return request.json()
+  const form = await request.formData()
+  const file = form.get('image')
+  if (!file || typeof file.arrayBuffer !== 'function' || file.size > 2 * 1024 * 1024 ||
+    !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new CatalogMockError('Ảnh không hợp lệ. Chọn JPG, PNG hoặc WebP tối đa 2 MB.')
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return {
+    url: 'data:' + file.type + ';base64,' + btoa(binary),
+    variant_id: form.get('variant_id') ? Number(form.get('variant_id')) : null,
+    is_primary: form.get('is_primary') === '1',
+    sort_order: Number(form.get('sort_order') || 0),
+  }
+}
+
 export const catalogHandlers = [
   http.get(/\/internal\/products$/, handle(({ request }) => store.productPage(paramsOf(request), true))),
   http.get(/\/internal\/products\/\d+$/, handle(({ request }) => data(store.expanded(store.find('products', idFrom(request)))))),
@@ -26,7 +45,9 @@ export const catalogHandlers = [
     const base = new RegExp('/internal/products/\\d+/' + kind + '$')
     const item = new RegExp('/internal/products/\\d+/' + kind + '/\\d+$')
     return [
-      http.post(base, handle(async ({ request }) => data(store.relation(idFrom(request, 2), kind, null, await request.json())), 201)),
+      http.post(base, handle(async ({ request }) => data(store.relation(idFrom(request, 2), kind, null, await relationPayload(request))), 201)),
+      ...(kind === 'images' ? [http.post(item, handle(async ({ request }) =>
+        data(store.relation(idFrom(request, 3), kind, idFrom(request), await relationPayload(request)))))] : []),
       http.put(item, handle(async ({ request }) => data(store.relation(idFrom(request, 3), kind, idFrom(request), await request.json())))),
       http.delete(item, handle(({ request }) => store.relation(idFrom(request, 3), kind, idFrom(request), {}, true))),
     ]

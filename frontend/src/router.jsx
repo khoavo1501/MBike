@@ -5,6 +5,7 @@ import StorefrontLayout from './layouts/StorefrontLayout.jsx'
 const HomePage = lazy(() => import('./pages/HomePage.jsx'))
 const ProductsPage = lazy(() => import('./pages/ProductsPage.jsx'))
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage.jsx'))
+const ComparePage = lazy(() => import('./features/catalog/compare/ComparePage.jsx'))
 const CartPage = lazy(() => import('./pages/CartPage.jsx'))
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage.jsx'))
 const OrderSuccessPage = lazy(() => import('./pages/OrderSuccessPage.jsx'))
@@ -94,6 +95,7 @@ const storefrontChildren = [
   { path: '/', element: page(HomePage) },
   { path: '/products', element: page(ProductsPage) },
   { path: '/products/:slug', element: page(ProductDetailPage) },
+  { path: '/compare', element: page(ComparePage) },
   { path: '/categories/:slug', element: page(ProductsPage) },
   { path: '/brands/:slug', element: page(ProductsPage) },
   { path: '/search', element: page(ProductsPage) },

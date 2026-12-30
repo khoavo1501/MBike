@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore.js'
 import { accountApi, extractApiError } from '../api/accountApi.js'
 import AddressBookPanel from '../components/AddressBookPanel.jsx'
+import CustomerAccountNavigation from '../components/CustomerAccountNavigation.jsx'
 import '../styles/account.css'
 
 export default function ProfilePage() {
@@ -161,7 +162,9 @@ export default function ProfilePage() {
   const initials = (user?.full_name || user?.email || 'U').slice(0, 1).toUpperCase()
 
   return (
-    <section className="card stack account-card account-card--wide">
+    <main className="mx-auto grid max-w-7xl min-w-0 gap-4 px-4 py-6 sm:py-10 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6 lg:px-8">
+    <CustomerAccountNavigation />
+    <section className="card stack account-card account-card--wide min-w-0">
       <div className="account-links">
         <div>
           <Link to="/account" className="account-link">
@@ -326,5 +329,6 @@ export default function ProfilePage() {
 
       {activeTab === 'addresses' && <AddressBookPanel />}
     </section>
+    </main>
   )
 }

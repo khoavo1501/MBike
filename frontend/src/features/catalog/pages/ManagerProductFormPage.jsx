@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import PortalShell from '../../promo/components/PortalShell.jsx'
 import ProductRelationsEditor from '../components/ProductRelationsEditor.jsx'
+import { ProductImagePicker, ProductImagesUploader, useProductImageQueue } from '../components/ProductImagePicker.jsx'
 import { errorMessage, flattenCategories, productPayload } from '../catalogForms.js'
 import { catalogAdminRepository as api } from '../../../services/api/catalogAdminRepository.js'
 
@@ -29,6 +30,8 @@ function ProductForm({ id }) {
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [createdId, setCreatedId] = useState(null)
+  const imageQueue = useProductImageQueue()
   useEffect(() => {
     let active = true
     Promise.all([api.list('categories'), api.list('brands'), id ? api.product(id) : Promise.resolve(null)]).then(
@@ -54,7 +57,13 @@ function ProductForm({ id }) {
     try {
       const payload = productPayload(form)
       if (!id) {
-        const item = await api.createProduct({ ...payload, status: form.status })
+        const item = createdId ? { id: createdId } : await api.createProduct({ ...payload, status: form.status })
+        setCreatedId(item.id)
+        const failed = await imageQueue.upload(item.id)
+        if (failed) {
+          setError('Sản phẩm đã được tạo. Một số ảnh chưa tải được, hãy thử lại bên dưới.')
+          return
+        }
         navigate('/manager/products/' + item.id, { replace: true })
         return
       }
@@ -73,7 +82,7 @@ function ProductForm({ id }) {
       {notice && <p role="status" className="mb-4 text-primary">{notice}</p>}
       {id && !product ? <button onClick={() => { setLoading(true); setError(''); setAttempt((n) => n + 1) }} className="text-primary underline">Thử lại</button> :
         <form onSubmit={save} className="rounded-2xl border bg-white p-5">
-          <fieldset disabled={saving} className="grid gap-4 sm:grid-cols-2">
+          <fieldset disabled={saving || Boolean(createdId)} className="grid gap-4 sm:grid-cols-2">
             {Object.keys(labels).map((key) => <label key={key} className="text-sm font-medium">{labels[key]}
               <input type={key === 'base_price' ? 'number' : key === 'source_url' ? 'url' : 'text'}
                 min={key === 'base_price' ? 0 : undefined} required={['name', 'base_price'].includes(key)}
@@ -101,10 +110,23 @@ function ProductForm({ id }) {
               <textarea rows={key === 'specs' ? 5 : 3} value={form[key]} onChange={(e) => field(key, e.target.value)}
                 className="mt-1 w-full rounded-lg border px-3 py-2 font-normal" />
             </label>)}
+            {!id && !createdId && <div className="sm:col-span-2"><ProductImagePicker queue={imageQueue} /></div>}
             <button className="rounded-lg bg-primary px-4 py-2 text-white sm:col-span-2">{saving ? 'Đang lưu…' : 'Lưu sản phẩm'}</button>
           </fieldset>
         </form>}
-      {!id && <p className="mt-3 text-sm text-muted-foreground">Lưu sản phẩm trước để thêm biến thể và hình ảnh.</p>}
+      {!id && !createdId && <p className="mt-3 text-sm text-muted-foreground">Lưu sản phẩm để thêm biến thể.</p>}
+      {!id && createdId && <div className="mt-4 space-y-3">
+        <ProductImagePicker queue={imageQueue} disabled={saving} />
+        <button type="button" disabled={saving} onClick={async () => {
+          setSaving(true); setError('')
+          const failed = await imageQueue.upload(createdId)
+          setSaving(false)
+          if (failed) setError('Một số ảnh chưa tải được. Vui lòng thử lại.')
+          else navigate('/manager/products/' + createdId, { replace: true })
+        }} className="rounded-lg bg-primary px-4 py-2 text-white">{saving ? 'Đang tải…' : 'Thử tải ảnh còn lại'}</button>
+        <Link to={'/manager/products/' + createdId} className="ml-3 text-sm text-primary underline">Mở sản phẩm đã tạo</Link>
+      </div>}
+      {product && <ProductImagesUploader product={product} refresh={refreshProduct} />}
       {product && <div className="mt-6 grid gap-5 xl:grid-cols-2">
         <ProductRelationsEditor product={product} kind="variants" refresh={refreshProduct} />
         <ProductRelationsEditor product={product} kind="images" refresh={refreshProduct} />

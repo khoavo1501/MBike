@@ -91,7 +91,7 @@ export default function AuditLogsPage() {
 
       <section className="overflow-hidden rounded-2xl border bg-white">
         <div className="flex flex-wrap items-center gap-3 border-b p-4">
-          <label className="flex min-w-52 flex-1 items-center gap-2 rounded-xl border px-3">
+          <label className="flex w-full min-w-0 items-center gap-2 rounded-xl border px-3 sm:w-auto sm:flex-1">
             <Search className="size-4 text-muted-foreground" />
             <input
               value={query}
@@ -153,7 +153,7 @@ export default function AuditLogsPage() {
             <p className="mt-3 font-semibold">Chưa có bản ghi audit log nào</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div role="region" aria-label="Bảng dữ liệu" tabIndex={0} className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
