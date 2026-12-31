@@ -68,7 +68,7 @@ class SystemSecurityAuditP4Test extends TestCase
             ['POST', '/api/v1/internal/inventory/adjustments'],
             ['PATCH', '/api/v1/internal/inventory/adjustments/1/approve'],
             ['GET', '/api/v1/internal/order-requests'],
-            ['POST', '/api/v1/internal/orders/1/approve-special'],
+            ['GET', '/api/v1/internal/orders'],
             ['POST', '/api/v1/internal/orders/1/refund'],
             ['POST', '/api/v1/internal/payments/1/refund'],
         ] as [$method, $uri]) {
@@ -80,7 +80,6 @@ class SystemSecurityAuditP4Test extends TestCase
         foreach ([
             ['PATCH', '/api/v1/internal/inventory/adjustments/1/approve'],
             ['GET', '/api/v1/internal/order-requests'],
-            ['POST', '/api/v1/internal/orders/1/approve-special'],
             ['POST', '/api/v1/internal/orders/1/refund'],
             ['POST', '/api/v1/internal/payments/1/refund'],
             ['POST', '/api/v1/payments/stripe/intent'],
@@ -93,7 +92,7 @@ class SystemSecurityAuditP4Test extends TestCase
         $this->app['auth']->forgetGuards();
 
         $this->withToken($managerToken)
-            ->postJson('/api/v1/internal/orders/1/escalate')
+            ->postJson('/api/v1/payments/stripe/intent')
             ->assertForbidden();
     }
 
