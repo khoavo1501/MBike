@@ -58,7 +58,7 @@ Route::prefix('auth')->group(function () {
         ->name('auth.logout');
 });
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
     Route::get('/me', [AuthController::class, 'me'])->name('auth.me');
 
     Route::middleware('role:customer')->group(function () {

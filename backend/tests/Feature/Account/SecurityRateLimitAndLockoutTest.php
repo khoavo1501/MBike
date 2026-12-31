@@ -133,4 +133,21 @@ class SecurityRateLimitAndLockoutTest extends TestCase
             ->getJson('/api/v1/me')
             ->assertUnauthorized();
     }
+
+    public function test_locked_customer_with_remaining_token_is_blocked_by_active_middleware(): void
+    {
+        $customer = User::factory()->create([
+            'email' => 'direct-lock@example.com',
+            'password' => 'Secret123!',
+        ]);
+        $customer->assignRole(RoleName::Customer->value);
+
+        $token = $customer->createToken('customer-auth', ['customer'])->plainTextToken;
+
+        $customer->forceFill(['status' => 'locked'])->save();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/me')
+            ->assertForbidden();
+    }
 }
