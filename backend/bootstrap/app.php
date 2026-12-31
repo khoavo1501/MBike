@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Account\Http\Middleware\EnsureActiveAccount;
 use App\Modules\Account\Http\Middleware\EnsureInternalUser;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
+            'account.active' => EnsureActiveAccount::class,
             'internal' => EnsureInternalUser::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
