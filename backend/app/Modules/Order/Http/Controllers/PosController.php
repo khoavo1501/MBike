@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Modules\Inventory\Exceptions\InventoryConflictException;
 use App\Modules\Order\Http\Requests\StorePosSaleRequest;
 use App\Modules\Order\Http\Resources\OrderResource;
+use App\Modules\Order\Models\Order;
 use App\Modules\Order\Services\PosOrderService;
 use App\Modules\Payment\Services\PaymentService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
@@ -54,5 +56,13 @@ class PosController extends Controller
             'data' => (new OrderResource($order))->resolve($request),
             'checkout_url' => $checkoutUrl,
         ], 201);
+    }
+
+    public function downloadBillPdf(Order $order, PaymentService $payments): Response
+    {
+        abort_unless($order->channel === 'pos', 404);
+        abort_unless($order->payment_status === 'paid', 409, 'Chỉ bill đã thanh toán mới có thể in.');
+
+        return $payments->invoice($order);
     }
 }

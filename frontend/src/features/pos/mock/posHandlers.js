@@ -3,6 +3,7 @@ import { catalogMockStore } from '../../catalog/mock/catalogMockStore.js'
 import { deductForPos } from '../../inventory/mock/warehouseHandlers.js'
 
 let sequence = 0
+export const posOrders = []
 
 function makeSale(body, paymentMethod) {
   if (!Array.isArray(body.items) || body.items.length === 0) {
@@ -61,6 +62,7 @@ function makeSale(body, paymentMethod) {
     created_at: now,
     updated_at: now,
   }
+  posOrders.unshift(order)
 
   return order
 }

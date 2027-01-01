@@ -307,12 +307,14 @@ Giao diện riêng `/pos` cho Staff, dùng chung module Catalog, Order, Payment,
 | POST | `/internal/pos/carts/{id}/customer` | Gắn khách theo SĐT (tùy chọn) | Staff |
 | POST | `/internal/pos/orders/cash` | Tạo đơn POS tiền mặt từ các biến thể/số lượng, trừ kho và ghi payment đã thu | Staff, Manager, Admin |
 | POST | `/internal/pos/orders/stripe` | Tạo đơn POS pending, giữ tồn kho và trả URL Stripe Checkout; webhook thành công hoàn tất đơn/trừ kho, thất bại hoặc hết hạn nhả tồn | Staff, Manager, Admin |
-| GET | `/internal/pos/bills` | Lịch sử bill (tra theo mã/SĐT) | Staff |
-| GET | `/internal/pos/bills/{id}` | Chi tiết bill | Staff |
-| GET | `/internal/pos/bills/{id}/pdf` | In/tải bill | Staff |
+| GET | `/internal/orders?channel=pos` | Lịch sử bill (tra theo mã/SĐT) | Staff, Manager, Admin |
+| GET | `/internal/orders/{id}` | Chi tiết bill | Staff, Manager, Admin |
+| GET | `/internal/pos/bills/{id}/pdf` | In/tải bill đã thanh toán | Staff, Manager, Admin |
 | POST | `/internal/pos/bills/{id}/email` | Gửi bill qua mail | Staff |
 | POST | `/internal/pos/bills/{id}/void-request` | Yêu cầu hủy/hoàn bill | Staff |
 | PATCH | `/internal/pos/bills/{id}/void-approve` | Duyệt hủy/hoàn bill (hoàn kho) | Manager |
+
+`GET /internal/pos/bills/{id}/pdf` chỉ trả PDF khi bill POS đã thanh toán.
 
 `POST /internal/pos/orders/cash` nhận `items: [{variant_id, quantity}]` cùng thông tin khách hàng tùy chọn. Backend tự chốt giá từ Catalog; tạo đơn `channel=pos`, trạng thái `completed`, payment `cash/paid`, ghi lịch sử và trừ tồn kèm stock movement trong cùng transaction. Giá gửi từ trình duyệt không được dùng để tính tiền.
 `POST /internal/pos/orders/stripe` nhận cùng payload với endpoint tiền mặt. Backend tạo đơn `channel=pos` ở trạng thái `pending/unpaid`, giữ tồn kho và trả `checkout_url`. Webhook thanh toán thành công cập nhật payment, trừ phần tồn đã giữ và chuyển đơn sang `completed`; webhook thất bại/hết hạn nhả reservation và chuyển đơn sang `cancelled/failed`. Giá luôn được lấy từ Catalog, không nhận giá từ trình duyệt.

@@ -16,6 +16,11 @@ Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager|admin'])
     });
 
 Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager|admin'])
+    ->get('/internal/pos/bills/{order}/pdf', [PosController::class, 'downloadBillPdf'])
+    ->whereNumber('order')
+    ->name('orders.internal.pos.bills.pdf');
+
+Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager|admin'])
     ->prefix('internal/orders')
     ->name('orders.internal.')
     ->group(function (): void {

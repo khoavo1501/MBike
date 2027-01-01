@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import { posOrders } from '../../pos/mock/posHandlers.js'
 
 const demoOrders = [
   {
@@ -93,11 +94,11 @@ const matchesQuery = (order, term) => {
 
 const findOrder = (request) => {
   const id = decodeURIComponent(new URL(request.url).pathname.split('/').at(-2))
-  return demoOrders.find((item) => String(item.id) === id)
+  return [...demoOrders, ...posOrders].find((item) => String(item.id) === id)
 }
 const findOrderRequest = (request) => {
   const id = decodeURIComponent(new URL(request.url).pathname.split('/').at(-1))
-  for (const order of demoOrders) {
+  for (const order of [...demoOrders, ...posOrders]) {
     const orderRequest = order.order_requests?.find((item) => String(item.id) === id)
     if (orderRequest) return { order, orderRequest }
   }
@@ -118,8 +119,11 @@ export const orderHandlers = [
     const term = (url.searchParams.get('q') || '').trim().toLowerCase()
     const page = Math.max(1, Number(url.searchParams.get('page') || 1))
     const perPage = Math.min(100, Math.max(1, Number(url.searchParams.get('per_page') || 10)))
-    const filtered = demoOrders.filter((order) =>
-      (!status || order.status === status) && (!term || matchesQuery(order, term)),
+    const channel = url.searchParams.get('channel') || ''
+    const filtered = [...demoOrders, ...posOrders].filter((order) =>
+      (!status || order.status === status)
+      && (!channel || order.channel === channel)
+      && (!term || matchesQuery(order, term)),
     )
     const data = filtered.slice((page - 1) * perPage, page * perPage)
 
@@ -197,7 +201,7 @@ export const orderHandlers = [
   }),
   http.get(/\/internal\/orders\/([^/]+)$/, ({ request }) => {
     const id = decodeURIComponent(new URL(request.url).pathname.split('/').at(-1))
-    const order = demoOrders.find((item) => String(item.id) === id)
+    const order = [...demoOrders, ...posOrders].find((item) => String(item.id) === id)
 
     return order
       ? HttpResponse.json({ data: order })

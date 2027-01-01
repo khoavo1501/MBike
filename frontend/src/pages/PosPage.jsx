@@ -158,6 +158,7 @@ export default function PosPage() {
           <Link to={role === 'manager' ? '/manager/dashboard' : '/staff/dashboard'} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:border-primary hover:text-primary">
             <ArrowLeft className="size-4" /><span className="hidden sm:inline">Về dashboard</span>
           </Link>
+          <Link to="/pos/history" className="rounded-xl border px-3 py-2 text-sm font-medium transition hover:border-primary hover:text-primary">Lịch sử bill</Link>
           <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Ca bán đang mở</span>
         </div>
       </header>
