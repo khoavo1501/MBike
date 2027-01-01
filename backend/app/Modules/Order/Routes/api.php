@@ -3,8 +3,16 @@
 use App\Modules\Order\Http\Controllers\InternalOrderController;
 use App\Modules\Order\Http\Controllers\InternalOrderRequestController;
 use App\Modules\Order\Http\Controllers\OrderController;
+use App\Modules\Order\Http\Controllers\PosController;
 use App\Modules\Payment\Http\Controllers\PaymentController;
 use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager|admin'])
+    ->prefix('internal/pos/orders')
+    ->name('orders.internal.pos.')
+    ->group(function (): void {
+        Route::post('cash', [PosController::class, 'storeCashSale'])->name('cash.store');
+    });
 
 Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager|admin'])
     ->prefix('internal/orders')

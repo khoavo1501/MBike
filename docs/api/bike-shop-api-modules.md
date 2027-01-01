@@ -305,13 +305,15 @@ Giao diện riêng `/pos` cho Staff, dùng chung module Catalog, Order, Payment,
 | POST | `/internal/pos/carts/{id}/coupon` | Áp mã giảm giá | Staff |
 | POST | `/internal/pos/carts/{id}/discount` | Giảm giá tại quầy. Trong hạn mức: Staff; vượt hạn mức trả 403 và cần Manager duyệt | Staff, Manager |
 | POST | `/internal/pos/carts/{id}/customer` | Gắn khách theo SĐT (tùy chọn) | Staff |
-| POST | `/internal/pos/carts/{id}/checkout` | Xác nhận thanh toán (tiền mặt hoặc Stripe), tạo đơn, trừ kho, xuất bill | Staff |
+| POST | `/internal/pos/orders/cash` | Tạo đơn POS tiền mặt từ các biến thể/số lượng, trừ kho và ghi payment đã thu | Staff, Manager, Admin |
 | GET | `/internal/pos/bills` | Lịch sử bill (tra theo mã/SĐT) | Staff |
 | GET | `/internal/pos/bills/{id}` | Chi tiết bill | Staff |
 | GET | `/internal/pos/bills/{id}/pdf` | In/tải bill | Staff |
 | POST | `/internal/pos/bills/{id}/email` | Gửi bill qua mail | Staff |
 | POST | `/internal/pos/bills/{id}/void-request` | Yêu cầu hủy/hoàn bill | Staff |
 | PATCH | `/internal/pos/bills/{id}/void-approve` | Duyệt hủy/hoàn bill (hoàn kho) | Manager |
+
+`POST /internal/pos/orders/cash` nhận `items: [{variant_id, quantity}]` cùng thông tin khách hàng tùy chọn. Backend tự chốt giá từ Catalog; tạo đơn `channel=pos`, trạng thái `completed`, payment `cash/paid`, ghi lịch sử và trừ tồn kèm stock movement trong cùng transaction. Giá gửi từ trình duyệt không được dùng để tính tiền. Thanh toán Stripe POS sẽ được bổ sung theo contract phối hợp với Payment.
 
 ---
 
