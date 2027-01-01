@@ -3,6 +3,7 @@
 namespace App\Modules\Order\Services;
 
 use App\Modules\Inventory\Contracts\InventoryServiceInterface;
+use App\Modules\Notify\Events\OrderStatusChanged;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderRequest;
 use App\Modules\Order\Models\OrderStatusHistory;
@@ -51,7 +52,7 @@ class InternalOrderRequestService
                 );
             }
 
-            if ($decision === 'approved' && in_array($orderRequest->type, ['cancel', 'return'], true)) {
+            if ($decision === 'approved' && in_array($orderRequest->type, ['cancel', 'return', 'pos_void'], true)) {
                 $this->inventory->restoreForOrder(
                     (int) $orderRequest->order_id,
                     $managerId,
@@ -59,8 +60,13 @@ class InternalOrderRequestService
                 );
             }
 
-            if ($decision === 'approved' && $orderRequest->type === 'cancel') {
-                $this->cancelOrder($orderRequest->order, $managerId, $note ?? $orderRequest->reason);
+            if ($decision === 'approved' && in_array($orderRequest->type, ['cancel', 'pos_void'], true)) {
+                $this->cancelOrder(
+                    $orderRequest->order,
+                    $managerId,
+                    $note ?? $orderRequest->reason,
+                    $orderRequest->type === 'pos_void' ? 'approve_pos_void_request' : 'approve_cancel_request',
+                );
                 $this->releaseCouponUsage($orderRequest);
             }
 
@@ -99,6 +105,9 @@ class InternalOrderRequestService
             'cancel' => in_array($order->status, ['confirmed', 'packing', 'shipping'], true),
             'return' => in_array($order->status, ['delivered', 'completed'], true),
             'refund' => $order->payment_status === 'paid',
+            'pos_void' => $order->channel === 'pos'
+                && $order->status === 'completed'
+                && $order->payment_status === 'paid',
             default => false,
         };
 
@@ -114,9 +123,9 @@ class InternalOrderRequestService
         }
     }
 
-    private function cancelOrder(Order $order, int $managerId, string $reason): void
+    private function cancelOrder(Order $order, int $managerId, string $reason, string $action): void
     {
-        $this->changeOrderStatus($order, OrderStatus::Cancelled, $managerId, $reason);
+        $this->changeOrderStatus($order, OrderStatus::Cancelled, $managerId, $reason, $action);
         $order->forceFill(['cancel_reason' => $reason])->save();
     }
 
@@ -125,7 +134,13 @@ class InternalOrderRequestService
         $this->changeOrderStatus($order, OrderStatus::Returned, $managerId, $reason);
     }
 
-    private function changeOrderStatus(Order $order, OrderStatus $status, int $managerId, string $reason): void
+    private function changeOrderStatus(
+        Order $order,
+        OrderStatus $status,
+        int $managerId,
+        string $reason,
+        string $action = 'approve_return_request',
+    ): void
     {
         $fromStatus = $order->status;
         $order->forceFill(['status' => $status->value])->save();
@@ -141,13 +156,27 @@ class InternalOrderRequestService
 
         $order->actions()->create([
             'actor_id' => $managerId,
-            'action' => $status === OrderStatus::Cancelled
-                ? 'approve_cancel_request'
-                : 'approve_return_request',
+            'action' => $action,
             'from_status' => $fromStatus,
             'to_status' => $status->value,
             'note' => $reason,
             'created_at' => now(),
         ]);
+
+        if ($order->user_id !== null) {
+            $order->loadMissing('user');
+
+            OrderStatusChanged::dispatch(
+                (int) $order->user_id,
+                $order->user?->email ?? '',
+                [
+                    'id' => $order->id,
+                    'code' => $order->order_code,
+                    'grand_total' => $order->grand_total,
+                ],
+                $fromStatus,
+                $status->value,
+            );
+        }
     }
 }

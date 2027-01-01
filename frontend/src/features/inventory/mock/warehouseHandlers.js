@@ -69,6 +69,18 @@ export function deductForPos(items) {
   }
 }
 
+export function restoreForPos(items, reason = 'POS bill cancellation approved') {
+  for (const item of items || []) {
+    appendMovement({
+      variantId: Number(item.variant_id),
+      type: 'restore',
+      quantity: Number(item.quantity),
+      reason,
+      documentId: null,
+    })
+  }
+}
+
 const paginated = (rows, url) => {
   const page = Math.max(1, Number(url.searchParams.get('page') || 1))
   const perPage = Math.min(100, Math.max(1, Number(url.searchParams.get('per_page') || 20)))
@@ -90,7 +102,7 @@ const filterRows = (url, lowStock) => {
 
 const appendMovement = ({ variantId, type, quantity, reason, documentId }) => {
   const before = onHand.get(variantId) ?? 0
-  const signedQuantity = type === 'receipt' || (type === 'adjustment' && quantity > 0) ? quantity : -quantity
+  const signedQuantity = type === 'receipt' || type === 'restore' || (type === 'adjustment' && quantity > 0) ? quantity : -quantity
   const after = before + signedQuantity
   onHand.set(variantId, after)
   const list = movements.get(variantId) || []

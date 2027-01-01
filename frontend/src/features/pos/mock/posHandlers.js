@@ -47,6 +47,7 @@ function makeSale(body, paymentMethod) {
     status: 'completed',
     payment_status: 'paid',
     payment_method: paymentMethod,
+    inventory_deducted: true,
     customer: {
       id: body.customer_id ?? null,
       name: body.receiver_name || 'Khách lẻ',

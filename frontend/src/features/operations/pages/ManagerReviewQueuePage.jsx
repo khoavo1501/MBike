@@ -76,6 +76,25 @@ export default function ManagerReviewQueuePage({ kind }) {
     }
   }
 
+  const decidePosVoid = async (decision) => {
+    if (!selected) return
+    setBusyId(selected.id)
+    setActionError('')
+    try {
+      await managerReviewService.decideOrderRequest(selected.requestId, decision, decisionNote)
+      setNotice(decision === 'approved'
+        ? `Đã duyệt hủy bill ${selected.orderCode}; hệ thống đã chuyển xử lý hoàn tiền và hoàn kho.`
+        : `Đã từ chối yêu cầu hủy bill ${selected.orderCode}.`)
+      setSelected(null)
+      setLoading(true)
+      setReloadKey((key) => key + 1)
+    } catch (requestError) {
+      setActionError(requestError.response?.data?.message || requestError.message || 'Không thể xử lý yêu cầu hủy bill POS.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const decideSpecial = async (decision) => {
     if (!selected) return
     setBusyId(selected.id)
@@ -116,7 +135,7 @@ export default function ManagerReviewQueuePage({ kind }) {
         ) : items.length === 0 ? (
           <EmptyState
             icon={isRefund ? CircleDollarSign : ClipboardCheck}
-            title={isRefund ? 'Không có yêu cầu hoàn tiền chờ duyệt' : 'Không có yêu cầu đặc biệt chờ duyệt'}
+            title={isRefund ? 'Không có yêu cầu hoàn tiền hoặc hủy bill POS chờ duyệt' : 'Không có yêu cầu đặc biệt chờ duyệt'}
             description="Yêu cầu mới sẽ xuất hiện tại đây khi khách hàng gửi hoặc đơn hàng được chuyển cấp."
           />
         ) : (
@@ -135,12 +154,14 @@ export default function ManagerReviewQueuePage({ kind }) {
                     <td className="px-4 py-4">{formatDate(item.createdAt)}</td>
                     {isRefund && <td className="px-4 py-4 font-medium">{money(item.amount)}</td>}
                     <td className="px-4 py-4 text-right">
-                      {isRefund ? (
+                      {isRefund && item.requestType !== 'pos_void' ? (
                         <Button size="sm" disabled={busyId === item.id} onClick={() => approveRefund(item)}>
                           <Check className="size-4" /> {busyId === item.id ? 'Đang xử lý…' : 'Duyệt hoàn tiền'}
                         </Button>
                       ) : (
-                        <Button size="sm" variant="outline" onClick={() => { setSelected(item); setDecisionNote(''); setActionError('') }}>Xem xét</Button>
+                        <Button size="sm" variant="outline" onClick={() => { setSelected(item); setDecisionNote(''); setActionError('') }}>
+                          {item.requestType === 'pos_void' ? 'Xem yêu cầu hủy bill' : 'Xem xét'}
+                        </Button>
                       )}
                     </td>
                   </tr>
@@ -152,21 +173,24 @@ export default function ManagerReviewQueuePage({ kind }) {
       <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open && busyId === null) setSelected(null) }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Xem xét yêu cầu đơn đặc biệt</DialogTitle>
+            <DialogTitle>{selected?.requestType === 'pos_void' ? 'Xem yêu cầu hủy bill POS' : 'Xem xét yêu cầu đơn đặc biệt'}</DialogTitle>
             <DialogDescription>{selected?.orderCode} · {requestLabels[selected?.requestType] || selected?.requestType}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="rounded-lg border bg-muted/30 p-3 text-sm">
               <p><span className="font-medium">Khách hàng:</span> {selected?.customer}</p>
               <p className="mt-2"><span className="font-medium">Lý do:</span> {selected?.reason || 'Không có ghi chú'}</p>
+              {selected?.requestType === 'pos_void' && <p className="mt-2"><span className="font-medium">Số tiền cần hoàn:</span> {money(selected?.amount)}</p>}
             </div>
             <label className="block space-y-1.5 text-sm font-medium">Ghi chú quyết định
               <textarea maxLength={1000} value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)} rows={3} className="w-full rounded-lg border bg-background px-3 py-2 font-normal" />
             </label>
             {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
             <div className="flex justify-end gap-2">
-              <Button variant="outline" disabled={busyId === selected?.id} onClick={() => decideSpecial('reject')}>Từ chối</Button>
-              <Button disabled={busyId === selected?.id} onClick={() => decideSpecial('approve')}>{busyId === selected?.id ? 'Đang xử lý…' : 'Duyệt yêu cầu'}</Button>
+              <Button variant="outline" disabled={busyId === selected?.id} onClick={() => selected?.requestType === 'pos_void' ? decidePosVoid('rejected') : decideSpecial('reject')}>Từ chối</Button>
+              <Button disabled={busyId === selected?.id} onClick={() => selected?.requestType === 'pos_void' ? decidePosVoid('approved') : decideSpecial('approve')}>
+                {busyId === selected?.id ? 'Đang xử lý…' : selected?.requestType === 'pos_void' ? 'Duyệt hủy bill' : 'Duyệt yêu cầu'}
+              </Button>
             </div>
           </div>
         </DialogContent>

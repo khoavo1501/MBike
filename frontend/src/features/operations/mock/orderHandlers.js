@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { posOrders } from '../../pos/mock/posHandlers.js'
+import { restoreForPos } from '../../inventory/mock/warehouseHandlers.js'
 
 const demoOrders = [
   {
@@ -191,12 +192,28 @@ export const orderHandlers = [
     orderRequest.status = decision
     orderRequest.decision_note = String(note || '').trim() || null
     orderRequest.decided_at = new Date().toISOString()
-    const refund = decision === 'approved' && orderRequest.type === 'refund'
+    const refund = decision === 'approved' && ['refund', 'pos_void'].includes(orderRequest.type)
       ? { id: `refund-${orderRequest.id}`, status: 'succeeded', amount: orderRequest.amount ?? order.grand_total }
       : null
     if (refund) {
       orderRequest.refund = refund
       order.payment_status = 'refunded'
+    }
+    if (decision === 'approved' && orderRequest.type === 'pos_void') {
+      if (order.inventory_deducted) {
+        restoreForPos(order.items, orderRequest.decision_note || orderRequest.reason)
+        order.inventory_deducted = false
+      }
+      const previousStatus = order.status
+      order.status = 'cancelled'
+      order.cancel_reason = orderRequest.decision_note || orderRequest.reason
+      order.status_histories ??= []
+      order.status_histories.push({
+        from_status: previousStatus,
+        to_status: 'cancelled',
+        note: order.cancel_reason,
+        created_at: orderRequest.decided_at,
+      })
     }
     return HttpResponse.json({ data: orderRequest, refund })
   }),

@@ -22,7 +22,8 @@ class InternalOrderRequestController extends Controller
         $requests = OrderRequest::query()
             ->with([
                 'requester:id,full_name,email',
-                'order:id,order_code,status,payment_status,payment_method,grand_total',
+                'order:id,order_code,status,payment_status,payment_method,grand_total,channel,receiver_name,user_id',
+                'order.user:id,full_name,email',
                 'refund:id,order_request_id,amount,status,provider_ref,processed_at',
             ])
             ->when(

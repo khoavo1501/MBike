@@ -18,7 +18,11 @@ const mapOrderRequest = (request) => ({
   requestType: request.type,
   reason: request.reason || '',
   amount: request.refund?.amount ?? request.order?.grand_total ?? 0,
-  customer: request.requester?.full_name || request.requester?.email || 'Khách hàng',
+  customer: request.order?.receiver_name
+    || request.order?.user?.full_name
+    || request.requester?.full_name
+    || request.requester?.email
+    || 'Khách hàng',
   createdAt: request.created_at,
   status: request.status,
 })
@@ -46,7 +50,7 @@ export const managerReviewService = {
         .filter(
           (request) =>
             request.status === 'pending' &&
-            ['cancel', 'return', 'refund'].includes(request.type) &&
+            ['cancel', 'return', 'refund', 'pos_void'].includes(request.type) &&
             request.order?.payment_status === 'paid',
         )
         .map(mapOrderRequest)
@@ -71,9 +75,13 @@ export const managerReviewService = {
   },
 
   async approveRefund(requestId, note = '') {
+    return this.decideOrderRequest(requestId, 'approved', note)
+  },
+
+  async decideOrderRequest(requestId, decision, note = '') {
     const response = await client.patch(
       `/internal/order-requests/${encodeURIComponent(requestId)}`,
-      { decision: 'approved', note: note.trim() || null },
+      { decision, note: note.trim() || null },
     )
     return response.data?.data ?? response.data
   },
