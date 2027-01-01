@@ -48,4 +48,13 @@ interface MailServiceInterface
      * @param  array<string, mixed>  $complaintData  Keys: code, subject, status, resolution (optional)
      */
     public function sendComplaintUpdated(string $toEmail, array $complaintData): void;
+
+    /** Send the generated POS invoice PDF to a walk-in customer's email. */
+    /** @param array<string, mixed> $orderDetails */
+    public function sendBill(
+        string $toEmail,
+        string $pdfPath,
+        string $invoiceNo,
+        array $orderDetails = [],
+    ): void;
 }

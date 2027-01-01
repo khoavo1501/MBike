@@ -136,6 +136,13 @@ class NotifyEventsTest extends TestCase
             {
                 throw new \RuntimeException('SMTP down');
             }
+
+            public function sendBill(
+                string $toEmail,
+                string $pdfPath,
+                string $invoiceNo,
+                array $orderDetails = [],
+            ): void {}
         });
 
         ComplaintUpdated::dispatch($customer->id, 'c@example.com', ['id' => 7, 'code' => 'KN007', 'status' => 'processing'], 'Đang xử lý');
