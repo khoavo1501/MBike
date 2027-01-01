@@ -4,6 +4,7 @@ namespace Tests\Feature\Modules;
 
 use App\Models\User;
 use App\Modules\Account\Enums\RoleName;
+use App\Modules\Order\Services\PosOrderService;
 use App\Modules\Payment\Services\InvoiceService;
 use App\Modules\Payment\Services\PaymentService;
 use App\Modules\Payment\Services\RefundService;
@@ -172,7 +173,11 @@ class StripePaymentTest extends CartModuleTestCase
         $order = DB::table('orders')->where('id', $orderId)->first();
         config(['services.stripe.secret' => 'sk_test_feature_secret']);
 
-        $payments = new class(app(RefundService::class), app(InvoiceService::class)) extends PaymentService
+        $payments = new class(
+            app(RefundService::class),
+            app(InvoiceService::class),
+            app(PosOrderService::class),
+        ) extends PaymentService
         {
             protected function createCheckoutSession(StripeClient $stripe, array $parameters): object
             {
