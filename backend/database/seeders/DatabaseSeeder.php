@@ -38,5 +38,7 @@ class DatabaseSeeder extends Seeder
         if (! $customer->hasRole(RoleName::Customer->value)) {
             $customer->assignRole(RoleName::Customer->value);
         }
+
+        $this->call(OrderSeeder::class);
     }
 }
