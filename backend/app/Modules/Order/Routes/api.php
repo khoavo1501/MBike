@@ -12,6 +12,7 @@ Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager|admin'])
     ->name('orders.internal.pos.')
     ->group(function (): void {
         Route::post('cash', [PosController::class, 'storeCashSale'])->name('cash.store');
+        Route::post('stripe', [PosController::class, 'startStripeSale'])->name('stripe.store');
     });
 
 Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager|admin'])

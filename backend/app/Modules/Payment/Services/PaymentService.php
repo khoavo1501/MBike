@@ -2,6 +2,7 @@
 
 namespace App\Modules\Payment\Services;
 
+use App\Modules\Order\Services\PosOrderService;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Stripe\Event;
@@ -12,6 +13,7 @@ class PaymentService
     public function __construct(
         private readonly RefundService $refunds,
         private readonly InvoiceService $invoices,
+        private readonly PosOrderService $posOrders,
     ) {}
 
     private function stripe(): StripeClient
@@ -87,8 +89,12 @@ class PaymentService
                     'order_id' => (string) $order->id,
                     'payment_id' => (string) $paymentId,
                 ],
-                'success_url' => "{$frontendUrl}/checkout/success?order_id={$order->id}",
-                'cancel_url' => "{$frontendUrl}/account/orders/{$order->id}",
+                'success_url' => $order->channel === 'pos'
+                    ? "{$frontendUrl}/pos?payment=success&order_id={$order->id}"
+                    : "{$frontendUrl}/checkout/success?order_id={$order->id}",
+                'cancel_url' => $order->channel === 'pos'
+                    ? "{$frontendUrl}/pos?payment=cancelled&order_id={$order->id}"
+                    : "{$frontendUrl}/account/orders/{$order->id}",
             ]);
         } catch (\Throwable $exception) {
             DB::table('payments')->where('id', $paymentId)->update([
@@ -224,6 +230,10 @@ class PaymentService
 
         $order = DB::table('orders')->where('id', $payment->order_id)->first();
         if ($order?->payment_status === 'paid') {
+            if ($order->channel === 'pos') {
+                $this->posOrders->completeStripeSale((int) $order->id);
+                $order = DB::table('orders')->where('id', $payment->order_id)->first();
+            }
             $this->invoices->issue($order);
         }
     }
@@ -249,6 +259,11 @@ class PaymentService
                 'payment_status' => 'failed',
                 'updated_at' => now(),
             ]);
+
+        $order = DB::table('orders')->where('id', $payment->order_id)->first();
+        if ($order?->channel === 'pos') {
+            $this->posOrders->failStripeSale((int) $order->id, 'POS Stripe payment failed or expired.');
+        }
     }
 
     public function expireForOrder(int $orderId): void

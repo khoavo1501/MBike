@@ -575,6 +575,68 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /internal/pos/orders/stripe:
+    post:
+      tags: [Cart & Order]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Tạo đơn POS và mở Stripe Checkout'
+      description: Tạo đơn POS pending, giữ tồn kho và trả checkout_url. Chỉ khi Stripe xác nhận thanh toán qua webhook, đơn mới được chuyển completed và tồn kho mới bị trừ. Checkout thất bại/hết hạn sẽ nhả tồn đã giữ.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PosCashSaleRequest'
+      responses:
+        '201':
+          description: Đơn POS đang chờ thanh toán Stripe
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, checkout_url]
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      order_code:
+                        type: string
+                      channel:
+                        type: string
+                        enum: [pos]
+                      status:
+                        type: string
+                        enum: [pending]
+                      payment_status:
+                        type: string
+                        enum: [unpaid]
+                      payment_method:
+                        type: string
+                        enum: [stripe]
+                      grand_total:
+                        type: integer
+                  checkout_url:
+                    type: string
+                    format: uri
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có quyền truy cập POS nội bộ
+        '409':
+          description: Không đủ tồn kho khả dụng
+        '422':
+          description: Sản phẩm hoặc dữ liệu giao dịch không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Stripe chưa được cấu hình
+
   /internal/orders/{order}:
     parameters:
       - in: path
