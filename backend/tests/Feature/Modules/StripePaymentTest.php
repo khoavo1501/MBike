@@ -4,9 +4,14 @@ namespace Tests\Feature\Modules;
 
 use App\Models\User;
 use App\Modules\Account\Enums\RoleName;
+use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Inventory\Services\InventoryService;
+use App\Modules\Order\Models\OrderItem;
 use App\Modules\Payment\Services\InvoiceService;
 use App\Modules\Payment\Services\PaymentService;
+use App\Modules\Payment\Services\PosStripeService;
 use App\Modules\Payment\Services\RefundService;
+use App\Modules\Promo\Models\Coupon;
 use Illuminate\Support\Facades\DB;
 use Mockery;
 use Stripe\StripeClient;
@@ -56,6 +61,245 @@ class StripePaymentTest extends CartModuleTestCase
             'order_id' => $orderId,
             'provider_ref' => 'cs_paid',
             'status' => 'succeeded',
+        ]);
+    }
+
+    public function test_staff_can_create_a_stripe_session_for_a_pos_order(): void
+    {
+        $staff = User::factory()->create(['email' => 'pos-stripe-staff@example.com']);
+        $staff->assignRole(RoleName::Staff->value);
+        $orderId = $this->createPosOrder($staff);
+
+        $stripe = Mockery::mock(PosStripeService::class);
+        $stripe->shouldReceive('createCheckoutSession')
+            ->once()
+            ->andReturn('https://checkout.stripe.test/pos-session');
+        $this->app->instance(PosStripeService::class, $stripe);
+
+        $this->withToken($staff->createToken('pos-stripe-test')->plainTextToken)
+            ->postJson("/api/v1/internal/pos/orders/{$orderId}/stripe-session")
+            ->assertCreated()
+            ->assertJsonPath('data.checkout_url', 'https://checkout.stripe.test/pos-session');
+    }
+
+    public function test_customer_cannot_create_a_stripe_session_for_a_pos_order(): void
+    {
+        $staff = User::factory()->create(['email' => 'pos-stripe-owner@example.com']);
+        $customer = $this->makeCustomer('pos-stripe-customer@example.com');
+        $staff->assignRole(RoleName::Staff->value);
+        $orderId = $this->createPosOrder($staff);
+
+        $stripe = Mockery::mock(PosStripeService::class);
+        $stripe->shouldNotReceive('createCheckoutSession');
+        $this->app->instance(PosStripeService::class, $stripe);
+
+        $this->withToken($customer->createToken('pos-stripe-customer')->plainTextToken)
+            ->postJson("/api/v1/internal/pos/orders/{$orderId}/stripe-session")
+            ->assertForbidden();
+    }
+
+    public function test_staff_can_search_stock_and_create_a_pos_order_that_reserves_it(): void
+    {
+        $staff = User::factory()->create(['email' => 'pos-order-staff@example.com']);
+        $staff->assignRole(RoleName::Staff->value);
+        $product = $this->createProduct();
+        $variant = $this->createVariant($product, 'POS-ORDER-'.strtoupper(bin2hex(random_bytes(3))), price: 1500);
+        Inventory::query()->create([
+            'variant_id' => $variant->id,
+            'on_hand' => 5,
+            'reserved' => 1,
+        ]);
+        $token = $staff->createToken('pos-order-test')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/v1/internal/pos/products?q='.urlencode($product->name))
+            ->assertOk()
+            ->assertJsonPath('data.0.variant_id', $variant->id)
+            ->assertJsonPath('data.0.available', 4);
+
+        $this->withToken($token)
+            ->postJson('/api/v1/internal/pos/orders', [
+                'items' => [['variant_id' => $variant->id, 'quantity' => 2]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.channel', 'pos')
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.payment_status', 'unpaid')
+            ->assertJsonPath('data.grand_total', 3000);
+
+        $this->assertDatabaseHas('inventories', [
+            'variant_id' => $variant->id,
+            'on_hand' => 5,
+            'reserved' => 3,
+        ]);
+        $this->assertDatabaseHas('order_items', [
+            'variant_id' => $variant->id,
+            'quantity' => 2,
+            'line_total' => 3000,
+        ]);
+    }
+
+    public function test_cash_pos_checkout_completes_order_and_deducts_stock_immediately(): void
+    {
+        $staff = User::factory()->create(['email' => 'pos-cash-staff@example.com']);
+        $staff->assignRole(RoleName::Staff->value);
+        $product = $this->createProduct();
+        $variant = $this->createVariant($product, 'POS-CASH-'.strtoupper(bin2hex(random_bytes(3))), price: 1500);
+        Inventory::query()->create(['variant_id' => $variant->id, 'on_hand' => 5, 'reserved' => 0]);
+
+        $response = $this->withToken($staff->createToken('pos-cash-test')->plainTextToken)
+            ->postJson('/api/v1/internal/pos/orders', [
+                'payment_method' => 'cash',
+                'items' => [['variant_id' => $variant->id, 'quantity' => 2]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'completed')
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.payment_method', 'cash');
+
+        $orderId = $response->json('data.id');
+        $this->assertDatabaseHas('inventories', [
+            'variant_id' => $variant->id,
+            'on_hand' => 3,
+            'reserved' => 0,
+        ]);
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $orderId,
+            'method' => 'cash',
+            'status' => 'succeeded',
+        ]);
+        $this->assertDatabaseHas('invoices', ['order_id' => $orderId]);
+    }
+
+    public function test_pos_coupon_quote_and_order_use_server_calculated_discount(): void
+    {
+        $staff = User::factory()->create(['email' => 'pos-coupon-staff@example.com']);
+        $staff->assignRole(RoleName::Staff->value);
+        $product = $this->createProduct();
+        $variant = $this->createVariant($product, 'POS-COUPON-'.strtoupper(bin2hex(random_bytes(3))), price: 1500);
+        Inventory::query()->create(['variant_id' => $variant->id, 'on_hand' => 5, 'reserved' => 0]);
+        $coupon = Coupon::query()->create([
+            'code' => 'POS10',
+            'type' => 'percent',
+            'value' => 10,
+            'min_order_value' => 0,
+            'per_user_limit' => 2,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addDay(),
+            'is_active' => true,
+        ]);
+        $token = $staff->createToken('pos-coupon-test')->plainTextToken;
+        $items = [['variant_id' => $variant->id, 'quantity' => 2]];
+
+        $this->withToken($token)
+            ->postJson('/api/v1/internal/pos/quote', ['items' => $items, 'coupon_code' => 'POS10'])
+            ->assertOk()
+            ->assertJsonPath('data.subtotal', 3000)
+            ->assertJsonPath('data.discount_total', 300)
+            ->assertJsonPath('data.grand_total', 2700);
+
+        $response = $this->withToken($token)
+            ->postJson('/api/v1/internal/pos/orders', [
+                'items' => $items,
+                'coupon_code' => 'POS10',
+                'payment_method' => 'stripe',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.discount_total', 300)
+            ->assertJsonPath('data.grand_total', 2700);
+
+        $this->assertDatabaseHas('coupon_usages', [
+            'coupon_id' => $coupon->id,
+            'user_id' => $staff->id,
+            'order_id' => $response->json('data.id'),
+            'discount_amount' => 300,
+        ]);
+    }
+
+    public function test_paid_pos_webhook_completes_order_deducts_reserved_stock_and_issues_bill(): void
+    {
+        [$orderId, $variantId] = $this->createPosOrderWithReservedStock();
+        $paymentId = $this->createSessionPayment($orderId, 'cs_pos_paid');
+
+        $this->postStripeWebhook('evt_pos_paid', 'checkout.session.completed', 'cs_pos_paid', 'paid', $paymentId)
+            ->assertOk();
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $orderId,
+            'channel' => 'pos',
+            'status' => 'completed',
+            'payment_status' => 'paid',
+        ]);
+        $this->assertDatabaseHas('inventories', [
+            'variant_id' => $variantId,
+            'on_hand' => 4,
+            'reserved' => 0,
+        ]);
+        $this->assertDatabaseHas('inventory_movements', [
+            'order_id' => $orderId,
+            'type' => 'deduct',
+            'quantity' => 2,
+        ]);
+        $this->assertDatabaseHas('invoices', ['order_id' => $orderId]);
+
+        $this->postStripeWebhook('evt_pos_paid_again', 'checkout.session.completed', 'cs_pos_paid', 'paid', $paymentId)
+            ->assertOk();
+
+        $this->assertDatabaseCount('inventory_movements', 2);
+    }
+
+    public function test_expired_pos_checkout_cancels_order_and_releases_reserved_stock(): void
+    {
+        [$orderId, $variantId] = $this->createPosOrderWithReservedStock();
+        $paymentId = $this->createSessionPayment($orderId, 'cs_pos_expired');
+
+        $this->postStripeWebhook('evt_pos_expired', 'checkout.session.expired', 'cs_pos_expired', 'unpaid', $paymentId)
+            ->assertOk();
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $orderId,
+            'status' => 'cancelled',
+            'payment_status' => 'failed',
+        ]);
+        $this->assertDatabaseHas('inventories', [
+            'variant_id' => $variantId,
+            'on_hand' => 6,
+            'reserved' => 0,
+        ]);
+        $this->assertDatabaseHas('inventory_movements', [
+            'order_id' => $orderId,
+            'type' => 'release',
+            'quantity' => 2,
+        ]);
+    }
+
+    public function test_failed_pos_checkout_cancels_order_and_releases_reserved_stock(): void
+    {
+        [$orderId, $variantId] = $this->createPosOrderWithReservedStock();
+        $paymentId = $this->createSessionPayment($orderId, 'cs_pos_failed');
+
+        $this->postStripeWebhook(
+            'evt_pos_failed',
+            'checkout.session.async_payment_failed',
+            'cs_pos_failed',
+            'unpaid',
+            $paymentId,
+        )->assertOk();
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $orderId,
+            'status' => 'cancelled',
+            'payment_status' => 'failed',
+        ]);
+        $this->assertDatabaseHas('inventories', [
+            'variant_id' => $variantId,
+            'on_hand' => 6,
+            'reserved' => 0,
+        ]);
+        $this->assertDatabaseHas('inventory_movements', [
+            'order_id' => $orderId,
+            'type' => 'release',
+            'quantity' => 2,
         ]);
     }
 
@@ -172,7 +416,7 @@ class StripePaymentTest extends CartModuleTestCase
         $order = DB::table('orders')->where('id', $orderId)->first();
         config(['services.stripe.secret' => 'sk_test_feature_secret']);
 
-        $payments = new class(app(RefundService::class), app(InvoiceService::class)) extends PaymentService
+        $payments = new class(app(RefundService::class), app(InvoiceService::class), app(PosStripeService::class)) extends PaymentService
         {
             protected function createCheckoutSession(StripeClient $stripe, array $parameters): object
             {
@@ -308,6 +552,56 @@ class StripePaymentTest extends CartModuleTestCase
         $customer->assignRole(RoleName::Customer->value);
 
         return $customer;
+    }
+
+    private function createPosOrder(User $staff): int
+    {
+        return (int) DB::table('orders')->insertGetId([
+            'order_code' => 'POS-STRIPE-'.strtoupper(bin2hex(random_bytes(5))),
+            'channel' => 'pos',
+            'created_by' => $staff->id,
+            'status' => 'pending',
+            'payment_status' => 'unpaid',
+            'payment_method' => 'stripe',
+            'receiver_name' => 'Walk-in customer',
+            'receiver_phone' => '0901234567',
+            'shipping_address' => 'In-store purchase',
+            'subtotal' => 2500,
+            'shipping_fee' => 0,
+            'discount_total' => 0,
+            'grand_total' => 2500,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /** @return array{int, int} */
+    private function createPosOrderWithReservedStock(): array
+    {
+        $staff = User::factory()->create(['email' => 'pos-stock-'.uniqid().'@example.com']);
+        $product = $this->createProduct();
+        $variant = $this->createVariant($product, 'POS-'.strtoupper(bin2hex(random_bytes(3))), price: 1250);
+        $orderId = $this->createPosOrder($staff);
+
+        OrderItem::query()->create([
+            'order_id' => $orderId,
+            'variant_id' => $variant->id,
+            'product_name' => $product->name,
+            'variant_label' => 'M / Blue',
+            'sku' => $variant->sku,
+            'unit_price' => 1250,
+            'quantity' => 2,
+            'line_total' => 2500,
+        ]);
+
+        Inventory::query()->create([
+            'variant_id' => $variant->id,
+            'on_hand' => 6,
+            'reserved' => 0,
+        ]);
+        app(InventoryService::class)->reserve($variant->id, 2, $orderId, $staff->id, 'POS Stripe checkout');
+
+        return [$orderId, $variant->id];
     }
 
     private function createOrder(User $customer, string $paymentStatus = 'unpaid'): int
