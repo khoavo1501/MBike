@@ -21,6 +21,11 @@ Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager|admin'])
     ->name('orders.internal.pos.bills.pdf');
 
 Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager|admin'])
+    ->post('/internal/pos/bills/{order}/void-request', [PosController::class, 'requestVoid'])
+    ->whereNumber('order')
+    ->name('orders.internal.pos.bills.void-request');
+
+Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager|admin'])
     ->prefix('internal/orders')
     ->name('orders.internal.')
     ->group(function (): void {

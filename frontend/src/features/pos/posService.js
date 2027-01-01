@@ -36,6 +36,13 @@ export const posService = {
     return response.data
   },
 
+  async requestVoid(orderId, reason) {
+    return unwrap(await client.post(
+      `/internal/pos/bills/${encodeURIComponent(orderId)}/void-request`,
+      { reason },
+    ))
+  },
+
   async createCashSale(payload) {
     return unwrap(await client.post('/internal/pos/orders/cash', payload))
   },

@@ -111,6 +111,7 @@ const allowedNextStatus = {
   shipping: 'delivered',
   delivered: 'completed',
 }
+let posVoidRequestSequence = 0
 
 export const orderHandlers = [
   http.get(/\/internal\/orders$/, ({ request }) => {
@@ -149,7 +150,7 @@ export const orderHandlers = [
     const type = url.searchParams.get('type') || ''
     const page = Math.max(1, Number(url.searchParams.get('page') || 1))
     const perPage = Math.min(100, Math.max(1, Number(url.searchParams.get('per_page') || 20)))
-    const requests = demoOrders.flatMap((order) => (order.order_requests || [])
+    const requests = [...demoOrders, ...posOrders].flatMap((order) => (order.order_requests || [])
       .filter((item) => (!status || item.status === status) && (!type || item.type === type))
       .map((item) => ({
         ...item,
@@ -206,6 +207,33 @@ export const orderHandlers = [
     return order
       ? HttpResponse.json({ data: order })
       : HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
+  }),
+  http.post(/\/internal\/pos\/bills\/(\d+)\/void-request$/, async ({ request }) => {
+    const id = decodeURIComponent(new URL(request.url).pathname.split('/').at(-2))
+    const order = [...demoOrders, ...posOrders].find((item) => String(item.id) === id && item.channel === 'pos')
+    if (!order) return HttpResponse.json({ message: 'Không tìm thấy bill POS.' }, { status: 404 })
+    const { reason = '' } = await request.json()
+    const note = String(reason).trim()
+    if (!note || note.length > 1000) return HttpResponse.json({ message: 'Nhập lý do hủy bill (tối đa 1000 ký tự).' }, { status: 422 })
+    if (order.status !== 'completed' || order.payment_status !== 'paid') {
+      return HttpResponse.json({ message: 'Chỉ có thể yêu cầu hủy bill POS đã hoàn tất và thanh toán.' }, { status: 409 })
+    }
+    if (order.order_requests?.some((item) => item.type === 'pos_void' && item.status === 'pending')) {
+      return HttpResponse.json({ message: 'Bill này đã có yêu cầu hủy đang chờ Manager duyệt.' }, { status: 409 })
+    }
+
+    const orderRequest = {
+      id: 800000 + ++posVoidRequestSequence,
+      order_id: order.id,
+      type: 'pos_void',
+      reason: note,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    }
+    order.order_requests ??= []
+    order.order_requests.unshift(orderRequest)
+    order.pos_void_request = orderRequest
+    return HttpResponse.json({ data: orderRequest }, { status: 201 })
   }),
   http.patch(/\/internal\/orders\/([^/]+)\/confirm$/, ({ request }) => {
     const order = findOrder(request)

@@ -48,6 +48,7 @@ class InternalOrderController extends Controller
             'actions' => fn ($actions) => $actions
                 ->whereIn('action', ['approve_special', 'reject_special'])
                 ->latest('id'),
+            'requests' => fn ($requests) => $requests->latest('id'),
         ])->loadCount('items'));
     }
 

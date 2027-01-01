@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, FileDown, Printer, RefreshCw, Search } from 'lucide-react'
+import { ArrowLeft, FileDown, Printer, RefreshCw, Search, TriangleAlert } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { EmptyState, ErrorState, LoadingState } from '../../../components/AsyncState.jsx'
 import { Button } from '../../../components/ui/button.jsx'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog.jsx'
 import { posService } from '../posService.js'
 
 const money = (value) => new Intl.NumberFormat('vi-VN', {
@@ -36,6 +37,11 @@ export default function PosHistoryPage() {
   const [error, setError] = useState('')
   const [printError, setPrintError] = useState('')
   const [downloading, setDownloading] = useState(false)
+  const [voidDialogOpen, setVoidDialogOpen] = useState(false)
+  const [voidReason, setVoidReason] = useState('')
+  const [voidSubmitting, setVoidSubmitting] = useState(false)
+  const [voidError, setVoidError] = useState('')
+  const [voidNotice, setVoidNotice] = useState('')
   const isMock = import.meta.env.VITE_DATA_SOURCE === 'mock'
   const listKey = `${query}|${status}|${page}|${reloadKey}`
 
@@ -82,6 +88,8 @@ export default function PosHistoryPage() {
 
   const loading = id ? loadedOrderId !== id : loadedListKey !== listKey
   const orderDetail = loadedOrderId === id ? order : null
+  const voidRequest = orderDetail?.pos_void_request
+    || orderDetail?.order_requests?.filter((item) => item.type === 'pos_void').sort((left, right) => right.id - left.id)[0]
 
   async function downloadPdf() {
     setDownloading(true)
@@ -100,6 +108,27 @@ export default function PosHistoryPage() {
       setPrintError(requestError.response?.data?.message || requestError.message || 'Không thể tải PDF bill.')
     } finally {
       setDownloading(false)
+    }
+  }
+
+  async function submitVoidRequest() {
+    setVoidSubmitting(true)
+    setVoidError('')
+    setVoidNotice('')
+    try {
+      const created = await posService.requestVoid(id, voidReason.trim())
+      setOrder((current) => current ? {
+        ...current,
+        pos_void_request: created,
+        order_requests: [created, ...(current.order_requests || [])],
+      } : current)
+      setVoidDialogOpen(false)
+      setVoidReason('')
+      setVoidNotice('Đã gửi yêu cầu hủy bill. Bill sẽ được xử lý sau khi Manager duyệt.')
+    } catch (requestError) {
+      setVoidError(requestError.response?.data?.message || requestError.message || 'Không thể gửi yêu cầu hủy bill.')
+    } finally {
+      setVoidSubmitting(false)
     }
   }
 
@@ -125,10 +154,16 @@ export default function PosHistoryPage() {
               <div className="pos-history-no-print flex flex-wrap items-center justify-between gap-3">
                 <Link to="/pos/history" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />Lịch sử bill</Link>
                 <div className="flex gap-2">
+                  {orderDetail.status === 'completed' && orderDetail.payment_status === 'paid' && voidRequest?.status !== 'pending' && (
+                    <Button variant="outline" onClick={() => { setVoidError(''); setVoidDialogOpen(true) }}><TriangleAlert className="size-4" />Yêu cầu hủy bill</Button>
+                  )}
                   <Button variant="outline" onClick={() => window.print()}><Printer className="size-4" />In bill</Button>
                   {!isMock && orderDetail.payment_status === 'paid' && <Button onClick={downloadPdf} disabled={downloading}><FileDown className="size-4" />{downloading ? 'Đang tải...' : 'Tải PDF'}</Button>}
                 </div>
               </div>
+              {voidRequest?.status === 'pending' && <p role="status" className="pos-history-no-print rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Yêu cầu hủy bill đang chờ Manager duyệt.</p>}
+              {voidRequest?.status === 'rejected' && <p className="pos-history-no-print rounded-lg border bg-muted p-3 text-sm">Yêu cầu hủy trước đó bị từ chối: {voidRequest.decision_note || 'Không có ghi chú.'}</p>}
+              {voidNotice && <p role="status" className="pos-history-no-print rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{voidNotice}</p>}
               {printError && <p role="alert" className="pos-history-no-print rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{printError}</p>}
 
               <article className="rounded-2xl border bg-background p-6 shadow-sm sm:p-8">
@@ -210,6 +245,24 @@ export default function PosHistoryPage() {
           )}
         </section>
       )}
+
+      <Dialog open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
+        <DialogContent className="pos-history-no-print sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Yêu cầu hủy bill</DialogTitle>
+            <DialogDescription>Bill chưa bị hủy ngay. Manager sẽ xem lý do và quyết định có duyệt yêu cầu hay không.</DialogDescription>
+          </DialogHeader>
+          <label className="grid gap-2 text-sm font-medium">Lý do hủy
+            <textarea value={voidReason} onChange={(event) => setVoidReason(event.target.value)} maxLength={1000} rows={4} className="rounded-lg border bg-background p-3 font-normal" placeholder="Nhập lý do cần hủy bill..." />
+          </label>
+          <p className="text-right text-xs text-muted-foreground">{voidReason.length}/1000</p>
+          {voidError && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{voidError}</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setVoidDialogOpen(false)} disabled={voidSubmitting}>Đóng</Button>
+            <Button onClick={submitVoidRequest} disabled={voidSubmitting || !voidReason.trim()}>{voidSubmitting ? 'Đang gửi...' : 'Gửi Manager duyệt'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </main>
   )
 }

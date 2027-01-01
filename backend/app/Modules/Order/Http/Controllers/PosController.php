@@ -5,14 +5,17 @@ namespace App\Modules\Order\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Inventory\Exceptions\InventoryConflictException;
 use App\Modules\Order\Http\Requests\StorePosSaleRequest;
+use App\Modules\Order\Http\Requests\StorePosVoidRequest;
 use App\Modules\Order\Http\Resources\OrderResource;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Services\PosOrderService;
+use App\Modules\Order\Services\PosVoidRequestService;
 use App\Modules\Payment\Services\PaymentService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Throwable;
 
 class PosController extends Controller
@@ -64,5 +67,28 @@ class PosController extends Controller
         abort_unless($order->payment_status === 'paid', 409, 'Chỉ bill đã thanh toán mới có thể in.');
 
         return $payments->invoice($order);
+    }
+
+    public function requestVoid(
+        StorePosVoidRequest $request,
+        Order $order,
+        PosVoidRequestService $requests,
+    ): JsonResponse {
+        try {
+            $orderRequest = $requests->request($order, $request->user(), $request->validated('reason'));
+        } catch (ConflictHttpException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 409);
+        }
+
+        return response()->json([
+            'data' => [
+                'id' => $orderRequest->id,
+                'order_id' => $orderRequest->order_id,
+                'type' => $orderRequest->type,
+                'reason' => $orderRequest->reason,
+                'status' => $orderRequest->status,
+                'created_at' => $orderRequest->created_at,
+            ],
+        ], 201);
     }
 }

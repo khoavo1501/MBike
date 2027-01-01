@@ -667,6 +667,73 @@ paths:
         '409':
           description: Bill has not been paid
 
+  /internal/pos/bills/{order}/void-request:
+    parameters:
+      - in: path
+        name: order
+        required: true
+        schema:
+          type: integer
+    post:
+      tags: [Cart & Order]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Request cancellation of a paid POS bill'
+      description: Creates a pending `pos_void` order request. The bill, payment, and inventory remain unchanged until a Manager approves it.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+      responses:
+        '201':
+          description: POS void request created and awaiting Manager review
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      order_id:
+                        type: integer
+                      type:
+                        type: string
+                        enum: [pos_void]
+                      reason:
+                        type: string
+                      status:
+                        type: string
+                        enum: [pending]
+                      created_at:
+                        type: string
+                        format: date-time
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Role is not allowed to access internal POS
+        '404':
+          description: POS bill not found
+        '409':
+          description: Bill is not eligible or already has a pending cancellation request
+        '422':
+          description: Invalid cancellation reason
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /internal/orders/{order}:
     parameters:
       - in: path
