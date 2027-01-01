@@ -54,7 +54,7 @@ services:
     environment:
       VITE_API_PROXY_TARGET: http://backend:8000
       VITE_USE_POLLING: "true"
-    command: sh -c "if [ ! -x node_modules/.bin/vite ] || [ ! -d node_modules/@tailwindcss/vite ]; then npm install --no-audit --no-fund; fi; npm run dev -- --host 0.0.0.0"
+    command: sh -c "if [ ! -x node_modules/.bin/vite ] || [ ! -d node_modules/@tailwindcss/vite ] || [ ! -d node_modules/qrcode.react ]; then npm install --no-audit --no-fund; fi; npm run dev -- --host 0.0.0.0"
     depends_on:
       - backend
     ports:
