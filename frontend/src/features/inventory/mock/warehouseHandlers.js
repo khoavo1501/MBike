@@ -48,6 +48,27 @@ const inventoryRows = () => catalogProducts().flatMap((product) => product.varia
   }
 }))
 
+export function deductForPos(items) {
+  const rowsByVariant = new Map(inventoryRows().map((row) => [Number(row.variant_id), row]))
+  for (const item of items) {
+    const row = rowsByVariant.get(Number(item.variant_id))
+    if (!row) throw new Error('Không tìm thấy biến thể trong kho.')
+    if (Number(item.quantity) < 1 || row.available < Number(item.quantity)) {
+      throw new Error(`Tồn khả dụng của ${row.product.name} không đủ.`)
+    }
+  }
+
+  for (const item of items) {
+    appendMovement({
+      variantId: Number(item.variant_id),
+      type: 'deduct',
+      quantity: Number(item.quantity),
+      reason: 'POS sale',
+      documentId: null,
+    })
+  }
+}
+
 const paginated = (rows, url) => {
   const page = Math.max(1, Number(url.searchParams.get('page') || 1))
   const perPage = Math.min(100, Math.max(1, Number(url.searchParams.get('per_page') || 20)))

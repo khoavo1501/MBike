@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, Bike, Check, Minus, Plus, Search, ShoppingCart, Trash2 } from 'lucide-react'
 import { EmptyState, ErrorState, LoadingState } from '../components/AsyncState.jsx'
 import { posCatalogService } from '../features/pos/posCatalogService.js'
-import { mockRepository } from '../services/mock/repository.js'
+import { posService } from '../features/pos/posService.js'
 import { useAuthStore } from '../store/authStore.js'
 
 const money = (value) =>
@@ -18,12 +18,38 @@ export default function PosPage() {
   const [products, setProducts] = useState([])
   const [selectedVariants, setSelectedVariants] = useState({})
   const [cart, setCart] = useState([])
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    return params.get('payment') === 'cancelled' ? 'Thanh toán Stripe chưa hoàn tất. Đơn đang chờ xử lý.' : ''
+  })
+  const [checkoutError, setCheckoutError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const [payment, setPayment] = useState('cash')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const role = useAuthStore((state) => state.role)
+  const isMock = import.meta.env.VITE_DATA_SOURCE === 'mock'
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const paymentReturn = params.get('payment')
+    const orderId = params.get('order_id')
+    if (!paymentReturn || !orderId) return
+
+    if (paymentReturn === 'cancelled') {
+      window.history.replaceState({}, '', window.location.pathname)
+      return
+    }
+
+    posService.getOrder(orderId).then(
+      (order) => setNotice(order.payment_status === 'paid'
+        ? `Stripe đã xác nhận bill ${order.order_code || order.id}`
+        : `Đang chờ Stripe xác nhận bill ${order.order_code || order.id}`),
+      () => setNotice(`Đã quay lại từ Stripe cho đơn ${orderId}; hãy kiểm tra lịch sử bill.`),
+    )
+    window.history.replaceState({}, '', window.location.pathname)
+  }, [])
 
   useEffect(() => {
     const term = query.trim()
@@ -88,19 +114,34 @@ export default function PosPage() {
     setLoading(value.trim().length >= 2)
   }
 
-  const checkout = () => {
-    if (!cart.length) return
-    const order = mockRepository.createPosOrder({
-      items: cart,
-      customer: null,
-      total,
-      paymentMethod: payment,
-      paymentStatus: 'paid',
-      createdBy: 'st001',
-    })
-    setCart([])
-    setNotice(`Đã tạo bill demo ${order.id}`)
-    window.setTimeout(() => setNotice(''), 5000)
+  const checkout = async () => {
+    if (!cart.length || submitting) return
+    setSubmitting(true)
+    setCheckoutError('')
+    const payload = {
+      items: cart.map(({ product, quantity }) => ({ variant_id: product.variantId, quantity })),
+    }
+
+    try {
+      if (payment === 'cash') {
+        const order = await posService.createCashSale(payload)
+        setCart([])
+        setNotice(`Đã thanh toán bill ${order.order_code || order.id}`)
+      } else {
+        const result = await posService.createStripeSale(payload)
+        if (result.checkoutUrl) {
+          window.location.assign(result.checkoutUrl)
+          return
+        }
+        setCart([])
+        setNotice(`Stripe mock đã hoàn tất bill ${result.order?.order_code || result.order?.id || ''}`)
+      }
+      window.setTimeout(() => setNotice(''), 5000)
+    } catch (requestError) {
+      setCheckoutError(requestError.response?.data?.message || requestError.message || 'Không thể hoàn tất giao dịch POS.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -217,13 +258,16 @@ export default function PosPage() {
             <label className="grid gap-2 text-sm font-medium">Phương thức thanh toán
               <select value={payment} onChange={(event) => setPayment(event.target.value)} className="h-10 rounded-lg border bg-white px-3 font-normal">
                 <option value="cash">Tiền mặt</option>
-                <option value="card">Thẻ / chuyển khoản (demo)</option>
+                <option value="stripe">{isMock ? 'Stripe (mock)' : 'Stripe'}</option>
               </select>
             </label>
             <div className="flex justify-between border-t pt-4 font-semibold"><span>Tổng thanh toán</span><span className="text-lg text-primary">{money(total)}</span></div>
             {notice && <div role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800"><Check className="mr-2 inline size-4" />{notice}</div>}
-            <button type="button" disabled={!cart.length} onClick={checkout} className="h-12 w-full rounded-xl bg-primary font-semibold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40">Thanh toán & hoàn tất</button>
-            <p className="text-center text-xs text-muted-foreground">Dữ liệu sản phẩm và tồn kho được tải từ API hiện tại.</p>
+            {checkoutError && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{checkoutError}</p>}
+            <button type="button" disabled={!cart.length || submitting} onClick={checkout} className="h-12 w-full rounded-xl bg-primary font-semibold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40">
+              {submitting ? 'Đang xử lý...' : payment === 'stripe' ? 'Tiếp tục thanh toán Stripe' : 'Thanh toán & hoàn tất'}
+            </button>
+            <p className="text-center text-xs text-muted-foreground">Giá và tồn kho được kiểm tra lại ở máy chủ khi tạo đơn.</p>
           </div>
         </aside>
       </main>
