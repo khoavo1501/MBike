@@ -173,17 +173,10 @@ class StripePaymentTest extends CartModuleTestCase
         $order = DB::table('orders')->where('id', $orderId)->first();
         config(['services.stripe.secret' => 'sk_test_feature_secret']);
 
-        $payments = new class(
-            app(RefundService::class),
-            app(InvoiceService::class),
-            app(PosOrderService::class),
-        ) extends PaymentService
-        {
-            protected function createCheckoutSession(StripeClient $stripe, array $parameters): object
-            {
-                throw new \RuntimeException('Stripe unavailable');
-            }
-        };
+        $refunds = app(RefundService::class);
+        $invoices = app(InvoiceService::class);
+        $posOrders = app(PosOrderService::class);
+        $payments = new FailingCheckoutPaymentService($refunds, $invoices, $posOrders);
 
         try {
             $payments->checkoutUrl($order);
@@ -420,5 +413,13 @@ class StripePaymentTest extends CartModuleTestCase
             'request' => null,
             'type' => $type,
         ], JSON_THROW_ON_ERROR);
+    }
+}
+
+class FailingCheckoutPaymentService extends PaymentService
+{
+    protected function createCheckoutSession(StripeClient $stripe, array $parameters): object
+    {
+        throw new \RuntimeException('Stripe unavailable');
     }
 }
