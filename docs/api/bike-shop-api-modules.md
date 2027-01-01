@@ -296,7 +296,9 @@ Giao diện riêng `/pos` cho Staff, dùng chung module Catalog, Order, Payment,
 | POST | `/internal/pos/shifts/open` | Mở ca bán (tùy chọn) | Staff |
 | POST | `/internal/pos/shifts/close` | Đóng ca, kết số tiền mặt (tùy chọn) | Staff |
 | GET | `/internal/pos/shifts/{id}/report` | Báo cáo cuối ca (nâng cao) | Staff |
-| GET | `/internal/pos/products?q=&sku=` | Tìm sản phẩm theo tên/SKU, kèm tồn kho thời gian thực | Staff |
+| GET | `/internal/pos/products?q=&per_page=` | Tìm biến thể đang bán còn hàng theo tên, thương hiệu hoặc SKU | Staff |
+| POST | `/internal/pos/quote` | Tính tổng tiền và xác thực mã giảm giá theo giỏ POS | Staff |
+| POST | `/internal/pos/orders` | Tạo đơn POS Stripe chưa thanh toán và giữ tồn kho từ các biến thể trong giỏ | Staff |
 | POST | `/internal/pos/carts` | Tạo giỏ POS mới | Staff |
 | GET | `/internal/pos/carts/{id}` | Xem giỏ POS | Staff |
 | POST | `/internal/pos/carts/{id}/items` | Thêm biến thể (kiểm tra tồn kho) | Staff |
@@ -305,13 +307,19 @@ Giao diện riêng `/pos` cho Staff, dùng chung module Catalog, Order, Payment,
 | POST | `/internal/pos/carts/{id}/coupon` | Áp mã giảm giá | Staff |
 | POST | `/internal/pos/carts/{id}/discount` | Giảm giá tại quầy. Trong hạn mức: Staff; vượt hạn mức trả 403 và cần Manager duyệt | Staff, Manager |
 | POST | `/internal/pos/carts/{id}/customer` | Gắn khách theo SĐT (tùy chọn) | Staff |
-| POST | `/internal/pos/carts/{id}/checkout` | Xác nhận thanh toán (tiền mặt hoặc Stripe), tạo đơn, trừ kho, xuất bill | Staff |
+| POST | `/internal/pos/carts/{id}/checkout` | Thanh toán tiền mặt, hoặc tạo đơn Stripe chưa thanh toán và giữ tồn kho | Staff |
+| POST | `/internal/pos/orders/{id}/stripe-session` | Tạo hoặc lấy lại Checkout Session cho đơn POS Stripe chưa thanh toán | Staff |
+| GET | `/internal/pos/orders/{id}/payment` | Đọc trạng thái đơn/thanh toán POS Stripe để cập nhật màn hình QR | Staff |
 | GET | `/internal/pos/bills` | Lịch sử bill (tra theo mã/SĐT) | Staff |
 | GET | `/internal/pos/bills/{id}` | Chi tiết bill | Staff |
 | GET | `/internal/pos/bills/{id}/pdf` | In/tải bill | Staff |
-| POST | `/internal/pos/bills/{id}/email` | Gửi bill qua mail | Staff |
+| POST | `/internal/pos/bills/{id}/email` | Gửi file bill PDF đến email khách được nhập tại quầy | Staff |
 | POST | `/internal/pos/bills/{id}/void-request` | Yêu cầu hủy/hoàn bill | Staff |
 | PATCH | `/internal/pos/bills/{id}/void-approve` | Duyệt hủy/hoàn bill (hoàn kho) | Manager |
+
+POS hỗ trợ tiền mặt và Stripe. Frontend tìm biến thể qua `GET /internal/pos/products`; `POST /internal/pos/quote` xem trước giá và kiểm tra mã giảm giá. Khi chốt đơn, `POST /internal/pos/orders` nhận `{ "items": [{ "variant_id": 12, "quantity": 1 }], "payment_method": "stripe|cash", "coupon_code": "POS10" }`; backend đọc lại giá, áp coupon và ghi lượt dùng. Đơn Stripe giữ tồn kho rồi tạo Checkout Session; webhook thành công trừ reservation, chuyển đơn sang `completed`/`paid` và phát hành bill. Đơn tiền mặt được ghi nhận `completed`/`paid`, trừ kho ngay và phát hành bill. Sau khi paid, Staff tải `GET /internal/pos/bills/{id}/pdf` hoặc gửi bill qua email. Stripe hết hạn/thất bại hủy đơn, nhả reservation và hoàn lượt coupon.
+
+`POST /internal/pos/bills/{id}/email` nhận `{ "email": "khach@example.com" }`. Endpoint chỉ gửi bill khi đơn là POS và đã `paid`; PDF được tạo nếu chưa có. Thành công trả `200`; email không hợp lệ trả `422`, đơn chưa thanh toán trả `409`, lỗi gửi mail trả `502` với thông báo tiếng Việt.
 
 ---
 
