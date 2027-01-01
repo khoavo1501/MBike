@@ -140,8 +140,7 @@ class InternalOrderRequestService
         int $managerId,
         string $reason,
         string $action = 'approve_return_request',
-    ): void
-    {
+    ): void {
         $fromStatus = $order->status;
         $order->forceFill(['status' => $status->value])->save();
 
