@@ -1,24 +1,33 @@
 import { http, HttpResponse } from 'msw'
-import { products } from '../../../data/products.js'
+import { catalogMockStore } from '../../catalog/mock/catalogMockStore.js'
 import { mockInventoryStore } from './inventoryStore.js'
 
-const onHand = new Map(products.map((product, index) => [index + 1, product.stock]))
+const catalogProducts = () => catalogMockStore.tables.products
+const brandName = (brandId) => catalogMockStore.tables.brands.find((brand) => Number(brand.id) === Number(brandId))?.name ?? ''
+const findVariant = (variantId) => {
+  for (const product of catalogProducts()) {
+    const variant = product.variants.find((item) => Number(item.id) === Number(variantId))
+    if (variant) return { product, variant }
+  }
+  return null
+}
+
+const onHand = new Map(catalogProducts().flatMap((product) =>
+  product.variants.map((variant) => [Number(variant.id), product.stock ?? 0])))
 const documents = []
-const movements = new Map(products.map((_, index) => [index + 1, []]))
+const movements = new Map(catalogProducts().flatMap((product) => product.variants.map((variant) => [Number(variant.id), []])))
 let documentSequence = 0
 let movementSequence = 0
 
-const productForVariant = (variantId) => products[Number(variantId) - 1]
-const skuFor = (index) => {
-  const product = products[index - 1]
-  return product ? `${product.brand.toUpperCase().replaceAll(' ', '-')}-${String(index).padStart(3, '0')}` : null
-}
+const productForVariant = (variantId) => findVariant(variantId)?.product
+const skuFor = (variantId) => findVariant(variantId)?.variant.sku ?? null
 
-const inventoryRows = () => products.map((product, index) => {
-  const variantId = index + 1
+const inventoryRows = () => catalogProducts().flatMap((product) => product.variants
+  .filter((variant) => variant.is_active !== false)
+  .map((variant) => {
+  const variantId = Number(variant.id)
   const reserved = mockInventoryStore.getStock(product.id)?.reserved ?? 0
   const quantity = onHand.get(variantId) ?? product.stock
-  const variant = product.variants?.[0]
 
   return {
     id: variantId,
@@ -29,15 +38,15 @@ const inventoryRows = () => products.map((product, index) => {
     available: quantity - reserved,
     variant: {
       id: variantId,
-      frame_size: variant?.size ?? 'M',
-      color: variant?.color ?? 'Đen',
-      price: product.price,
-      sale_price: null,
+      frame_size: variant.frame_size,
+      color: variant.color,
+      price: variant.price,
+      sale_price: variant.sale_price,
     },
-    product: { id: variantId, name: product.name, slug: product.slug, brand: product.brand, category: product.type },
+    product: { id: product.id, name: product.name, slug: product.slug, brand: brandName(product.brand_id), category: product.bike_type },
     updated_at: new Date().toISOString(),
   }
-})
+}))
 
 const paginated = (rows, url) => {
   const page = Math.max(1, Number(url.searchParams.get('page') || 1))
@@ -76,8 +85,8 @@ const appendMovement = ({ variantId, type, quantity, reason, documentId }) => {
     quantity: Math.abs(quantity),
     on_hand_before: before,
     on_hand_after: after,
-    reserved_before: mockInventoryStore.getStock(products[variantId - 1].id)?.reserved ?? 0,
-    reserved_after: mockInventoryStore.getStock(products[variantId - 1].id)?.reserved ?? 0,
+    reserved_before: mockInventoryStore.getStock(productForVariant(variantId)?.id)?.reserved ?? 0,
+    reserved_after: mockInventoryStore.getStock(productForVariant(variantId)?.id)?.reserved ?? 0,
     reason,
     created_at: new Date().toISOString(),
     document: documents.find((item) => item.id === documentId) ?? null,
@@ -177,7 +186,8 @@ export const warehouseHandlers = [
     if (document.status !== 'pending_approval') return HttpResponse.json({ message: 'Yêu cầu đã được xử lý.' }, { status: 409 })
     if (!['approve', 'reject'].includes(body.decision)) return HttpResponse.json({ message: 'Quyết định không hợp lệ.' }, { status: 422 })
     if (body.decision === 'approve' && document.items.some((item) => {
-      const reserved = mockInventoryStore.getStock(products[item.variant_id - 1].id)?.reserved ?? 0
+      const product = productForVariant(item.variant_id)
+      const reserved = mockInventoryStore.getStock(product?.id)?.reserved ?? 0
       return (onHand.get(item.variant_id) ?? 0) + item.delta < reserved
     })) {
       return HttpResponse.json({ message: 'Điều chỉnh không thể làm tồn kho thấp hơn số lượng đang giữ.' }, { status: 409 })
