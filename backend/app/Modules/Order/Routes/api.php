@@ -3,7 +3,10 @@
 use App\Modules\Order\Http\Controllers\InternalOrderController;
 use App\Modules\Order\Http\Controllers\InternalOrderRequestController;
 use App\Modules\Order\Http\Controllers\OrderController;
+use App\Modules\Order\Http\Controllers\PosOrderController;
 use App\Modules\Payment\Http\Controllers\PaymentController;
+use App\Modules\Payment\Http\Controllers\PosBillController;
+use App\Modules\Payment\Http\Controllers\PosStripeController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager|admin'])
@@ -59,6 +62,39 @@ Route::middleware(['auth:sanctum', 'internal', 'role:staff'])
         Route::post('{order}/escalate', [InternalOrderController::class, 'escalate'])
             ->whereNumber('order')
             ->name('escalate');
+    });
+
+Route::middleware(['auth:sanctum', 'internal', 'role:staff'])
+    ->prefix('internal/pos')
+    ->name('pos.')
+    ->group(function (): void {
+        Route::get('products', [PosOrderController::class, 'products'])->name('products');
+        Route::post('quote', [PosOrderController::class, 'quote'])->name('quote');
+        Route::post('orders', [PosOrderController::class, 'store'])->name('orders.store');
+    });
+
+Route::middleware(['auth:sanctum', 'internal', 'role:staff'])
+    ->prefix('internal/pos/orders')
+    ->name('pos.orders.')
+    ->group(function (): void {
+        Route::post('{order}/stripe-session', [PosStripeController::class, 'createSession'])
+            ->whereNumber('order')
+            ->name('stripe-session');
+        Route::get('{order}/payment', [PosStripeController::class, 'status'])
+            ->whereNumber('order')
+            ->name('payment-status');
+    });
+
+Route::middleware(['auth:sanctum', 'internal', 'role:staff'])
+    ->prefix('internal/pos/bills')
+    ->name('pos.bills.')
+    ->group(function (): void {
+        Route::get('{id}/pdf', [PosBillController::class, 'download'])
+            ->whereNumber('id')
+            ->name('pdf');
+        Route::post('{id}/email', [PosBillController::class, 'sendEmail'])
+            ->whereNumber('id')
+            ->name('email');
     });
 
 Route::middleware(['auth:sanctum', 'role:customer'])->group(function (): void {
