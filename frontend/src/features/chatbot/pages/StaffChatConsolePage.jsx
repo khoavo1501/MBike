@@ -225,8 +225,8 @@ export default function StaffChatConsolePage() {
         </button>
       }
     >
-      <div className="grid gap-5 lg:grid-cols-[minmax(280px,360px)_1fr]">
-        <section className="flex flex-col overflow-hidden rounded-2xl border bg-white">
+      <div className="grid gap-5 lg:h-[calc(100dvh-14rem)] lg:min-h-[480px] lg:grid-cols-[minmax(280px,360px)_1fr]">
+        <section className="flex h-[min(55dvh,420px)] min-h-0 flex-col overflow-hidden rounded-2xl border bg-white lg:h-full">
           <div className="border-b p-3">
             <div className="flex flex-wrap gap-1.5">
               {FILTERS.map(([value, label]) => (
@@ -248,7 +248,7 @@ export default function StaffChatConsolePage() {
 
           {listError && <p className="border-b bg-rose-50 px-3 py-2 text-xs text-rose-700">{listError}</p>}
 
-          <div className="max-h-[calc(100dvh-16rem)] min-h-48 flex-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-y-auto">
             {listLoading && !sessions.length ? (
               <p className="p-4 text-sm text-muted-foreground">Đang tải danh sách phiên…</p>
             ) : !sessions.length ? (
@@ -294,7 +294,7 @@ export default function StaffChatConsolePage() {
           </div>
         </section>
 
-        <section className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border bg-white">
+        <section className="flex h-[min(70dvh,600px)] min-h-0 flex-col overflow-hidden rounded-2xl border bg-white lg:h-full">
           {!activeId ? (
             <div className="grid flex-1 place-items-center p-8 text-center text-sm text-muted-foreground">
               Chọn một phiên chat ở danh sách bên trái để xem nội dung và trả lời khách.
@@ -347,7 +347,7 @@ export default function StaffChatConsolePage() {
 
               {actionError && <p className="border-b bg-rose-50 px-4 py-2 text-xs text-rose-700">{actionError}</p>}
 
-              <div ref={messagesRef} className="min-h-64 flex-1 space-y-3 overflow-y-auto bg-[#f6f9f7] p-4">
+              <div ref={messagesRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#f6f9f7] p-4">
                 {(active.messages || []).length === 0 ? (
                   <p className="text-center text-xs text-muted-foreground">Phiên chưa có tin nhắn.</p>
                 ) : (
