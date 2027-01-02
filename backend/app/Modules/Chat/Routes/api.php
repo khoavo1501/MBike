@@ -26,6 +26,11 @@ Route::prefix('chat')->name('chat.')->group(function () {
         ->middleware('throttle:30,1')
         ->name('messages.store');
 
+    Route::post('/sessions/{id}/messages/stream', [ChatMessageController::class, 'stream'])
+        ->whereNumber('id')
+        ->middleware('throttle:30,1')
+        ->name('messages.stream');
+
     Route::post('/messages/{id}/feedback', [ChatMessageController::class, 'storeFeedback'])
         ->whereNumber('id')
         ->middleware('throttle:30,1')
