@@ -30,6 +30,33 @@ const orderStatusLabels = {
   returned: 'Đã trả hàng',
 }
 
+const orderStatusStyles = {
+  pending: 'border-amber-200 bg-amber-50 text-amber-800',
+  confirmed: 'border-blue-200 bg-blue-50 text-blue-800',
+  packing: 'border-indigo-200 bg-indigo-50 text-indigo-800',
+  shipping: 'border-violet-200 bg-violet-50 text-violet-800',
+  delivered: 'border-teal-200 bg-teal-50 text-teal-800',
+  completed: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+  rejected: 'border-red-200 bg-red-50 text-red-800',
+  cancelled: 'border-slate-200 bg-slate-100 text-slate-700',
+  returned: 'border-rose-200 bg-rose-50 text-rose-800',
+}
+
+const orderStatusDotStyles = {
+  pending: 'bg-amber-500',
+  confirmed: 'bg-blue-500',
+  packing: 'bg-indigo-500',
+  shipping: 'bg-violet-500',
+  delivered: 'bg-teal-500',
+  completed: 'bg-emerald-500',
+  rejected: 'bg-red-500',
+  cancelled: 'bg-slate-500',
+  returned: 'bg-rose-500',
+}
+
+const orderStatusClass = (status) =>
+  orderStatusStyles[status] || 'border-border bg-muted text-foreground'
+
 const paymentMethodLabels = {
   cod: 'COD',
   stripe: 'Stripe',
@@ -451,7 +478,7 @@ export default function AccountPage() {
                           : '—'}
                       </p>
                     </div>
-                    <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                    <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusClass(orderDetail.status)}`}>
                       {orderStatusLabels[orderDetail.status] || orderDetail.status}
                     </span>
                   </div>
@@ -636,7 +663,7 @@ export default function AccountPage() {
                     <ol className="mt-4 space-y-4">
                       {orderTimeline.map((entry) => (
                         <li key={entry.id} className="flex gap-3 text-sm">
-                          <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
+                          <span className={`mt-1.5 size-2 shrink-0 rounded-full ${orderStatusDotStyles[entry.to_status] || 'bg-primary'}`} />
                           <div>
                             <p className="font-medium">
                               {orderStatusLabels[entry.to_status] || entry.to_status}
@@ -700,7 +727,7 @@ export default function AccountPage() {
                           </span>
                         </p>
                       </div>
-                      <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                      <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusClass(order.status)}`}>
                         {orderStatusLabels[order.status] || order.status}
                       </span>
                     </div>
