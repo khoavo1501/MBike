@@ -11,6 +11,11 @@ Route::prefix('chat')->name('chat.')->group(function () {
         ->middleware('throttle:chat-session-create')
         ->name('sessions.store');
 
+    Route::get('/sessions/{id}', [ChatSessionController::class, 'show'])
+        ->whereNumber('id')
+        ->middleware('throttle:chat-history')
+        ->name('sessions.show');
+
     Route::post('/sessions/{id}/handoff', [ChatSessionController::class, 'handoff'])
         ->whereNumber('id')
         ->middleware('throttle:chat-handoff')
@@ -42,6 +47,13 @@ Route::middleware(['auth:sanctum', 'internal', 'throttle:chat-internal'])->group
         ->name('chat.internal.')
         ->middleware('role:staff|manager|admin')
         ->group(function () {
+            Route::get('/sessions', [InternalChatController::class, 'sessions'])
+                ->name('sessions.index');
+
+            Route::get('/sessions/{id}', [InternalChatController::class, 'show'])
+                ->whereNumber('id')
+                ->name('sessions.show');
+
             Route::get('/queue', [InternalChatController::class, 'queue'])
                 ->name('queue');
 

@@ -35,6 +35,14 @@ class ChatSessionController extends Controller
             ->setStatusCode(201);
     }
 
+    public function show(Request $request, int $id): ChatSessionResource
+    {
+        $session = ChatSession::query()->findOrFail($id);
+        $this->authorizeSession($request, $session);
+
+        return new ChatSessionResource($session);
+    }
+
     public function handoff(HandoffChatSessionRequest $request, int $id): ChatSessionResource
     {
         $session = ChatSession::query()->findOrFail($id);

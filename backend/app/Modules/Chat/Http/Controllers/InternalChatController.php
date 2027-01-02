@@ -32,6 +32,63 @@ class InternalChatController extends Controller
         return ChatSessionResource::collection($sessions);
     }
 
+    public function sessions(Request $request): AnonymousResourceCollection
+    {
+        $validated = $request->validate([
+            'status' => ['nullable', 'in:bot,waiting_staff,with_staff,closed'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $actor = $request->user();
+        $privileged = $actor->hasAnyRole(['manager', 'admin']);
+        $status = $validated['status'] ?? null;
+
+        $query = ChatSession::query()
+            ->with(['messages' => fn ($query) => $query->orderBy('id')]);
+
+        if (! $privileged) {
+            $query->where(function ($query) use ($actor): void {
+                $query->where('status', 'waiting_staff')
+                    ->orWhere('assigned_staff_id', $actor->id);
+            });
+        }
+
+        if ($status !== null) {
+            $query->where('status', $status);
+        } else {
+            $query->whereIn('status', ['waiting_staff', 'with_staff']);
+        }
+
+        $sessions = $query
+            ->orderByRaw("CASE status WHEN 'waiting_staff' THEN 0 WHEN 'with_staff' THEN 1 ELSE 2 END")
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($this->perPage($request));
+
+        return ChatSessionResource::collection($sessions);
+    }
+
+    public function show(Request $request, int $id): ChatSessionResource
+    {
+        $session = ChatSession::query()
+            ->with(['messages' => fn ($query) => $query->orderBy('id')])
+            ->findOrFail($id);
+
+        $actor = $request->user();
+        $privileged = $actor->hasAnyRole(['manager', 'admin']);
+
+        if (! $privileged) {
+            $canView = $session->status === 'waiting_staff'
+                || (int) $session->assigned_staff_id === (int) $actor->id;
+
+            if (! $canView) {
+                abort(403, 'Bạn không có quyền xem phiên chat này.');
+            }
+        }
+
+        return new ChatSessionResource($session);
+    }
+
     public function accept(Request $request, int $id): ChatSessionResource
     {
         $session = DB::transaction(function () use ($request, $id): ChatSession {
