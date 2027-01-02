@@ -374,8 +374,8 @@ paths:
   /internal/pos/products:
     get:
       tags: [Cart & Order]
-      x-roles: [Staff]
-      summary: '[Staff] Tìm biến thể POS còn hàng'
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Tìm biến thể POS còn hàng'
       parameters:
         - in: query
           name: q
@@ -428,8 +428,8 @@ paths:
   /internal/pos/orders:
     post:
       tags: [Cart & Order]
-      x-roles: [Staff]
-      summary: '[Staff] Tạo đơn POS Stripe đang chờ thanh toán'
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Tạo đơn POS Stripe đang chờ thanh toán'
       description: Tính giá từ database và reserve tồn kho trong transaction.
       security:
         - bearerAuth: []
@@ -506,8 +506,8 @@ paths:
   /internal/pos/quote:
     post:
       tags: [Cart & Order]
-      x-roles: [Staff]
-      summary: '[Staff] Tính tổng POS và kiểm tra coupon'
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Tính tổng POS và kiểm tra coupon'
       security:
         - bearerAuth: []
       requestBody:
@@ -561,8 +561,8 @@ paths:
   /internal/pos/orders/{order}/stripe-session:
     post:
       tags: [Cart & Order]
-      x-roles: [Staff]
-      summary: '[Staff] Tạo Checkout Session Stripe cho đơn POS'
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Tạo Checkout Session Stripe cho đơn POS'
       description: Chỉ dùng cho đơn channel=pos, payment_method=stripe còn pending và chưa thanh toán. Trả checkout_url để hiển thị thành mã QR.
       security:
         - bearerAuth: []
@@ -603,8 +603,8 @@ paths:
   /internal/pos/orders/{order}/payment:
     get:
       tags: [Cart & Order]
-      x-roles: [Staff]
-      summary: '[Staff] Đọc trạng thái thanh toán đơn POS'
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Đọc trạng thái thanh toán đơn POS'
       description: Dùng để cập nhật trạng thái trong màn hình mã QR sau khi Stripe webhook xử lý.
       security:
         - bearerAuth: []
@@ -649,8 +649,8 @@ paths:
   /internal/pos/bills/{id}/pdf:
     get:
       tags: [Cart & Order]
-      x-roles: [Staff]
-      summary: '[Staff] Tải bill PDF POS'
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Tải bill PDF POS'
       description: Tạo PDF nếu chưa có; chỉ tải bill của đơn POS đã paid.
       security:
         - bearerAuth: []
@@ -679,8 +679,8 @@ paths:
   /internal/pos/bills/{id}/email:
     post:
       tags: [Cart & Order]
-      x-roles: [Staff]
-      summary: '[Staff] Gửi bill PDF POS đến email khách'
+      x-roles: [Staff, Manager]
+      summary: '[Staff, Manager] Gửi bill PDF POS đến email khách'
       description: Tạo PDF nếu chưa có; chỉ gửi khi đơn channel=pos đã thanh toán thành công.
       security:
         - bearerAuth: []
@@ -2119,6 +2119,59 @@ paths:
           description: Không có vai trò customer
         '422':
           description: Bộ lọc không hợp lệ
+
+  /refunds:
+    get:
+      tags: [Cart & Order]
+      x-roles: [Customer]
+      summary: '[Customer] Xem lịch sử hoàn tiền của chính mình'
+      description: Chỉ liệt kê các khoản đã có phiếu hoàn, giới hạn theo chủ đơn đang đăng nhập; không trả thông tin nội bộ của gateway.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: status
+          description: Lọc theo một trạng thái hoặc danh sách trạng thái phân tách bằng dấu phẩy. Tab đang xử lý dùng pending,processing,failed.
+          schema:
+            type: string
+            example: pending,processing,failed
+      responses:
+        '200':
+          description: Danh sách khoản hoàn tiền phân trang, 10 khoản mỗi trang
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  current_page: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, order_id, order_code, payment_method, amount, status]
+                      properties:
+                        id: { type: integer }
+                        order_id: { type: integer }
+                        order_code: { type: string }
+                        payment_method: { type: string }
+                        amount: { type: integer }
+                        reason: { type: string, nullable: true }
+                        type: { type: string, nullable: true, enum: [cancel, return, refund, pos_void] }
+                        status: { type: string, enum: [pending, processing, succeeded, failed] }
+                        created_at: { type: string, format: date-time, nullable: true }
+                        processed_at: { type: string, format: date-time, nullable: true }
+                  last_page: { type: integer }
+                  per_page: { type: integer, example: 10 }
+                  total: { type: integer }
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có vai trò customer
+        '422':
+          description: Trạng thái lọc không hợp lệ
 
   /orders/{id}:
     parameters:

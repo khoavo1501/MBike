@@ -9,6 +9,7 @@ const CartPage = lazy(() => import('./pages/CartPage.jsx'))
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage.jsx'))
 const OrderSuccessPage = lazy(() => import('./pages/OrderSuccessPage.jsx'))
 const AccountPage = lazy(() => import('./pages/AccountPage.jsx'))
+const RefundHistoryPage = lazy(() => import('./features/payment/pages/RefundHistoryPage.jsx'))
 const PortalPage = lazy(() => import('./pages/PortalPage.jsx'))
 const PosPage = lazy(() => import('./pages/PosPage.jsx'))
 const PosHistoryPage = lazy(() => import('./features/pos/pages/PosHistoryPage.jsx'))
@@ -23,7 +24,9 @@ const ManagerContentPage = lazy(() => import('./features/promo/pages/ManagerCont
 const ManagerCouponsPage = lazy(() => import('./features/promo/pages/ManagerCouponsPage.jsx'))
 const NotificationsPage = lazy(() => import('./features/notify/pages/NotificationsPage.jsx'))
 const ManagerProductsPage = lazy(() => import('./features/catalog/pages/ManagerProductsPage.jsx'))
-const ManagerProductFormPage = lazy(() => import('./features/catalog/pages/ManagerProductFormPage.jsx'))
+const ManagerProductFormPage = lazy(
+  () => import('./features/catalog/pages/ManagerProductFormPage.jsx'),
+)
 const ManagerTaxonomyPage = lazy(() => import('./features/catalog/pages/ManagerTaxonomyPage.jsx'))
 const CustomerLoginPage = lazy(() => import('./features/account/pages/CustomerLoginPage.jsx'))
 const InternalLoginPage = lazy(() => import('./features/account/pages/InternalLoginPage.jsx'))
@@ -31,18 +34,37 @@ const RegisterPage = lazy(() => import('./features/account/pages/RegisterPage.js
 const ForgotPasswordPage = lazy(() => import('./features/account/pages/ForgotPasswordPage.jsx'))
 const VerifyEmailPage = lazy(() => import('./features/account/pages/VerifyEmailPage.jsx'))
 const SocialCallbackPage = lazy(() => import('./features/account/pages/SocialCallbackPage.jsx'))
-const InternalChangePasswordPage = lazy(() => import('./features/account/pages/InternalChangePasswordPage.jsx'))
+const InternalChangePasswordPage = lazy(
+  () => import('./features/account/pages/InternalChangePasswordPage.jsx'),
+)
 const InternalProfilePage = lazy(() => import('./features/account/pages/InternalProfilePage.jsx'))
 const ProfilePage = lazy(() => import('./features/account/pages/ProfilePage.jsx'))
 const StaffAccountsPage = lazy(() => import('./features/account/pages/StaffAccountsPage.jsx'))
 const CustomersPage = lazy(() => import('./features/account/pages/CustomersPage.jsx'))
 const AuditLogsPage = lazy(() => import('./features/account/pages/AuditLogsPage.jsx'))
 const ChatTestPage = lazy(() => import('./features/chatbot/pages/ChatTestPage.jsx'))
-const StaffOrderDetailPage = lazy(() => import('./features/operations/pages/StaffOrderDetailPage.jsx'))
-const ManagerReviewQueuePage = lazy(() => import('./features/operations/pages/ManagerReviewQueuePage.jsx'))
+const StaffOrderDetailPage = lazy(
+  () => import('./features/operations/pages/StaffOrderDetailPage.jsx'),
+)
+const ManagerReviewQueuePage = lazy(
+  () => import('./features/operations/pages/ManagerReviewQueuePage.jsx'),
+)
 
 function page(Component, props = {}) {
-  return <Suspense fallback={<main role="status" className="mx-auto min-h-48 max-w-7xl px-4 py-12 text-sm text-muted-foreground">Đang tải trang…</main>}><Component {...props} /></Suspense>
+  return (
+    <Suspense
+      fallback={
+        <main
+          role="status"
+          className="mx-auto min-h-48 max-w-7xl px-4 py-12 text-sm text-muted-foreground"
+        >
+          Đang tải trang…
+        </main>
+      }
+    >
+      <Component {...props} />
+    </Suspense>
+  )
 }
 
 const admin = [
@@ -134,6 +156,7 @@ export const router = createBrowserRouter([
     element: <RouteGuard roles={['customer']} />,
     children: [
       ...customerPaths.map((path) => ({ path, element: page(AccountPage) })),
+      { path: '/account/refunds', element: page(RefundHistoryPage) },
       ...customerProfilePaths.map((path) => ({ path, element: page(ProfilePage) })),
       { path: '/account/notifications', element: page(NotificationsPage) },
     ],
@@ -156,7 +179,10 @@ export const router = createBrowserRouter([
   {
     element: <RouteGuard roles={['manager']} />,
     children: [
-      { path: '/manager/special-approvals', element: page(ManagerReviewQueuePage, { kind: 'special' }) },
+      {
+        path: '/manager/special-approvals',
+        element: page(ManagerReviewQueuePage, { kind: 'special' }),
+      },
       { path: '/manager/refunds', element: page(ManagerReviewQueuePage, { kind: 'refund' }) },
       { path: '/manager/orders/:id', element: page(StaffOrderDetailPage, { role: 'manager' }) },
       { path: '/manager/coupons', element: page(ManagerCouponsPage) },
@@ -166,7 +192,10 @@ export const router = createBrowserRouter([
       { path: '/manager/products', element: page(ManagerProductsPage) },
       { path: '/manager/products/create', element: page(ManagerProductFormPage) },
       { path: '/manager/products/:id', element: page(ManagerProductFormPage) },
-      { path: '/manager/categories', element: page(ManagerTaxonomyPage, { resource: 'categories' }) },
+      {
+        path: '/manager/categories',
+        element: page(ManagerTaxonomyPage, { resource: 'categories' }),
+      },
       { path: '/manager/brands', element: page(ManagerTaxonomyPage, { resource: 'brands' }) },
       { path: '/manager/staff', element: page(StaffAccountsPage) },
       { path: '/manager/profile', element: page(InternalProfilePage) },

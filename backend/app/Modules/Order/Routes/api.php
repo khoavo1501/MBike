@@ -65,7 +65,7 @@ Route::middleware(['auth:sanctum', 'internal', 'role:staff'])
             ->name('escalate');
     });
 
-Route::middleware(['auth:sanctum', 'internal', 'role:staff'])
+Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager'])
     ->prefix('internal/pos')
     ->name('pos.')
     ->group(function (): void {
@@ -77,7 +77,7 @@ Route::middleware(['auth:sanctum', 'internal', 'role:staff'])
             ->name('orders.void-request');
     });
 
-Route::middleware(['auth:sanctum', 'internal', 'role:staff'])
+Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager'])
     ->prefix('internal/pos/orders')
     ->name('pos.orders.')
     ->group(function (): void {
@@ -89,7 +89,7 @@ Route::middleware(['auth:sanctum', 'internal', 'role:staff'])
             ->name('payment-status');
     });
 
-Route::middleware(['auth:sanctum', 'internal', 'role:staff'])
+Route::middleware(['auth:sanctum', 'internal', 'role:staff|manager'])
     ->prefix('internal/pos/bills')
     ->name('pos.bills.')
     ->group(function (): void {
@@ -103,6 +103,7 @@ Route::middleware(['auth:sanctum', 'internal', 'role:staff'])
 
 Route::middleware(['auth:sanctum', 'role:customer'])->group(function (): void {
     Route::post('/payments/stripe/intent', [PaymentController::class, 'intent']);
+    Route::get('/refunds', [PaymentController::class, 'myRefunds']);
     Route::get('/orders/{id}/payment', [PaymentController::class, 'show'])->whereNumber('id');
     Route::get('/orders/{id}/invoice', [PaymentController::class, 'invoice'])->whereNumber('id');
     Route::get('/orders', [OrderController::class, 'index']);

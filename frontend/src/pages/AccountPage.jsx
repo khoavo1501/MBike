@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, Bell, Heart, MapPin, PackageCheck, ShieldCheck, UserRound } from 'lucide-react'
+import {
+  ArrowLeft,
+  Bell,
+  CircleDollarSign,
+  Heart,
+  MapPin,
+  PackageCheck,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react'
 import { useAuthStore } from '../store/authStore.js'
 import { orderService } from '../services/orderService.js'
 import { wishlistService } from '../services/wishlistService.js'
@@ -99,6 +108,7 @@ const menu = [
   [UserRound, 'Tổng quan', '/account'],
   [UserRound, 'Hồ sơ cá nhân', '/account/profile'],
   [PackageCheck, 'Đơn hàng', '/account/orders'],
+  [CircleDollarSign, 'Hoàn tiền', '/account/refunds'],
   [MapPin, 'Địa chỉ', '/account/addresses'],
   [Heart, 'Yêu thích', '/account/wishlist'],
   [Bell, 'Thông báo', '/account/notifications'],
@@ -362,16 +372,17 @@ export default function AccountPage() {
           ? [{ value: 'cancel', label: 'Hủy đơn' }]
           : []),
         ...(['delivered', 'completed'].includes(orderDetail.status)
-          ? [{
-              value: 'return',
-              label: getRequestTypeLabel('return', orderDetail.payment_status),
-            }]
+          ? [
+              {
+                value: 'return',
+                label: getRequestTypeLabel('return', orderDetail.payment_status),
+              },
+            ]
           : []),
       ]
     : []
-  const requestButtonLabel = orderRequestTypes[0]?.value === 'return'
-    ? 'Yêu cầu trả hàng'
-    : 'Yêu cầu hủy đơn'
+  const requestButtonLabel =
+    orderRequestTypes[0]?.value === 'return' ? 'Yêu cầu trả hàng' : 'Yêu cầu hủy đơn'
   const hasPendingOrderRequest = (orderDetail?.requests || []).some(
     (request) => request.status === 'pending',
   )
@@ -478,7 +489,9 @@ export default function AccountPage() {
                           : '—'}
                       </p>
                     </div>
-                    <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusClass(orderDetail.status)}`}>
+                    <span
+                      className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusClass(orderDetail.status)}`}
+                    >
                       {orderStatusLabels[orderDetail.status] || orderDetail.status}
                     </span>
                   </div>
@@ -663,7 +676,9 @@ export default function AccountPage() {
                     <ol className="mt-4 space-y-4">
                       {orderTimeline.map((entry) => (
                         <li key={entry.id} className="flex gap-3 text-sm">
-                          <span className={`mt-1.5 size-2 shrink-0 rounded-full ${orderStatusDotStyles[entry.to_status] || 'bg-primary'}`} />
+                          <span
+                            className={`mt-1.5 size-2 shrink-0 rounded-full ${orderStatusDotStyles[entry.to_status] || 'bg-primary'}`}
+                          />
                           <div>
                             <p className="font-medium">
                               {orderStatusLabels[entry.to_status] || entry.to_status}
@@ -727,7 +742,9 @@ export default function AccountPage() {
                           </span>
                         </p>
                       </div>
-                      <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusClass(order.status)}`}>
+                      <span
+                        className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusClass(order.status)}`}
+                      >
                         {orderStatusLabels[order.status] || order.status}
                       </span>
                     </div>
