@@ -47,6 +47,21 @@ class ReviewController extends Controller
 
         $userId = (int) $request->user()->id;
 
+        if ($productId <= 0 && Schema::hasTable('order_items') && Schema::hasTable('product_variants')) {
+            $resolvedProductId = DB::table('order_items')
+                ->join('product_variants', 'product_variants.id', '=', 'order_items.variant_id')
+                ->where('order_items.id', $validated['order_item_id'])
+                ->value('product_variants.product_id');
+
+            if (! $resolvedProductId) {
+                return response()->json([
+                    'message' => 'Không tìm thấy sản phẩm tương ứng với dòng đơn hàng.',
+                ], 422);
+            }
+
+            $productId = (int) $resolvedProductId;
+        }
+
         if (Schema::hasTable('order_items') && Schema::hasTable('orders')) {
             $query = DB::table('order_items')
                 ->join('orders', 'orders.id', '=', 'order_items.order_id')
