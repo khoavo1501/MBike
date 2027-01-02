@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Bike, Download, Printer, Search } from 'lucide-r
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../../../components/AsyncState.jsx'
 import { Button } from '../../../components/ui/button.jsx'
+import { useAuthStore } from '../../../store/authStore.js'
 import { posHistoryService } from '../posHistoryService.js'
 import { posStripeService } from '../posStripeService.js'
 
@@ -33,6 +34,7 @@ const paymentLabels = {
 
 export default function PosHistoryPage() {
   const { id } = useParams()
+  const role = useAuthStore((state) => state.role)
   const [items, setItems] = useState([])
   const [order, setOrder] = useState(null)
   const [query, setQuery] = useState('')
@@ -42,6 +44,10 @@ export default function PosHistoryPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [downloading, setDownloading] = useState(false)
+  const [voidReason, setVoidReason] = useState('')
+  const [requestingVoid, setRequestingVoid] = useState(false)
+  const [voidError, setVoidError] = useState('')
+  const [voidNotice, setVoidNotice] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -85,10 +91,30 @@ export default function PosHistoryPage() {
     }
   }
 
+  const requestVoid = async (event) => {
+    event.preventDefault()
+    if (!order || requestingVoid || !voidReason.trim()) return
+
+    setRequestingVoid(true)
+    setVoidError('')
+    setVoidNotice('')
+    try {
+      const created = await posHistoryService.requestVoid(order.id, voidReason.trim())
+      setOrder((current) => current ? { ...current, requests: [created, ...(current.requests || [])] } : current)
+      setVoidReason('')
+      setVoidNotice('Đã gửi yêu cầu hủy bill. Bill sẽ được xử lý sau khi Manager duyệt.')
+    } catch (requestError) {
+      setVoidError(requestError.response?.data?.message || requestError.response?.data?.errors?.reason?.[0] || 'Không thể gửi yêu cầu hủy bill.')
+    } finally {
+      setRequestingVoid(false)
+    }
+  }
+
   if (loading) return <main className="mx-auto max-w-5xl p-6"><LoadingState message="Đang tải bill POS…" /></main>
   if (error) return <main className="mx-auto max-w-5xl space-y-4 p-6"><ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} /><Link className="text-sm font-medium text-primary" to={id ? '/pos/history' : '/pos'}>Quay lại</Link></main>
 
   if (id && order) {
+    const voidRequest = (order.requests || []).find((request) => request.type === 'pos_void')
     return (
       <main className="mx-auto max-w-3xl space-y-5 p-5 sm:p-8">
         <div className="pos-bill-actions flex flex-wrap items-center justify-between gap-3">
@@ -133,6 +159,26 @@ export default function PosHistoryPage() {
             <p className="flex justify-between border-t pt-2 text-base font-bold"><span>Tổng cộng</span><span>{money(order.grand_total)}</span></p>
           </div>
         </article>
+        {role === 'staff' && order.payment_status === 'paid' && order.status === 'completed' && (
+          <section className="pos-bill-actions rounded-xl border bg-white p-5">
+            <h2 className="font-semibold">Yêu cầu hủy bill</h2>
+            {voidRequest?.status === 'pending' ? (
+              <p className="mt-2 text-sm text-amber-800">Yêu cầu đang chờ Manager duyệt. Lý do: {voidRequest.reason}</p>
+            ) : voidRequest?.status === 'rejected' ? (
+              <p className="mt-2 text-sm text-muted-foreground">Yêu cầu trước đã bị từ chối{voidRequest.decision_note ? `: ${voidRequest.decision_note}` : ''}. Bạn có thể gửi yêu cầu mới.</p>
+            ) : null}
+            {voidError && <p className="mt-3 text-sm text-destructive" role="alert">{voidError}</p>}
+            {voidNotice && <p className="mt-3 text-sm text-emerald-700" role="status">{voidNotice}</p>}
+            {voidRequest?.status !== 'pending' && (
+              <form onSubmit={requestVoid} className="mt-3 grid gap-3">
+                <label className="grid gap-1 text-sm font-medium" htmlFor="pos-void-reason">Lý do hủy bill
+                  <textarea id="pos-void-reason" value={voidReason} onChange={(event) => setVoidReason(event.target.value)} minLength={3} maxLength={1000} rows={3} required className="rounded-lg border px-3 py-2 font-normal" placeholder="Nhập lý do cần hủy bill" />
+                </label>
+                <Button type="submit" variant="outline" disabled={requestingVoid || !voidReason.trim()}>{requestingVoid ? 'Đang gửi…' : 'Gửi Manager duyệt'}</Button>
+              </form>
+            )}
+          </section>
+        )}
         <style>{'@media print { body { background: white !important; } .pos-bill-actions { display: none !important; } .pos-bill-paper { border: 0 !important; box-shadow: none !important; max-width: none !important; } }'}</style>
       </main>
     )

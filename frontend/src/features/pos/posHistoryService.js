@@ -23,4 +23,8 @@ export const posHistoryService = {
   async get(id) {
     return unwrap(await client.get(`/internal/orders/${encodeURIComponent(id)}`))
   },
+
+  async requestVoid(id, reason) {
+    return unwrap(await client.post(`/internal/pos/orders/${encodeURIComponent(id)}/void-request`, { reason }))
+  },
 }

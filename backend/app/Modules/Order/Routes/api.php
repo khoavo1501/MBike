@@ -4,6 +4,7 @@ use App\Modules\Order\Http\Controllers\InternalOrderController;
 use App\Modules\Order\Http\Controllers\InternalOrderRequestController;
 use App\Modules\Order\Http\Controllers\OrderController;
 use App\Modules\Order\Http\Controllers\PosOrderController;
+use App\Modules\Order\Http\Controllers\PosVoidRequestController;
 use App\Modules\Payment\Http\Controllers\PaymentController;
 use App\Modules\Payment\Http\Controllers\PosBillController;
 use App\Modules\Payment\Http\Controllers\PosStripeController;
@@ -71,6 +72,9 @@ Route::middleware(['auth:sanctum', 'internal', 'role:staff'])
         Route::get('products', [PosOrderController::class, 'products'])->name('products');
         Route::post('quote', [PosOrderController::class, 'quote'])->name('quote');
         Route::post('orders', [PosOrderController::class, 'store'])->name('orders.store');
+        Route::post('orders/{order}/void-request', [PosVoidRequestController::class, 'store'])
+            ->whereNumber('order')
+            ->name('orders.void-request');
     });
 
 Route::middleware(['auth:sanctum', 'internal', 'role:staff'])

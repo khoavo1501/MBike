@@ -37,6 +37,15 @@ class InternalOrderResource extends JsonResource
             'confirmed_at' => $this->confirmed_at,
             'items_count' => $this->whenCounted('items'),
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
+            'requests' => $this->whenLoaded('requests', fn () => $this->requests->map(fn ($request): array => [
+                'id' => $request->id,
+                'type' => $request->type,
+                'reason' => $request->reason,
+                'status' => $request->status,
+                'decision_note' => $request->decision_note,
+                'created_at' => $request->created_at,
+                'decided_at' => $request->decided_at,
+            ])->values()),
             'special_approval_status' => $this->whenLoaded('actions', function () {
                 $latest = $this->actions->first();
 
