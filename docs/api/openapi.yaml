@@ -2768,6 +2768,55 @@ paths:
           description: Loại dữ liệu xuất không hợp lệ
 
   /chat/sessions:
+    get:
+      tags: [Chatbot / RAG]
+      summary: '[Customer] Lịch sử các phiên chat của chính khách đã đăng nhập'
+      description: |
+        Yêu cầu Bearer Sanctum của khách hàng. Chỉ trả các phiên có `user_id` là người gọi và có ít nhất một tin nhắn,
+        sắp mới nhất trước, kèm `last_message` để widget hiển thị bản xem trước.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Danh sách phiên chat của khách (phân trang)
+          content:
+            application/json:
+              example:
+                data:
+                  - id: 12
+                    user_id: 3
+                    status: bot
+                    assigned_staff_id: null
+                    handoff_reason: null
+                    handoff_at: null
+                    closed_at: null
+                    last_message:
+                      id: 40
+                      session_id: 12
+                      sender_type: bot
+                      content: 'Xin chào! Tôi là trợ lý MBike.'
+                      sources: []
+                      is_unanswered: false
+                      feedback: null
+                      created_at: '2026-12-27T09:01:00+00:00'
+                    created_at: '2026-12-27T09:00:00+00:00'
+                meta:
+                  current_page: 1
+                  total: 1
+        '401':
+          description: Chưa đăng nhập
+        '422':
+          description: Tham số `per_page` không hợp lệ
+        '429':
+          description: Gửi quá nhiều yêu cầu (named limiter `chat-history`)
     post:
       tags: [Chatbot / RAG]
       summary: '[Public] Tạo phiên chat (khách vãng lai hoặc user đã đăng nhập)'
@@ -2786,7 +2835,35 @@ paths:
                   token: 64-char-random-token
                   created_at: '2026-12-27T09:00:00+00:00'
         '429':
-          description: Gửi quá nhiều yêu cầu (20/phút)
+          description: Gửi quá nhiều yêu cầu (named limiter `chat-session-create`, mặc định 20/phút)
+
+  /chat/sessions/{id}:
+    get:
+      tags: [Chatbot / RAG]
+      summary: '[Public] Trạng thái phiên chat hiện tại'
+      description: |
+        Truy cập bằng `X-Chat-Token` của khách hoặc Bearer của chủ phiên đã đăng nhập.
+        Dùng để widget kiểm tra trạng thái phiên (bot/waiting_staff/with_staff/closed) và nhân viên phụ trách.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: header
+          name: X-Chat-Token
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thông tin phiên (kèm `status`, `assigned_staff_id`, `handoff_reason`, `handoff_at`, `closed_at`)
+        '403':
+          description: Sai token phiên hoặc không phải chủ phiên
+        '404':
+          description: Không tìm thấy phiên
+        '429':
+          description: Gửi quá nhiều yêu cầu (named limiter `chat-history`, mặc định 60/phút)
 
   /chat/sessions/{id}/messages:
     get:
@@ -2814,11 +2891,14 @@ paths:
           description: Không tìm thấy phiên
     post:
       tags: [Chatbot / RAG]
-      summary: '[Public] Gửi tin nhắn, nhận câu trả lời RAG (chưa stream)'
+      summary: '[Public] Gửi tin nhắn, nhận câu trả lời RAG'
       description: |
         Server tạo embedding câu hỏi → truy xuất top-k chunk pgvector → ghép ngữ cảnh → gọi `AI_CHAT_MODEL`.
         Nếu AI lỗi hoặc thiếu key, trả lời dự phòng trích từ chunk tìm được (`is_unanswered=true`);
         nếu không có chunk đạt `min_score`, trả lời chưa tìm thấy thông tin và không gọi LLM.
+        Tin nhắn bị `PromptGuard` chặn (prompt injection tiếng Việt/Anh) trả `422` với `errors.content`.
+        Nếu tin nhắn có ý định tra cứu đơn (mã `MB-...` hoặc hỏi trạng thái đơn), server trả lời xác định
+        không gọi LLM: khách đã đăng nhập chỉ thấy đơn thuộc `user_id` của phiên; khách vãng lai được nhắc đăng nhập.
       parameters:
         - in: path
           name: id
@@ -2851,9 +2931,62 @@ paths:
         '404':
           description: Không tìm thấy phiên
         '422':
-          description: Nội dung trống/quá 2000 ký tự hoặc phiên đã đóng
+          description: Nội dung trống/quá 2000 ký tự, phiên đã đóng hoặc bị chặn bởi PromptGuard (`errors.content`)
         '429':
-          description: Gửi quá nhiều yêu cầu (30/phút)
+          description: Gửi quá nhiều yêu cầu (named limiter `chat-messages`, mặc định 30/phút)
+
+  /chat/sessions/{id}/messages/stream:
+    post:
+      tags: [Chatbot / RAG]
+      summary: '[Public] Gửi tin nhắn và nhận câu trả lời dần qua SSE'
+      description: |
+        Truy cập bằng `X-Chat-Token` của khách hoặc Bearer của chủ phiên đã đăng nhập.
+        Cùng xử lý với `POST /chat/sessions/{id}/messages` (PromptGuard, tra cứu đơn, RAG) nhưng trả về
+        `text/event-stream; charset=UTF-8`. Mỗi sự kiện có dạng `event: <tên>\ndata: <json>\n\n`:
+        - `user_message`: `{ "data": { "user_message": ChatMessage } }` — gửi ngay sau khi lưu tin khách.
+        - `delta`: `{ "delta": "..." }` — từng phần câu trả lời (hoặc toàn bộ câu trả lời tra cứu đơn/fallback trong một delta).
+        - `done`: `{ "data": { "reply": ChatMessage | null } }` — kết thúc, tin bot đã lưu kèm `sources`, `is_unanswered`.
+        - `error`: `{ "message": "..." }` — lỗi không mong đợi giữa luồng.
+        Nếu phiên không còn ở trạng thái `bot`, server chỉ gửi `user_message` rồi `done` với `reply=null`.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: header
+          name: X-Chat-Token
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                  example: Tư vấn xe đạp địa hình dưới 6 triệu
+      responses:
+        '200':
+          description: Luồng SSE gồm các event `user_message`, `delta`, `done`, `error`
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '403':
+          description: Sai token phiên hoặc không phải chủ phiên
+        '404':
+          description: Không tìm thấy phiên
+        '422':
+          description: Nội dung trống/quá 2000 ký tự, phiên đã đóng hoặc bị chặn bởi PromptGuard (`errors.content`)
+        '429':
+          description: Gửi quá nhiều yêu cầu (named limiter `chat-stream`, mặc định 30/phút)
 
   /chat/sessions/{id}/handoff:
     post:
@@ -2936,6 +3069,66 @@ paths:
           description: Giá trị feedback không hợp lệ hoặc tin nhắn không phải của bot
         '429':
           description: Gửi quá nhiều yêu cầu (30/phút)
+
+  /internal/chat/sessions:
+    get:
+      tags: [Chatbot / RAG]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Danh sách phiên chat cho console nhân viên'
+      description: |
+        Kèm `messages` sắp theo thời gian. Không truyền `status` thì mặc định chỉ trả `waiting_staff` + `with_staff`,
+        sắp phiên `waiting_staff` trước rồi mới nhất trước. Staff chỉ thấy phiên `waiting_staff` và phiên mình đã nhận;
+        Manager/Admin thấy tất cả theo bộ lọc.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [bot, waiting_staff, with_staff, closed]
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Danh sách phiên kèm `messages`
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không đủ quyền
+        '422':
+          description: Tham số lọc không hợp lệ
+        '429':
+          description: Gửi quá nhiều yêu cầu (named limiter `chat-internal`, mặc định 120/phút)
+
+  /internal/chat/sessions/{id}:
+    get:
+      tags: [Chatbot / RAG]
+      x-roles: [Staff, Manager, Admin]
+      summary: '[Staff, Manager, Admin] Chi tiết một phiên chat kèm tin nhắn'
+      description: Staff chỉ xem được phiên `waiting_staff` hoặc phiên do mình phụ trách; phiên khác trả `403`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Chi tiết phiên kèm `messages`
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Không có quyền xem phiên này
+        '404':
+          description: Không tìm thấy phiên
 
   /internal/chat/queue:
     get:

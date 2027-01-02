@@ -168,10 +168,11 @@ docker compose exec backend php artisan migrate:fresh --seed
 
 ### P4 — POS, Hỗ trợ, Chatbot hoàn chỉnh (1–3/1, tag `v0.2.0`)
 
-- Stream SSE, chống prompt injection, giới hạn tốc độ.
-- UI widget chat (bot + chuyển nhân viên).
-- Chat console cho Staff; UI quản lý kho tri thức (CRUD, reindex, câu hỏi chưa trả lời).
-- Tra cứu đơn qua chatbot cho khách đã đăng nhập — ⚪ nếu còn thời gian.
+- [x] Stream SSE, chống prompt injection, giới hạn tốc độ — `48dbe2f` `feat(chat): stream RAG responses over SSE`, `8a396ad` `feat(chat): guard chat input against prompt injection`, `7dd44c7` `feat(chat): add dedicated rate limiters for chat endpoints`. Stream qua `POST /chat/sessions/{id}/messages/stream` (event `user_message`/`delta`/`done`/`error`); `PromptGuard` chặn prompt injection VN/EN trả `422 errors.content`; named rate limiters `chat-session-create`/`chat-handoff`/`chat-history`/`chat-messages`/`chat-stream`/`chat-feedback`/`chat-reindex`/`chat-internal` cấu hình trong `config/ai.php`.
+- [x] UI widget chat (bot + chuyển nhân viên) — `7fc9d18` `feat(chat): add streaming, handoff and order lookup to chat widget`: `ChatbotWidget` hiển thị stream dần, nút chuyển nhân viên kèm lý do, banner trạng thái, tự làm mới khi chờ/đang hỗ trợ, feedback hữu ích/chưa hữu ích, hiển thị tin nhân viên.
+- [x] Chat console cho Staff; UI quản lý kho tri thức (CRUD, reindex, câu hỏi chưa trả lời) — API nội bộ `f827484` `feat(chat): add internal session APIs for staff console` (`GET /chat/sessions/{id}`, `GET /internal/chat/sessions`, `GET /internal/chat/sessions/{id}`); UI Staff `3210e7c` `feat(chat): add staff chat console UI` (`/staff/chat`); UI Manager `88318b9` `feat(chat): add knowledge management UI` (`/manager/chat/knowledge`, `/manager/chat/unanswered`, `/manager/chat/logs`).
+- [x] Tra cứu đơn qua chatbot cho khách đã đăng nhập — `a176ade` `feat(chat): support order lookup for signed-in customers`: nhận diện ý định tra cứu đơn/mã `MB-...`, trả lời xác định không gọi LLM, chỉ lộ đơn thuộc `user_id` của phiên, khách vãng lai được nhắc đăng nhập.
+- Kết quả kiểm chứng (02/01, nhánh `feature/chat-p4-advanced`): `php artisan test --filter=Chat` 40 passed, 2 skipped (567 assertions) gồm `ChatStreamTest`, `ChatPromptGuardTest`, `ChatRateLimitTest`, `ChatOrderLookupTest`, `ChatStaffConsoleApiTest`; FE `npm run lint` 0 lỗi, `npm run build` pass; cập nhật `docs/api/bike-shop-api-modules.md` mục 10 và `docs/api/openapi.yaml`. Chưa làm: WebSocket realtime (console Staff và widget tự làm mới bằng polling 5 giây), trace chi tiết lỗi SSE phía FE.
 
 ### P5–P6 — Hoàn thiện, đóng gói (4–11/1)
 

@@ -36,6 +36,9 @@ class ChatSessionResource extends JsonResource
             'closed_at' => $this->closed_at?->toIso8601String(),
             'messages_count' => $this->whenCounted('messages'),
             'messages' => ChatMessageResource::collection($this->whenLoaded('messages')),
+            'last_message' => $this->whenLoaded('latestMessage', fn () => $this->latestMessage
+                ? new ChatMessageResource($this->latestMessage)
+                : null),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

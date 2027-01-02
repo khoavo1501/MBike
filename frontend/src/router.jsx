@@ -39,6 +39,10 @@ const AuditLogsPage = lazy(() => import('./features/account/pages/AuditLogsPage.
 const ChatTestPage = lazy(() => import('./features/chatbot/pages/ChatTestPage.jsx'))
 const StaffOrderDetailPage = lazy(() => import('./features/operations/pages/StaffOrderDetailPage.jsx'))
 const ManagerReviewQueuePage = lazy(() => import('./features/operations/pages/ManagerReviewQueuePage.jsx'))
+const StaffChatConsolePage = lazy(() => import('./features/chatbot/pages/StaffChatConsolePage.jsx'))
+const ManagerKnowledgePage = lazy(() => import('./features/chatbot/pages/ManagerKnowledgePage.jsx'))
+const ManagerUnansweredPage = lazy(() => import('./features/chatbot/pages/ManagerUnansweredPage.jsx'))
+const ManagerChatLogsPage = lazy(() => import('./features/chatbot/pages/ManagerChatLogsPage.jsx'))
 
 function page(Component, props = {}) {
   return <Suspense fallback={<main role="status" className="mx-auto min-h-48 max-w-7xl px-4 py-12 text-sm text-muted-foreground">Đang tải trang…</main>}><Component {...props} /></Suspense>
@@ -169,6 +173,9 @@ export const router = createBrowserRouter([
       { path: '/manager/brands', element: page(ManagerTaxonomyPage, { resource: 'brands' }) },
       { path: '/manager/staff', element: page(StaffAccountsPage) },
       { path: '/manager/profile', element: page(InternalProfilePage) },
+      { path: '/manager/chat/knowledge', element: page(ManagerKnowledgePage) },
+      { path: '/manager/chat/unanswered', element: page(ManagerUnansweredPage) },
+      { path: '/manager/chat/logs', element: page(ManagerChatLogsPage) },
       ...portalRoutes('/manager', manager),
     ],
   },
@@ -176,6 +183,8 @@ export const router = createBrowserRouter([
     element: <RouteGuard roles={['staff', 'manager']} />,
     children: [
       { path: '/staff/orders/:id', element: page(StaffOrderDetailPage, { role: 'staff' }) },
+      { path: '/staff/chat', element: page(StaffChatConsolePage) },
+      { path: '/staff/chat/:id', element: page(StaffChatConsolePage) },
       { path: '/staff/notifications', element: page(NotificationsPage, { internal: true }) },
       ...portalRoutes('/staff', staff),
       { path: '/staff/profile', element: page(InternalProfilePage) },
