@@ -11,6 +11,7 @@ const OrderSuccessPage = lazy(() => import('./pages/OrderSuccessPage.jsx'))
 const AccountPage = lazy(() => import('./pages/AccountPage.jsx'))
 const PortalPage = lazy(() => import('./pages/PortalPage.jsx'))
 const PosPage = lazy(() => import('./pages/PosPage.jsx'))
+const PosHistoryPage = lazy(() => import('./features/pos/pages/PosHistoryPage.jsx'))
 const ForbiddenPage = lazy(() => import('./pages/ForbiddenPage.jsx'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'))
 const VerifyOtpPage = lazy(() => import('./features/auth/pages/VerifyOtpPage.jsx'))
@@ -180,8 +181,8 @@ export const router = createBrowserRouter([
       ...portalRoutes('/staff', staff),
       { path: '/staff/profile', element: page(InternalProfilePage) },
       { path: '/pos', element: page(PosPage) },
-      { path: '/pos/history', element: page(PortalPage) },
-      { path: '/pos/history/:id', element: page(PortalPage) },
+      { path: '/pos/history', element: page(PosHistoryPage) },
+      { path: '/pos/history/:id', element: page(PosHistoryPage) },
       { path: '/pos/shifts', element: page(PortalPage) },
       { path: '/pos/receipt/:id', element: page(PortalPage) },
     ],
