@@ -41,7 +41,7 @@ export default function PosHistoryPage() {
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 })
-  const [loading, setLoading] = useState(true)
+  const [loadedRequestKey, setLoadedRequestKey] = useState('')
   const [error, setError] = useState('')
   const [downloading, setDownloading] = useState(false)
   const [voidReason, setVoidReason] = useState('')
@@ -49,21 +49,25 @@ export default function PosHistoryPage() {
   const [voidError, setVoidError] = useState('')
   const [voidNotice, setVoidNotice] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const requestKey = `${id || 'list'}:${page}:${query}:${status}:${reloadKey}`
+  const loading = loadedRequestKey !== requestKey
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setError('')
 
     const request = id
       ? posHistoryService.get(id).then((result) => {
         if (result.channel !== 'pos') throw new Error('Đây không phải bill POS.')
-        if (active) setOrder(result)
+        if (active) {
+          setOrder(result)
+          setError('')
+        }
       })
       : posHistoryService.list({ page, q: query, status }).then((result) => {
         if (active) {
           setItems(result.items)
           setMeta(result.meta)
+          setError('')
         }
       })
 
@@ -72,11 +76,11 @@ export default function PosHistoryPage() {
         setError(requestError.response?.data?.message || requestError.message || 'Không thể tải dữ liệu bill POS.')
       }
     }).finally(() => {
-      if (active) setLoading(false)
+      if (active) setLoadedRequestKey(requestKey)
     })
 
     return () => { active = false }
-  }, [id, page, query, status, reloadKey])
+  }, [id, page, query, status, reloadKey, requestKey])
 
   const downloadBill = async () => {
     if (!order || order.payment_status !== 'paid' || downloading) return
