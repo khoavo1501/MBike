@@ -21,6 +21,9 @@ const ManagerBannersPage = lazy(() => import('./features/promo/pages/ManagerBann
 const ManagerContentPage = lazy(() => import('./features/promo/pages/ManagerContentPage.jsx'))
 const ManagerCouponsPage = lazy(() => import('./features/promo/pages/ManagerCouponsPage.jsx'))
 const NotificationsPage = lazy(() => import('./features/notify/pages/NotificationsPage.jsx'))
+const ReviewModerationPage = lazy(() => import('./features/review/pages/ReviewModerationPage.jsx'))
+const CustomerComplaintsPage = lazy(() => import('./features/complaint/pages/CustomerComplaintsPage.jsx'))
+const InternalComplaintsPage = lazy(() => import('./features/complaint/pages/InternalComplaintsPage.jsx'))
 const ManagerProductsPage = lazy(() => import('./features/catalog/pages/ManagerProductsPage.jsx'))
 const ManagerProductFormPage = lazy(() => import('./features/catalog/pages/ManagerProductFormPage.jsx'))
 const ManagerTaxonomyPage = lazy(() => import('./features/catalog/pages/ManagerTaxonomyPage.jsx'))
@@ -123,8 +126,6 @@ const customerPaths = [
   '/account/wishlist',
   '/wishlist',
   '/account/reviews',
-  '/account/complaints',
-  '/account/complaints/:id',
 ]
 const customerProfilePaths = ['/account/profile', '/account/addresses', '/account/security']
 export const router = createBrowserRouter([
@@ -135,6 +136,8 @@ export const router = createBrowserRouter([
       ...customerPaths.map((path) => ({ path, element: page(AccountPage) })),
       ...customerProfilePaths.map((path) => ({ path, element: page(ProfilePage) })),
       { path: '/account/notifications', element: page(NotificationsPage) },
+      { path: '/account/complaints', element: page(CustomerComplaintsPage) },
+      { path: '/account/complaints/:id', element: page(CustomerComplaintsPage) },
     ],
   },
   {
@@ -162,6 +165,9 @@ export const router = createBrowserRouter([
       { path: '/manager/banners', element: page(ManagerBannersPage) },
       { path: '/manager/content', element: page(ManagerContentPage) },
       { path: '/manager/notifications', element: page(NotificationsPage, { internal: true }) },
+      { path: '/manager/reviews', element: page(ReviewModerationPage) },
+      { path: '/manager/complaints', element: page(InternalComplaintsPage) },
+      { path: '/manager/complaints/:id', element: page(InternalComplaintsPage) },
       { path: '/manager/products', element: page(ManagerProductsPage) },
       { path: '/manager/products/create', element: page(ManagerProductFormPage) },
       { path: '/manager/products/:id', element: page(ManagerProductFormPage) },
@@ -177,6 +183,9 @@ export const router = createBrowserRouter([
     children: [
       { path: '/staff/orders/:id', element: page(StaffOrderDetailPage, { role: 'staff' }) },
       { path: '/staff/notifications', element: page(NotificationsPage, { internal: true }) },
+      { path: '/staff/reviews', element: page(ReviewModerationPage) },
+      { path: '/staff/complaints', element: page(InternalComplaintsPage) },
+      { path: '/staff/complaints/:id', element: page(InternalComplaintsPage) },
       ...portalRoutes('/staff', staff),
       { path: '/staff/profile', element: page(InternalProfilePage) },
       { path: '/pos', element: page(PosPage) },

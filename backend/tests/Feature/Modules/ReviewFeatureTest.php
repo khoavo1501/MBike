@@ -128,6 +128,27 @@ class ReviewFeatureTest extends TestCase
             ->putJson("/api/v1/reviews/{$reviewId}", ['rating' => 4])
             ->assertOk()
             ->assertJsonPath('data.rating', 4);
+
+        // Creating a review with productId=0 resolves product_id from order_items.variant_id
+        $secondItemId = DB::table('order_items')->insertGetId([
+            'order_id' => $deliveredOrderId,
+            'variant_id' => $variantId,
+            'product_name' => 'Giant Escape 3',
+            'variant_label' => 'M / Black',
+            'sku' => 'GE3-M-BLK',
+            'unit_price' => 10000000,
+            'quantity' => 1,
+            'line_total' => 10000000,
+        ]);
+
+        $this->actingAs($buyer, 'sanctum')
+            ->postJson('/api/v1/products/0/reviews', [
+                'order_item_id' => $secondItemId,
+                'rating' => 5,
+                'comment' => 'Đánh giá từ trang chi tiết đơn.',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.product_id', $productId);
     }
 
     public function test_internal_review_moderation_enforces_staff_or_manager_role(): void

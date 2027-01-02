@@ -33,16 +33,29 @@ const MANAGER_MENU = [
   ['Banner', '/manager/banners', Image],
   ['Nội dung website', '/manager/content', FileText],
   ['Nhân viên', '/manager/staff', Users],
-  ['Đánh giá & Khiếu nại', '/manager/reviews', Activity],
+  ['Đánh giá', '/manager/reviews', Activity],
+  ['Khiếu nại', '/manager/complaints', ClipboardList],
   ['Chatbot & tri thức', '/manager/chat/knowledge', Bell],
   ['Thông báo', '/manager/notifications', Bell],
   ['Thống kê', '/manager/statistics', CircleDollarSign],
+]
+
+const STAFF_MENU = [
+  ['Tổng quan', '/staff/dashboard', LayoutDashboard],
+  ['Đơn hàng', '/staff/orders', ClipboardList],
+  ['Kho hàng', '/staff/inventory', Package],
+  ['Đánh giá', '/staff/reviews', Activity],
+  ['Khiếu nại', '/staff/complaints', ClipboardList],
+  ['Chat khách hàng', '/staff/chat', Bell],
+  ['Thông báo', '/staff/notifications', Bell],
+  ['Bán tại quầy (POS)', '/pos', ShoppingCart],
 ]
 
 export default function PortalShell({ title, subtitle, actions, children }) {
   const user = useAuthStore((s) => s.user)
   const role = useAuthStore((s) => s.role)
   const navigate = useNavigate()
+  const menuItems = role === 'staff' ? STAFF_MENU : MANAGER_MENU
 
   return (
     <div className="min-h-screen bg-muted/50 lg:flex">
@@ -64,7 +77,7 @@ export default function PortalShell({ title, subtitle, actions, children }) {
         </div>
 
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-y-auto">
-          {MANAGER_MENU.map(([label, to, Icon]) => (
+          {menuItems.map(([label, to, Icon]) => (
             <NavLink
               key={to}
               to={to}

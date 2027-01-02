@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, Bell, Heart, MapPin, PackageCheck, ShieldCheck, UserRound } from 'lucide-react'
+import { ArrowLeft, Bell, Heart, MapPin, MessageSquareWarning, PackageCheck, ShieldCheck, UserRound } from 'lucide-react'
 import { useAuthStore } from '../store/authStore.js'
 import { orderService } from '../services/orderService.js'
 import { wishlistService } from '../services/wishlistService.js'
@@ -9,6 +9,7 @@ import CheckoutAddressDialog from '../features/account/components/CheckoutAddres
 import OrderChangeRequestDialog from '../features/account/components/OrderChangeRequestDialog.jsx'
 import OrderEditDialog from '../features/account/components/OrderEditDialog.jsx'
 import ProductCard from '../components/storefront/ProductCard.jsx'
+import OrderItemReviewBox from '../features/review/components/OrderItemReviewBox.jsx'
 import client from '../api/client.js'
 
 const money = (value) =>
@@ -75,6 +76,7 @@ const menu = [
   [MapPin, 'Địa chỉ', '/account/addresses'],
   [Heart, 'Yêu thích', '/account/wishlist'],
   [Bell, 'Thông báo', '/account/notifications'],
+  [MessageSquareWarning, 'Khiếu nại', '/account/complaints'],
   [ShieldCheck, 'Bảo mật', '/account/security'],
 ]
 
@@ -596,17 +598,19 @@ export default function AccountPage() {
                   <h3 className="font-semibold">Sản phẩm trong đơn</h3>
                   <div className="mt-3 divide-y">
                     {(orderDetail.order_items || []).map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex flex-wrap justify-between gap-3 py-3 text-sm"
-                      >
-                        <div>
-                          <p className="font-medium">{item.product_name}</p>
-                          <p className="mt-1 text-muted-foreground">
-                            {item.variant_label} · {item.sku} · SL {item.quantity}
-                          </p>
+                      <div key={item.id} className="py-3 text-sm">
+                        <div className="flex flex-wrap justify-between gap-3">
+                          <div>
+                            <p className="font-medium">{item.product_name}</p>
+                            <p className="mt-1 text-muted-foreground">
+                              {item.variant_label} · {item.sku} · SL {item.quantity}
+                            </p>
+                          </div>
+                          <span className="font-medium">{money(Number(item.line_total || 0))}</span>
                         </div>
-                        <span className="font-medium">{money(Number(item.line_total || 0))}</span>
+                        {['delivered', 'completed'].includes(orderDetail.status) && (
+                          <OrderItemReviewBox item={item} />
+                        )}
                       </div>
                     ))}
                   </div>
