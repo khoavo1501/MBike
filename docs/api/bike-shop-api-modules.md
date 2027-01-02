@@ -406,7 +406,9 @@ Trạng thái: `Mới → Đã nhận → Đang xử lý → Đã giải quyết
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
 | POST | `/chat/sessions` | Tạo phiên chat (`data.id`, `data.status`, `data.token` cho khách) | Public |
-| POST | `/chat/sessions/{id}/messages` | Gửi tin `{ "content": "..." }`; server truy xuất RAG (top-k từ pgvector), gọi AI API, trả `user_message` + `reply` kèm `sources`, `is_unanswered` (chưa stream) | Public (token phiên hoặc Bearer chủ phiên) |
+| GET | `/chat/sessions/{id}` | Xem trạng thái phiên hiện tại (bot/waiting_staff/with_staff/closed, lý do handoff, nhân viên phụ trách) | Public (token phiên hoặc Bearer chủ phiên) |
+| POST | `/chat/sessions/{id}/messages` | Gửi tin `{ "content": "..." }`; server truy xuất RAG (top-k từ pgvector), gọi AI API, trả `user_message` + `reply` kèm `sources`, `is_unanswered` | Public (token phiên hoặc Bearer chủ phiên) |
+| POST | `/chat/sessions/{id}/messages/stream` | Gửi tin và nhận câu trả lời dần qua SSE (`text/event-stream`) | Public (token phiên hoặc Bearer chủ phiên) |
 | GET | `/chat/sessions/{id}/messages` | Lịch sử phiên (sắp theo thời gian) | Public (token phiên hoặc Bearer chủ phiên) |
 | POST | `/chat/sessions/{id}/handoff` | Chuyển sang nhân viên khi bot không trả lời được (`reason` tùy chọn) | Public (token phiên hoặc Bearer chủ phiên) |
 | POST | `/chat/messages/{id}/feedback` | Đánh giá câu trả lời của bot: `{ "feedback": "helpful" \| "unhelpful" }` | Public (token phiên hoặc Bearer chủ phiên) |
@@ -425,12 +427,31 @@ Trạng thái: `Mới → Đã nhận → Đang xử lý → Đã giải quyết
 - Feedback: `POST /chat/messages/{id}/feedback` (owner check, throttle 30/phút). Chỉ đánh giá được tin `sender_type=bot` (khác trả `422` `errors.message`); lưu `chat_messages.feedback` (`helpful`/`unhelpful`) và trả message resource.
 - `is_unanswered` do RAG tự đặt khi fallback/không có chunk; câu trả lời bị đánh giá `unhelpful` cũng được xếp vào danh sách chưa trả lời ở mục 10.3.
 
+**Đã triển khai ở P4 (02/01):**
+
+- Stream SSE: `POST /chat/sessions/{id}/messages/stream` (cùng body `{ "content": "..." }`, owner check như gửi tin, throttle `chat-stream` 30/phút). Response `text/event-stream; charset=UTF-8` (`Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`) với các event:
+  - `event: user_message` — `data: { "data": { "user_message": ChatMessageResource } }` gửi ngay khi lưu tin của khách.
+  - `event: delta` — `data: { "delta": "..." }` từng phần câu trả lời khi Gemini trả về (`streamGenerate`).
+  - `event: done` — `data: { "data": { "reply": ChatMessageResource | null } }` khi hoàn tất (đã lưu tin bot, gồm `sources`, `is_unanswered`).
+  - `event: error` — `data: { "message": "..." }` nếu lỗi giữa luồng.
+  - Nếu AI lỗi/thiếu key trước khi có nội dung, service fallback câu trả lời trích từ chunk rồi vẫn kết thúc bằng `done`; nếu phiên không còn ở trạng thái `bot`, server chỉ gửi `user_message` rồi `done` với `reply=null`.
+- Chống prompt injection (`PromptGuard`): chuẩn hóa zero-width/control, phát hiện mẫu tiếng Việt/Anh (bỏ qua hướng dẫn, đóng vai, tiết lộ system prompt, token đặc biệt `<|system|>`, `[INST]`…). Tin nhắn bị chặn trả `422` với `errors.content` cho cả `/messages` và `/messages/stream`. Prompt hệ thống được siết lại và ngữ cảnh/câu hỏi được bọc thẻ `<ngu_canh>`/`<cau_hoi>`; nội dung nguồn được xem là dữ liệu, không phải chỉ dẫn.
+- Tra cứu đơn cho khách đã đăng nhập (`OrderLookupService`): khi tin nhắn có ý định tra cứu đơn (VN/EN) hoặc chứa mã đơn dạng `MB-...`, server trả lời xác định (không gọi LLM) và áp dụng trước RAG cho cả `/messages` lẫn `/messages/stream`:
+  - Phiên đã gắn `user_id`: có mã đơn → tìm đúng đơn thuộc `user_id` của phiên (không lộ đơn người khác); không có mã đơn → liệt kê tối đa 3 đơn gần nhất kèm trạng thái đơn, trạng thái thanh toán, tổng tiền VND, thời điểm đặt.
+  - Khách vãng lai: nhắc đăng nhập để tra cứu đơn của mình.
+  - Tin trả lời tra cứu được lưu như tin bot bình thường với `sources=[]`, `is_unanswered=false`.
+- Giới hạn tốc độ: chuyển sang named rate limiters cấu hình trong `config/ai.php` (`rate_limits`, env `CHAT_RATE_LIMIT_*`): tạo phiên `chat-session-create` 20/phút, chuyển nhân viên `chat-handoff` 20/phút, đọc lịch sử/phiên `chat-history` 60/phút, gửi tin `chat-messages` 30/phút, stream `chat-stream` 30/phút, feedback `chat-feedback` 30/phút, reindex `chat-reindex` 20/phút, API nội bộ `chat-internal` 120/phút. Khóa đếm theo `user:<id>` (Bearer), `token:<sha256 X-Chat-Token>` (khách có token) hoặc `ip:<ip>`. Vượt hạn mức trả `429`.
+- `GET /chat/sessions/{id}` bổ sung cho widget/khách xem trạng thái phiên hiện tại (owner check bằng token/Bearer).
+- FE: widget chatbot (Storefront) hiển thị stream dần, nút “Chuyển nhân viên”, banner trạng thái, tự làm mới khi chờ/đang hỗ trợ, gửi đánh giá hữu ích/chưa hữu ích, hiển thị tin nhân viên; trang test `/chat-test` giữ nguyên.
+
 ### 10.2. Chat với nhân viên
 
 Tin nhắn realtime dùng WebSocket (Laravel Reverb hoặc Pusher). Các endpoint dưới đây phục vụ thao tác và lịch sử. Tất cả yêu cầu Bearer Sanctum của tài khoản nội bộ (`internal`); Staff chỉ dùng được queue/accept/messages/close, Manager/Admin dùng được tất cả.
 
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
+| GET | `/internal/chat/sessions` | Danh sách phiên cho console nhân viên, lọc `status`, kèm `messages` (mặc định `waiting_staff` + `with_staff`) | Staff, Manager, Admin |
+| GET | `/internal/chat/sessions/{id}` | Chi tiết một phiên kèm `messages` (Staff chỉ xem phiên chờ hoặc phiên mình phụ trách) | Staff, Manager, Admin |
 | GET | `/internal/chat/queue` | Hàng chờ phiên cần nhân viên (`status=waiting_staff`, sớm nhất trước, kèm `messages`) | Staff, Manager, Admin |
 | POST | `/internal/chat/sessions/{id}/accept` | Nhận phiên chat (chỉ phiên `waiting_staff`) | Staff, Manager, Admin |
 | POST | `/internal/chat/sessions/{id}/messages` | Gửi tin cho khách (`sender_type=staff`) | Staff, Manager, Admin |
@@ -444,6 +465,12 @@ Tin nhắn realtime dùng WebSocket (Laravel Reverb hoặc Pusher). Các endpoin
 - `messages`: phiên phải đang `with_staff` (chưa nhận/đã đóng trả `409`); chỉ nhân viên được gán hoặc Manager/Admin được gửi (người khác `403`); nội dung 1–2000 ký tự; trả `201` message `sender_type=staff`.
 - `close`: chỉ áp dụng phiên `waiting_staff`/`with_staff` (phiên `bot`/đã đóng trả `409`); phiên đã gán cho nhân viên khác thì `403` (Manager/Admin đóng được); set `closed_at`.
 - `logs`: lọc `?status=bot|waiting_staff|with_staff|closed`, phân trang, phiên mới nhất trước, kèm `messages` sắp theo thời gian.
+
+**Đã triển khai ở P4 (02/01):**
+
+- `GET /internal/chat/sessions`: phân trang (`per_page` ≤100), nạp `messages` sắp theo thời gian. Không truyền `status` → mặc định chỉ trả `waiting_staff` + `with_staff`, sắp phiên `waiting_staff` trước rồi mới nhất trước. Staff chỉ thấy phiên `waiting_staff` và phiên mình đã nhận (`assigned_staff_id`); Manager/Admin thấy tất cả theo bộ lọc.
+- `GET /internal/chat/sessions/{id}`: trả chi tiết phiên kèm `messages`. Staff bị `403` nếu phiên không phải `waiting_staff` và không do mình phụ trách; Manager/Admin xem được mọi phiên.
+- FE: console Staff tại `/staff/chat` (danh sách phiên + lọc trạng thái, nhận phiên, trả lời, đóng phiên, tự làm mới 5 giây); trang Manager “Chatbot & tri thức” tại `/manager/chat/knowledge` (CRUD tài liệu, reindex toàn bộ/theo nguồn/tài liệu), `/manager/chat/unanswered` (câu hỏi chưa trả lời/feedback chưa hữu ích) và `/manager/chat/logs` (lịch sử hội thoại).
 
 ### 10.3. Kho tri thức (Manager)
 
@@ -470,7 +497,7 @@ Yêu cầu Bearer Sanctum + `internal` + `role:manager|admin` (Staff bị `403`)
   - `knowledge:sync-pages`: chuẩn hóa trang `pages` (hoặc file dự phòng) thành `knowledge_documents`.
   - `knowledge:sync-products {--force}`: sản phẩm `active` → `knowledge_documents` (`source_type=product`), sản phẩm ẩn/xóa → `archived`; chia đoạn + embedding `RETRIEVAL_DOCUMENT` (1536 chiều).
   - `knowledge:reindex {--source=product|faq|policy|manual} {--force}`: chia đoạn + embedding lại cho tài liệu đang `active`.
-- Cấu hình `backend/.env`: `AI_API_KEY`, `AI_CHAT_MODEL=gemini-3.5-flash-lite`, `AI_EMBEDDING_MODEL=gemini-embedding-001`, `AI_EMBEDDING_DIMENSIONS=1536`, `AI_CHAT_TOP_K=5`, `AI_CHAT_MIN_SCORE=0.15`, `AI_CHAT_HISTORY_LIMIT=8`, `AI_EMBEDDING_BATCH_SIZE=12`, `AI_EMBEDDING_BATCH_DELAY_MS=20000` (free tier Gemini giới hạn token/phút nên batch nhỏ và nghỉ giữa các batch để tránh HTTP 429).
+- Cấu hình `backend/.env`: `AI_API_KEY`, `AI_CHAT_MODEL=gemini-3.5-flash-lite`, `AI_EMBEDDING_MODEL=gemini-embedding-001`, `AI_EMBEDDING_DIMENSIONS=1536`, `AI_CHAT_TOP_K=5`, `AI_CHAT_MIN_SCORE=0.15`, `AI_CHAT_HISTORY_LIMIT=8`, `AI_EMBEDDING_BATCH_SIZE=12`, `AI_EMBEDDING_BATCH_DELAY_MS=20000` (free tier Gemini giới hạn token/phút nên batch nhỏ và nghỉ giữa các batch để tránh HTTP 429); các giới hạn tốc độ API chat `CHAT_RATE_LIMIT_SESSION_CREATE=20`, `CHAT_RATE_LIMIT_HANDOFF=20`, `CHAT_RATE_LIMIT_HISTORY=60`, `CHAT_RATE_LIMIT_MESSAGES=30`, `CHAT_RATE_LIMIT_STREAM=30`, `CHAT_RATE_LIMIT_FEEDBACK=30`, `CHAT_RATE_LIMIT_REINDEX=20`, `CHAT_RATE_LIMIT_INTERNAL=120`.
 - Truy xuất dùng pgvector (`<=>` cosine, index HNSW) trên PostgreSQL; test SQLite dùng fallback cosine trong PHP.
 
 ---
