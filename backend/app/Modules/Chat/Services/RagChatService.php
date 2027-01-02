@@ -27,6 +27,7 @@ PROMPT;
     public function __construct(
         private readonly KnowledgeRetriever $retriever,
         private readonly GeminiChatClient $chatClient,
+        private readonly OrderLookupService $orderLookup,
     ) {}
 
     /**
@@ -41,6 +42,14 @@ PROMPT;
 
         if ($session->status !== 'bot') {
             return ['user_message' => $userMessage, 'reply' => null];
+        }
+
+        $orderAnswer = $this->orderLookup->lookup($session, $content);
+
+        if ($orderAnswer !== null) {
+            $reply = $this->storeBotReply($session, $orderAnswer, [], false);
+
+            return ['user_message' => $userMessage, 'reply' => $reply];
         }
 
         $history = $this->history($session, $userMessage->id);
@@ -97,6 +106,16 @@ PROMPT;
 
         if ($session->status !== 'bot') {
             yield ['type' => 'done', 'reply' => null];
+
+            return;
+        }
+
+        $orderAnswer = $this->orderLookup->lookup($session, $content);
+
+        if ($orderAnswer !== null) {
+            yield ['type' => 'delta', 'text' => $orderAnswer];
+            $reply = $this->storeBotReply($session, $orderAnswer, [], false);
+            yield ['type' => 'done', 'reply' => $reply];
 
             return;
         }
