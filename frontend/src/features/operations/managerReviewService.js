@@ -1,6 +1,6 @@
 import client from '../../api/client.js'
 
-const SPECIAL_APPROVAL_THRESHOLD = 5_000_000
+const SPECIAL_APPROVAL_THRESHOLD = 10_000_000
 
 const pageData = (response) => {
   const payload = response.data?.data ?? response.data
