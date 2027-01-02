@@ -2,6 +2,8 @@ import client from '../../api/client.js'
 import { useAuthStore } from '../../store/authStore.js'
 
 const STORAGE_KEY = 'mbike.chat.session'
+const HISTORY_KEY = 'mbike.chat.sessions'
+const HISTORY_LIMIT = 20
 // Lớn hơn AI_TIMEOUT backend (45s) cộng thời gian tạo embedding câu hỏi để FE không cắt ngang khi máy chủ còn đang xử lý.
 const MESSAGE_TIMEOUT = 65000
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '')
@@ -10,6 +12,17 @@ const formatTime = (value) => {
   const date = value ? new Date(value) : new Date()
   if (Number.isNaN(date.getTime())) return ''
   return new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(date)
+}
+
+const normalizeHistoryEntry = (raw) => {
+  if (!raw || typeof raw.id !== 'number') return null
+  return {
+    id: raw.id,
+    token: typeof raw.token === 'string' && raw.token ? raw.token : null,
+    preview: typeof raw.preview === 'string' ? raw.preview : '',
+    status: typeof raw.status === 'string' ? raw.status : '',
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
+  }
 }
 
 const readStoredSession = () => {
@@ -24,12 +37,56 @@ const readStoredSession = () => {
   }
 }
 
-const writeStoredSession = (session) => {
+const readStoredSessions = () => {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+    const raw = localStorage.getItem(HISTORY_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.map(normalizeHistoryEntry).filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
+const writeStoredSessions = (sessions) => {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(sessions.slice(0, HISTORY_LIMIT)))
+  } catch {
+    // Bỏ qua khi không truy cập được localStorage.
+  }
+}
+
+const sortSessions = (sessions) =>
+  [...sessions].sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())
+
+const upsertStoredSession = (session, patch = {}) => {
+  if (!session || typeof session.id !== 'number') return
+  const list = readStoredSessions()
+  const index = list.findIndex((item) => item.id === session.id)
+  const existing = index >= 0 ? list[index] : null
+  const updated = normalizeHistoryEntry({
+    id: session.id,
+    token: session.token ?? existing?.token ?? null,
+    preview: existing?.preview ?? '',
+    status: existing?.status ?? '',
+    ...patch,
+    updatedAt: patch.updatedAt ?? new Date().toISOString(),
+  })
+  if (!updated) return
+  if (index >= 0) list[index] = updated
+  else list.unshift(updated)
+  writeStoredSessions(sortSessions(list))
+}
+
+const writeStoredSession = (session) => {
+  const stored = { id: session.id, token: session.token ?? null }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
   } catch {
     // Trình duyệt chặn localStorage: vẫn dùng phiên trong bộ nhớ của trang hiện tại.
   }
+  upsertStoredSession(stored)
 }
 
 const clearStoredSession = () => {
@@ -38,6 +95,24 @@ const clearStoredSession = () => {
   } catch {
     // Bỏ qua khi không truy cập được localStorage.
   }
+}
+
+const removeStoredSession = (sessionId) => {
+  const current = readStoredSession()
+  if (current && current.id === sessionId) clearStoredSession()
+  const list = readStoredSessions().filter((item) => item.id !== sessionId)
+  writeStoredSessions(list)
+}
+
+const mapHistoryEntry = (raw) => {
+  const last = raw?.last_message
+  return normalizeHistoryEntry({
+    id: raw?.id,
+    token: null,
+    preview: typeof last?.content === 'string' ? last.content : '',
+    status: typeof raw?.status === 'string' ? raw.status : '',
+    updatedAt: last?.created_at ?? raw?.created_at ?? null,
+  })
 }
 
 const sessionHeaders = (session) => (session?.token ? { 'X-Chat-Token': session.token } : {})
@@ -135,6 +210,43 @@ const readSseStream = async (response, onEvent) => {
 export const chatbotService = {
   getStoredSession() {
     return readStoredSession()
+  },
+
+  getStoredSessions() {
+    return sortSessions(readStoredSessions())
+  },
+
+  saveCurrentSession(session, patch = {}) {
+    if (!session || typeof session.id !== 'number') return
+    writeStoredSession({ id: session.id, token: session.token ?? null })
+    if (Object.keys(patch).length > 0) upsertStoredSession(session, patch)
+  },
+
+  touchSession(session, patch = {}) {
+    upsertStoredSession(session, patch)
+  },
+
+  removeSession(sessionId) {
+    removeStoredSession(sessionId)
+  },
+
+  mergeSessions(localSessions, remoteSessions) {
+    const merged = new Map()
+    for (const item of localSessions || []) {
+      const normalized = normalizeHistoryEntry(item)
+      if (normalized) merged.set(normalized.id, normalized)
+    }
+    for (const item of remoteSessions || []) {
+      const normalized = normalizeHistoryEntry(item)
+      if (!normalized) continue
+      const existing = merged.get(normalized.id)
+      merged.set(normalized.id, {
+        ...(existing || {}),
+        ...normalized,
+        token: existing?.token ?? normalized.token ?? null,
+      })
+    }
+    return sortSessions([...merged.values()])
   },
 
   resetSession() {
@@ -273,7 +385,7 @@ export const chatbotService = {
       if (status !== 403 && status !== 404) throw error
 
       // Phiên cũ không còn hợp lệ (hết hạn/đổi tài khoản/DB reset): tạo phiên mới rồi gửi lại một lần.
-      clearStoredSession()
+      removeStoredSession(session.id)
       session = await this.createSession()
       const result = await this.postMessage(session, content)
 
@@ -316,14 +428,26 @@ export const chatbotService = {
       const status = error?.status ?? error?.response?.status
       if (status !== 403 && status !== 404) throw error
 
-      clearStoredSession()
+      removeStoredSession(session.id)
       session = await this.createSession()
       return await send(session)
     }
   },
 
-  async getHistory() {
-    const session = readStoredSession()
+  async listSessions({ perPage = 20 } = {}) {
+    try {
+      const { data } = await client.get('/chat/sessions', {
+        params: { per_page: perPage },
+        timeout: 15000,
+      })
+
+      return Array.isArray(data?.data) ? data.data.map(mapHistoryEntry).filter(Boolean) : []
+    } catch (error) {
+      throw normalizeRequestError(error)
+    }
+  },
+
+  async getHistory(session = readStoredSession()) {
     if (!session) return { session: null, messages: [], sessionInfo: null }
 
     try {
@@ -337,7 +461,7 @@ export const chatbotService = {
     } catch (error) {
       const status = error?.response?.status ?? error?.status
       if (status === 403 || status === 404) {
-        clearStoredSession()
+        removeStoredSession(session.id)
         return { session: null, messages: [], sessionInfo: null }
       }
       throw error?.status ? error : normalizeRequestError(error)
@@ -357,11 +481,12 @@ export const chatbotService = {
         headers: sessionHeaders(session),
       })
 
+      this.touchSession(session, { status: data?.data?.status })
       return { session, sessionInfo: data?.data ?? null }
     } catch (error) {
       const status = error?.response?.status ?? error?.status
       if (status === 403 || status === 404) {
-        clearStoredSession()
+        removeStoredSession(session.id)
         return null
       }
       throw normalizeRequestError(error)
@@ -396,6 +521,7 @@ export const chatbotService = {
         { timeout: 15000, headers: sessionHeaders(session) },
       )
 
+      this.touchSession(session, { status: data?.data?.status })
       return { session, sessionInfo: data?.data ?? null }
     } catch (error) {
       throw normalizeRequestError(error)

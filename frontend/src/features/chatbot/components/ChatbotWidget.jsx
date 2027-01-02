@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bot, Check, Headphones, MessageCircle, Plus, RotateCw, Send, Sparkles, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { Bot, Check, Headphones, History, MessageCircle, Plus, RotateCw, Send, Sparkles, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { useAuthStore } from '../../../store/authStore.js'
 import { chatbotService } from '../chatbotService.js'
 
@@ -20,6 +20,17 @@ const STATUS_DOT = {
   waiting_staff: 'bg-amber-300',
   with_staff: 'bg-sky-300',
   closed: 'bg-white/40',
+}
+const formatHistoryTime = (value) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date)
 }
 
 function SourceList({ sources }) {
@@ -93,6 +104,11 @@ export default function ChatbotWidget() {
   const [handoffBusy, setHandoffBusy] = useState(false)
   const [handoffError, setHandoffError] = useState('')
   const [feedbackBusyId, setFeedbackBusyId] = useState(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historySessions, setHistorySessions] = useState(() => chatbotService.getStoredSessions())
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historySwitching, setHistorySwitching] = useState(false)
+  const [historyError, setHistoryError] = useState('')
   const listRef = useRef(null)
   const conversationRef = useRef(0)
   const user = useAuthStore((state) => state.user)
@@ -114,6 +130,72 @@ export default function ChatbotWidget() {
     })
   }, [])
 
+  const refreshHistory = useCallback(async () => {
+    const local = chatbotService.getStoredSessions()
+    setHistorySessions(local)
+    if (!user) {
+      setHistoryError('')
+      setHistoryLoading(false)
+      return
+    }
+
+    setHistoryLoading(true)
+    try {
+      const remote = await chatbotService.listSessions()
+      setHistorySessions(chatbotService.mergeSessions(local, remote))
+      setHistoryError('')
+    } catch (error) {
+      setHistoryError(error.message || 'Không tải được lịch sử trò chuyện.')
+    } finally {
+      setHistoryLoading(false)
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (open && historyOpen) void refreshHistory()
+  }, [open, historyOpen, refreshHistory])
+
+  const selectSession = async (entry) => {
+    if (!entry?.id || thinking || historySwitching) return
+    const target = { id: entry.id, token: entry.token ?? null }
+    setHistorySwitching(true)
+    setHistoryError('')
+
+    try {
+      const statusResult = await chatbotService.getSession(target)
+      if (!statusResult) throw new Error('Không tìm thấy phiên chat này.')
+
+      const historyResult = await chatbotService.getHistory(target)
+      if (!historyResult.session) throw new Error('Không tìm thấy phiên chat này.')
+
+      const history = historyResult.messages
+      conversationRef.current += 1
+      chatbotService.saveCurrentSession(target)
+      if (history.length) {
+        const last = history[history.length - 1]
+        chatbotService.touchSession(target, {
+          preview: last.text,
+          status: statusResult.sessionInfo?.status,
+        })
+      }
+
+      setSession(target)
+      setSessionInfo(statusResult.sessionInfo)
+      setThinking(false)
+      setDraft('')
+      setHandoffOpen(false)
+      setHandoffError('')
+      setMessages(history.length ? [greetingMessage(), ...history] : [greetingMessage()])
+      setHistoryOpen(false)
+      setHistorySessions(chatbotService.getStoredSessions())
+    } catch (error) {
+      setHistoryError(error.message || 'Không thể mở đoạn chat này.')
+      setHistorySessions(chatbotService.getStoredSessions())
+    } finally {
+      setHistorySwitching(false)
+    }
+  }
+
   // Khôi phục lịch sử + trạng thái phiên khi tải trang.
   useEffect(() => {
     let active = true
@@ -126,7 +208,12 @@ export default function ChatbotWidget() {
         if (!active) return
         if (history.length) {
           const serverMessages = history
+          const stored = chatbotService.getStoredSession()
+          if (stored) {
+            chatbotService.touchSession(stored, { preview: serverMessages[serverMessages.length - 1].text })
+          }
           setMessages((current) => (current.length > 1 || conversationRef.current !== 0 ? current : [greetingMessage(), ...serverMessages]))
+          setHistorySessions(chatbotService.getStoredSessions())
         }
 
         const statusResult = await chatbotService.getSession()
@@ -220,6 +307,8 @@ export default function ChatbotWidget() {
 
       if (result.session) {
         setSession(result.session)
+        chatbotService.touchSession(result.session, { preview: result.reply?.text || text })
+        setHistorySessions(chatbotService.getStoredSessions())
         if (result.session.id !== sessionId) setSessionInfo(null)
       }
 
@@ -295,8 +384,11 @@ export default function ChatbotWidget() {
     setHandoffOpen(false)
     setHandoffReason('')
     setHandoffError('')
+    setHistoryOpen(false)
+    setHistoryError('')
     setMessages([greetingMessage()])
     setDraft('')
+    setHistorySessions(chatbotService.getStoredSessions())
   }
 
   const requestHandoff = async () => {
@@ -308,6 +400,7 @@ export default function ChatbotWidget() {
       const result = await chatbotService.handoff(handoffReason)
       setSession(result.session)
       setSessionInfo(result.sessionInfo)
+      setHistorySessions(chatbotService.getStoredSessions())
       setHandoffOpen(false)
       setHandoffReason('')
     } catch (error) {
@@ -367,6 +460,16 @@ export default function ChatbotWidget() {
             <div className="flex items-center gap-1">
               <button
                 type="button"
+                onClick={() => setHistoryOpen((value) => !value)}
+                aria-label="Lịch sử trò chuyện"
+                title="Lịch sử trò chuyện"
+                aria-expanded={historyOpen}
+                className={`rounded-lg p-2 transition hover:bg-white/10 ${historyOpen ? 'bg-white/15' : ''}`}
+              >
+                <History className="size-4" />
+              </button>
+              <button
+                type="button"
                 onClick={newConversation}
                 aria-label="Cuộc trò chuyện mới"
                 title="Cuộc trò chuyện mới"
@@ -379,6 +482,55 @@ export default function ChatbotWidget() {
               </button>
             </div>
           </header>
+
+          {historyOpen && (
+            <div className="max-h-64 shrink-0 overflow-y-auto border-b bg-white">
+              <div className="flex items-center justify-between px-3 py-2 text-xs font-semibold">
+                <span>Lịch sử trò chuyện</span>
+                {historyLoading && <span className="text-[11px] font-normal text-muted-foreground">Đang tải…</span>}
+              </div>
+              {historyError && <p className="px-3 pb-2 text-[11px] text-destructive">{historyError}</p>}
+              {historySwitching && <p className="px-3 pb-2 text-[11px] text-muted-foreground">Đang mở đoạn chat…</p>}
+              {!historyLoading && !historySessions.length ? (
+                <p className="px-3 pb-3 text-xs text-muted-foreground">Chưa có đoạn chat nào.</p>
+              ) : (
+                <ul className="divide-y">
+                  {historySessions.map((item) => {
+                    const selected = item.id === sessionId
+                    const statusLabel = STATUS_TEXT[item.status] || ''
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          disabled={historySwitching}
+                          onClick={() => void selectSession(item)}
+                          className={
+                            'flex w-full flex-col gap-1 px-3 py-2 text-left transition hover:bg-slate-50 disabled:opacity-60 ' +
+                            (selected ? 'bg-primary/5' : '')
+                          }
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-xs font-semibold">
+                              {item.preview || `Đoạn chat #${item.id}`}
+                            </span>
+                            {selected && (
+                              <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                                Đang xem
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                            <span>{formatHistoryTime(item.updatedAt)}</span>
+                            {statusLabel && <span>{statusLabel}</span>}
+                          </div>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
 
           <div ref={listRef} className="flex-1 overflow-y-auto bg-[#f6f9f7] pb-4" aria-live="polite">
             <StatusBanner status={status} />

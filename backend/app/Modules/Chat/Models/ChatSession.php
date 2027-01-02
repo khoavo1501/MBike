@@ -35,4 +35,9 @@ class ChatSession extends Model
     {
         return $this->hasMany(ChatMessage::class, 'session_id')->orderBy('id');
     }
+
+    public function latestMessage()
+    {
+        return $this->hasOne(ChatMessage::class, 'session_id')->latestOfMany('id');
+    }
 }

@@ -11,6 +11,10 @@ Route::prefix('chat')->name('chat.')->group(function () {
         ->middleware('throttle:chat-session-create')
         ->name('sessions.store');
 
+    Route::get('/sessions', [ChatSessionController::class, 'index'])
+        ->middleware(['auth:sanctum', 'throttle:chat-history'])
+        ->name('sessions.index');
+
     Route::get('/sessions/{id}', [ChatSessionController::class, 'show'])
         ->whereNumber('id')
         ->middleware('throttle:chat-history')

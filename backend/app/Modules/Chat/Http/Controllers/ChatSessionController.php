@@ -9,12 +9,32 @@ use App\Modules\Chat\Http\Resources\ChatSessionResource;
 use App\Modules\Chat\Models\ChatSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ChatSessionController extends Controller
 {
     use AuthorizesChatSession;
+
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $validated = $request->validate([
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        $perPage = max(1, min(50, (int) ($validated['per_page'] ?? 20)));
+
+        $sessions = ChatSession::query()
+            ->where('user_id', $request->user()->id)
+            ->whereHas('messages')
+            ->with('latestMessage')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return ChatSessionResource::collection($sessions);
+    }
 
     public function store(Request $request): JsonResponse
     {

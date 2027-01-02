@@ -406,6 +406,7 @@ Trạng thái: `Mới → Đã nhận → Đang xử lý → Đã giải quyết
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
 | POST | `/chat/sessions` | Tạo phiên chat (`data.id`, `data.status`, `data.token` cho khách) | Public |
+| GET | `/chat/sessions` | Lịch sử các phiên chat của chính khách đã đăng nhập (kèm `last_message`, phân trang `per_page` ≤ 50) | Bearer Sanctum (customer) |
 | GET | `/chat/sessions/{id}` | Xem trạng thái phiên hiện tại (bot/waiting_staff/with_staff/closed, lý do handoff, nhân viên phụ trách) | Public (token phiên hoặc Bearer chủ phiên) |
 | POST | `/chat/sessions/{id}/messages` | Gửi tin `{ "content": "..." }`; server truy xuất RAG (top-k từ pgvector), gọi AI API, trả `user_message` + `reply` kèm `sources`, `is_unanswered` | Public (token phiên hoặc Bearer chủ phiên) |
 | POST | `/chat/sessions/{id}/messages/stream` | Gửi tin và nhận câu trả lời dần qua SSE (`text/event-stream`) | Public (token phiên hoặc Bearer chủ phiên) |
@@ -442,7 +443,8 @@ Trạng thái: `Mới → Đã nhận → Đang xử lý → Đã giải quyết
   - Tin trả lời tra cứu được lưu như tin bot bình thường với `sources=[]`, `is_unanswered=false`.
 - Giới hạn tốc độ: chuyển sang named rate limiters cấu hình trong `config/ai.php` (`rate_limits`, env `CHAT_RATE_LIMIT_*`): tạo phiên `chat-session-create` 20/phút, chuyển nhân viên `chat-handoff` 20/phút, đọc lịch sử/phiên `chat-history` 60/phút, gửi tin `chat-messages` 30/phút, stream `chat-stream` 30/phút, feedback `chat-feedback` 30/phút, reindex `chat-reindex` 20/phút, API nội bộ `chat-internal` 120/phút. Khóa đếm theo `user:<id>` (Bearer), `token:<sha256 X-Chat-Token>` (khách có token) hoặc `ip:<ip>`. Vượt hạn mức trả `429`.
 - `GET /chat/sessions/{id}` bổ sung cho widget/khách xem trạng thái phiên hiện tại (owner check bằng token/Bearer).
-- FE: widget chatbot (Storefront) hiển thị stream dần, nút “Chuyển nhân viên”, banner trạng thái, tự làm mới khi chờ/đang hỗ trợ, gửi đánh giá hữu ích/chưa hữu ích, hiển thị tin nhân viên; trang test `/chat-test` giữ nguyên.
+- Lịch sử nhiều đoạn chat: `GET /chat/sessions` (Bearer Sanctum, throttle `chat-history`) trả phân trang các phiên `user_id` = người gọi có ít nhất một tin nhắn, sắp mới nhất trước, mỗi phiên kèm `last_message` (ChatMessageResource mới nhất) để widget hiển thị bản xem trước; không trả phiên khách vãng lai hay phiên người khác (`401` nếu chưa đăng nhập).
+- FE: widget chatbot (Storefront) hiển thị stream dần, nút “Chuyển nhân viên”, banner trạng thái, tự làm mới khi chờ/đang hỗ trợ, gửi đánh giá hữu ích/chưa hữu ích, hiển thị tin nhân viên; lưu danh sách tối đa 20 phiên gần nhất trong `localStorage` (`mbike.chat.sessions`, phiên hiện tại vẫn ở `mbike.chat.session`), nút lịch sử trong header widget cho chọn lại đoạn chat cũ mà không xóa dữ liệu khi bấm tạo cuộc trò chuyện mới; khách đăng nhập còn thấy các phiên cũ của tài khoản từ API; trang test `/chat-test` giữ nguyên.
 
 ### 10.2. Chat với nhân viên
 
