@@ -9,6 +9,7 @@ use App\Modules\Chat\Http\Requests\StoreChatMessageRequest;
 use App\Modules\Chat\Http\Resources\ChatMessageResource;
 use App\Modules\Chat\Models\ChatMessage;
 use App\Modules\Chat\Models\ChatSession;
+use App\Modules\Chat\Services\PromptGuard;
 use App\Modules\Chat\Services\RagChatService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,28 +38,7 @@ class ChatMessageController extends Controller
         return ChatMessageResource::collection($messages);
     }
 
-    public function store(StoreChatMessageRequest $request, int $id, RagChatService $service): JsonResponse
-    {
-        $session = ChatSession::query()->findOrFail($id);
-        $this->authorizeSession($request, $session);
-
-        if ($session->status === 'closed') {
-            throw ValidationException::withMessages([
-                'session' => 'Phiên chat đã đóng.',
-            ]);
-        }
-
-        $result = $service->sendMessage($session, (string) $request->validated('content'));
-
-        return response()->json([
-            'data' => [
-                'user_message' => new ChatMessageResource($result['user_message']),
-                'reply' => $result['reply'] ? new ChatMessageResource($result['reply']) : null,
-            ],
-        ], 201);
-    }
-
-    public function stream(StoreChatMessageRequest $request, int $id, RagChatService $service): StreamedResponse
+    public function store(StoreChatMessageRequest $request, int $id, RagChatService $service, PromptGuard $guard): JsonResponse
     {
         $session = ChatSession::query()->findOrFail($id);
         $this->authorizeSession($request, $session);
@@ -70,6 +50,31 @@ class ChatMessageController extends Controller
         }
 
         $content = (string) $request->validated('content');
+        $guard->assertSafe($content);
+
+        $result = $service->sendMessage($session, $content);
+
+        return response()->json([
+            'data' => [
+                'user_message' => new ChatMessageResource($result['user_message']),
+                'reply' => $result['reply'] ? new ChatMessageResource($result['reply']) : null,
+            ],
+        ], 201);
+    }
+
+    public function stream(StoreChatMessageRequest $request, int $id, RagChatService $service, PromptGuard $guard): StreamedResponse
+    {
+        $session = ChatSession::query()->findOrFail($id);
+        $this->authorizeSession($request, $session);
+
+        if ($session->status === 'closed') {
+            throw ValidationException::withMessages([
+                'session' => 'Phiên chat đã đóng.',
+            ]);
+        }
+
+        $content = (string) $request->validated('content');
+        $guard->assertSafe($content);
 
         return response()->stream(function () use ($service, $session, $content): void {
             $send = function (string $event, array $payload): void {
