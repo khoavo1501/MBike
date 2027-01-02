@@ -20,4 +20,15 @@ return [
     // Free tier Gemini giới hạn token/phút nên batch nhỏ + nghỉ giữa các batch để tránh HTTP 429.
     'embedding_batch_size' => (int) env('AI_EMBEDDING_BATCH_SIZE', 12),
     'embedding_batch_delay_ms' => (int) env('AI_EMBEDDING_BATCH_DELAY_MS', 20000),
+    // Giới hạn số request/phút cho từng nhóm endpoint chat (named rate limiters).
+    'rate_limits' => [
+        'session_create' => (int) env('CHAT_RATE_LIMIT_SESSION_CREATE', 20),
+        'handoff' => (int) env('CHAT_RATE_LIMIT_HANDOFF', 20),
+        'history' => (int) env('CHAT_RATE_LIMIT_HISTORY', 60),
+        'messages' => (int) env('CHAT_RATE_LIMIT_MESSAGES', 30),
+        'stream' => (int) env('CHAT_RATE_LIMIT_STREAM', 30),
+        'feedback' => (int) env('CHAT_RATE_LIMIT_FEEDBACK', 30),
+        'reindex' => (int) env('CHAT_RATE_LIMIT_REINDEX', 20),
+        'internal' => (int) env('CHAT_RATE_LIMIT_INTERNAL', 120),
+    ],
 ];

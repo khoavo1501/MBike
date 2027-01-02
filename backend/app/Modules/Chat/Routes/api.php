@@ -8,36 +8,36 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('chat')->name('chat.')->group(function () {
     Route::post('/sessions', [ChatSessionController::class, 'store'])
-        ->middleware('throttle:20,1')
+        ->middleware('throttle:chat-session-create')
         ->name('sessions.store');
 
     Route::post('/sessions/{id}/handoff', [ChatSessionController::class, 'handoff'])
         ->whereNumber('id')
-        ->middleware('throttle:20,1')
+        ->middleware('throttle:chat-handoff')
         ->name('sessions.handoff');
 
     Route::get('/sessions/{id}/messages', [ChatMessageController::class, 'index'])
         ->whereNumber('id')
-        ->middleware('throttle:60,1')
+        ->middleware('throttle:chat-history')
         ->name('messages.index');
 
     Route::post('/sessions/{id}/messages', [ChatMessageController::class, 'store'])
         ->whereNumber('id')
-        ->middleware('throttle:30,1')
+        ->middleware('throttle:chat-messages')
         ->name('messages.store');
 
     Route::post('/sessions/{id}/messages/stream', [ChatMessageController::class, 'stream'])
         ->whereNumber('id')
-        ->middleware('throttle:30,1')
+        ->middleware('throttle:chat-stream')
         ->name('messages.stream');
 
     Route::post('/messages/{id}/feedback', [ChatMessageController::class, 'storeFeedback'])
         ->whereNumber('id')
-        ->middleware('throttle:30,1')
+        ->middleware('throttle:chat-feedback')
         ->name('messages.feedback');
 });
 
-Route::middleware(['auth:sanctum', 'internal'])->group(function () {
+Route::middleware(['auth:sanctum', 'internal', 'throttle:chat-internal'])->group(function () {
     Route::prefix('internal/chat')
         ->name('chat.internal.')
         ->middleware('role:staff|manager|admin')
@@ -81,7 +81,7 @@ Route::middleware(['auth:sanctum', 'internal'])->group(function () {
                 ->name('documents.destroy');
 
             Route::post('/reindex', [InternalKnowledgeController::class, 'reindex'])
-                ->middleware('throttle:20,1')
+                ->middleware('throttle:chat-reindex')
                 ->name('reindex');
 
             Route::get('/unanswered', [InternalKnowledgeController::class, 'unanswered'])
