@@ -7,6 +7,7 @@ use App\Modules\Notify\Mail\ComplaintUpdatedMail;
 use App\Modules\Notify\Mail\OrderConfirmationMail;
 use App\Modules\Notify\Mail\OrderStatusChangedMail;
 use App\Modules\Notify\Mail\OtpMail;
+use App\Modules\Notify\Mail\PosBillMail;
 use App\Modules\Notify\Mail\VerifyEmailMail;
 use Illuminate\Support\Facades\Mail;
 
@@ -46,5 +47,14 @@ class MailService implements MailServiceInterface
     public function sendComplaintUpdated(string $toEmail, array $complaintData): void
     {
         Mail::to($toEmail)->send(new ComplaintUpdatedMail($complaintData));
+    }
+
+    public function sendBill(
+        string $toEmail,
+        string $pdfPath,
+        string $invoiceNo,
+        array $orderDetails = [],
+    ): void {
+        Mail::to($toEmail)->send(new PosBillMail($invoiceNo, $pdfPath, $orderDetails));
     }
 }

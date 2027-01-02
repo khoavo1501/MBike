@@ -1,6 +1,6 @@
 import client from '../../api/client.js'
 
-const SPECIAL_APPROVAL_THRESHOLD = 5_000_000
+const SPECIAL_APPROVAL_THRESHOLD = 10_000_000
 
 const pageData = (response) => {
   const payload = response.data?.data ?? response.data
@@ -46,7 +46,7 @@ export const managerReviewService = {
         .filter(
           (request) =>
             request.status === 'pending' &&
-            ['cancel', 'return', 'refund'].includes(request.type) &&
+            ['cancel', 'return', 'refund', 'pos_void'].includes(request.type) &&
             request.order?.payment_status === 'paid',
         )
         .map(mapOrderRequest)
@@ -71,9 +71,13 @@ export const managerReviewService = {
   },
 
   async approveRefund(requestId, note = '') {
+    return this.decideOrderRequest(requestId, 'approved', note)
+  },
+
+  async decideOrderRequest(requestId, decision, note = '') {
     const response = await client.patch(
       `/internal/order-requests/${encodeURIComponent(requestId)}`,
-      { decision: 'approved', note: note.trim() || null },
+      { decision, note: note.trim() || null },
     )
     return response.data?.data ?? response.data
   },

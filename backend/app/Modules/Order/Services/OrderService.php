@@ -13,6 +13,7 @@ use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderRequest;
 use App\Modules\Order\Models\OrderStatusHistory;
 use App\Modules\Payment\Services\PaymentService;
+use App\Modules\Payment\Services\RefundService;
 use App\Modules\Promo\Contracts\CouponServiceInterface;
 use App\Support\Enums\OrderChannel;
 use App\Support\Enums\OrderStatus;
@@ -31,6 +32,7 @@ class OrderService
         private readonly CouponServiceInterface $coupons,
         private readonly OrderStateMachine $stateMachine,
         private readonly PaymentService $payments,
+        private readonly RefundService $refunds,
     ) {}
 
     /**
@@ -235,7 +237,8 @@ class OrderService
     public function cancelForCustomer(User $user, int $orderId, ?string $reason = null): Order
     {
         $fromStatus = null;
-        $order = DB::transaction(function () use ($user, $orderId, $reason, &$fromStatus): Order {
+        $refundId = null;
+        $order = DB::transaction(function () use ($user, $orderId, $reason, &$fromStatus, &$refundId): Order {
             $order = $this->lockOwnedOrder($user, $orderId);
             $this->stateMachine->assertCanTransition($order, OrderStatus::Cancelled);
 
@@ -263,8 +266,22 @@ class OrderService
                 $this->coupons->releaseUsage((int) $order->id);
             }
 
+            if ($order->payment_method === 'stripe' && $order->payment_status === PaymentStatus::Paid->value) {
+                $refundId = $this->refunds->createPendingForOrder(
+                    (int) $order->id,
+                    (int) $user->id,
+                    (int) $user->id,
+                    null,
+                    $reason ?? 'Customer cancelled paid order',
+                );
+            }
+
             return $order->load('items');
         }, attempts: 3);
+
+        if ($refundId !== null) {
+            $this->refunds->process($refundId);
+        }
 
         OrderStatusChanged::dispatch(
             (int) $user->id,

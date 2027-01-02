@@ -8,7 +8,12 @@ const demoOrders = [
     status: 'pending',
     payment_status: 'unpaid',
     payment_method: 'cod',
-    customer: { id: 24, name: 'Nguyễn Minh Anh', email: 'minhanh@example.com', phone: '0901234567' },
+    customer: {
+      id: 24,
+      name: 'Nguyễn Minh Anh',
+      email: 'minhanh@example.com',
+      phone: '0901234567',
+    },
     shipping_address: '12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh',
     subtotal: 27900000,
     shipping_fee: 0,
@@ -17,7 +22,16 @@ const demoOrders = [
     items_count: 1,
     created_at: '2026-12-27T08:30:00+07:00',
     items: [
-      { id: 9001, variant_id: 1, product_name: 'Trek Marlin 7 Gen 3', variant_label: 'M · Đen', sku: 'TREK-MARLIN7-M', unit_price: 27900000, quantity: 1, line_total: 27900000 },
+      {
+        id: 9001,
+        variant_id: 1,
+        product_name: 'Trek Marlin 7 Gen 3',
+        variant_label: 'M · Đen',
+        sku: 'TREK-MARLIN7-M',
+        unit_price: 27900000,
+        quantity: 1,
+        line_total: 27900000,
+      },
     ],
   },
   {
@@ -46,7 +60,16 @@ const demoOrders = [
       },
     ],
     items: [
-      { id: 9002, variant_id: 2, product_name: 'Giant Talon 1', variant_label: 'M · Xanh rêu', sku: 'GIANT-TALON1-M', unit_price: 19900000, quantity: 1, line_total: 19900000 },
+      {
+        id: 9002,
+        variant_id: 2,
+        product_name: 'Giant Talon 1',
+        variant_label: 'M · Xanh rêu',
+        sku: 'GIANT-TALON1-M',
+        unit_price: 19900000,
+        quantity: 1,
+        line_total: 19900000,
+      },
     ],
   },
   {
@@ -74,7 +97,16 @@ const demoOrders = [
       },
     ],
     items: [
-      { id: 9003, variant_id: 3, product_name: 'Trek Domane AL 2 Gen 4', variant_label: 'M · Trắng', sku: 'TREK-DOMANE-M', unit_price: 24990000, quantity: 1, line_total: 24990000 },
+      {
+        id: 9003,
+        variant_id: 3,
+        product_name: 'Trek Domane AL 2 Gen 4',
+        variant_label: 'M · Trắng',
+        sku: 'TREK-DOMANE-M',
+        unit_price: 24990000,
+        quantity: 1,
+        line_total: 24990000,
+      },
     ],
   },
 ]
@@ -86,7 +118,9 @@ const matchesQuery = (order, term) => {
     order.customer?.email,
     order.customer?.phone,
     ...order.items.map((item) => item.product_name),
-  ].join(' ').toLowerCase()
+  ]
+    .join(' ')
+    .toLowerCase()
 
   return haystack.includes(term)
 }
@@ -118,8 +152,8 @@ export const orderHandlers = [
     const term = (url.searchParams.get('q') || '').trim().toLowerCase()
     const page = Math.max(1, Number(url.searchParams.get('page') || 1))
     const perPage = Math.min(100, Math.max(1, Number(url.searchParams.get('per_page') || 10)))
-    const filtered = demoOrders.filter((order) =>
-      (!status || order.status === status) && (!term || matchesQuery(order, term)),
+    const filtered = demoOrders.filter(
+      (order) => (!status || order.status === status) && (!term || matchesQuery(order, term)),
     )
     const data = filtered.slice((page - 1) * perPage, page * perPage)
 
@@ -145,22 +179,24 @@ export const orderHandlers = [
     const type = url.searchParams.get('type') || ''
     const page = Math.max(1, Number(url.searchParams.get('page') || 1))
     const perPage = Math.min(100, Math.max(1, Number(url.searchParams.get('per_page') || 20)))
-    const requests = demoOrders.flatMap((order) => (order.order_requests || [])
-      .filter((item) => (!status || item.status === status) && (!type || item.type === type))
-      .map((item) => ({
-        ...item,
-        order_id: order.id,
-        order: {
-          id: order.id,
-          order_code: order.order_code,
-          grand_total: order.grand_total,
-        },
-        requester: {
-          full_name: order.customer?.name,
-          email: order.customer?.email,
-        },
-        refund: item.refund ?? null,
-      })))
+    const requests = demoOrders.flatMap((order) =>
+      (order.order_requests || [])
+        .filter((item) => (!status || item.status === status) && (!type || item.type === type))
+        .map((item) => ({
+          ...item,
+          order_id: order.id,
+          order: {
+            id: order.id,
+            order_code: order.order_code,
+            grand_total: order.grand_total,
+          },
+          requester: {
+            full_name: order.customer?.name,
+            email: order.customer?.email,
+          },
+          refund: item.refund ?? null,
+        })),
+    )
     const data = requests.slice((page - 1) * perPage, page * perPage)
 
     return HttpResponse.json({
@@ -186,9 +222,14 @@ export const orderHandlers = [
     orderRequest.status = decision
     orderRequest.decision_note = String(note || '').trim() || null
     orderRequest.decided_at = new Date().toISOString()
-    const refund = decision === 'approved' && orderRequest.type === 'refund'
-      ? { id: `refund-${orderRequest.id}`, status: 'succeeded', amount: orderRequest.amount ?? order.grand_total }
-      : null
+    const refund =
+      decision === 'approved' && orderRequest.type === 'refund'
+        ? {
+            id: `refund-${orderRequest.id}`,
+            status: 'succeeded',
+            amount: orderRequest.amount ?? order.grand_total,
+          }
+        : null
     if (refund) {
       orderRequest.refund = refund
       order.payment_status = 'refunded'
@@ -217,7 +258,8 @@ export const orderHandlers = [
     if (!order) return HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
     if (order.status !== 'pending') return conflict('Chỉ có thể từ chối đơn đang chờ xác nhận.')
     const { reason } = await request.json()
-    if (!String(reason || '').trim()) return HttpResponse.json({ message: 'Vui lòng nhập lý do từ chối.' }, { status: 422 })
+    if (!String(reason || '').trim())
+      return HttpResponse.json({ message: 'Vui lòng nhập lý do từ chối.' }, { status: 422 })
 
     order.status = 'rejected'
     order.cancel_reason = String(reason).trim()
@@ -227,7 +269,8 @@ export const orderHandlers = [
     const order = findOrder(request)
     if (!order) return HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
     const { status } = await request.json()
-    if (allowedNextStatus[order.status] !== status) return conflict('Trạng thái đơn hàng không thể chuyển theo bước này.')
+    if (allowedNextStatus[order.status] !== status)
+      return conflict('Trạng thái đơn hàng không thể chuyển theo bước này.')
 
     order.status = status
     return HttpResponse.json({ data: order })
@@ -244,8 +287,13 @@ export const orderHandlers = [
     const order = findOrder(request)
     if (!order) return HttpResponse.json({ message: 'Không tìm thấy đơn hàng.' }, { status: 404 })
     const { decision, note = '' } = await request.json()
-    if (!['approved', 'rejected'].includes(decision)) return HttpResponse.json({ message: 'Quyết định không hợp lệ.' }, { status: 422 })
-    if (order.status !== 'pending' || Number(order.grand_total) <= 5_000_000 || order.special_approval_status) {
+    if (!['approved', 'rejected'].includes(decision))
+      return HttpResponse.json({ message: 'Quyết định không hợp lệ.' }, { status: 422 })
+    if (
+      order.status !== 'pending' ||
+      Number(order.grand_total) <= 10_000_000 ||
+      order.special_approval_status
+    ) {
       return conflict('Đơn hàng không còn chờ duyệt đặc biệt.')
     }
     order.special_approval_status = decision

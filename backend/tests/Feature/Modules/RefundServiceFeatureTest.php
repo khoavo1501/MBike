@@ -442,6 +442,47 @@ class RefundServiceFeatureTest extends CartModuleTestCase
         $this->assertDatabaseCount('refunds', 2);
     }
 
+    public function test_staff_cannot_approve_or_record_a_refund(): void
+    {
+        $staff = User::factory()->create(['email' => 'staff-refund-forbidden@example.com']);
+        $staff->assignRole(RoleName::Staff->value);
+        $customer = User::factory()->create(['email' => 'staff-refund-customer@example.com']);
+        $customer->assignRole(RoleName::Customer->value);
+        $order = $this->createPaidCodOrder($customer, 1000);
+        $paymentId = (int) DB::table('payments')->insertGetId([
+            'order_id' => $order->id,
+            'method' => 'cod',
+            'provider' => null,
+            'amount' => 1000,
+            'currency' => 'VND',
+            'status' => 'succeeded',
+            'paid_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $token = $staff->createToken('staff-refund-forbidden')->plainTextToken;
+
+        $this->withToken($token)
+            ->postJson("/api/v1/internal/orders/{$order->id}/refund", [
+                'amount' => 500,
+                'reason' => 'Staff must not refund.',
+            ])
+            ->assertForbidden();
+
+        $this->withToken($token)
+            ->postJson("/api/v1/internal/payments/{$paymentId}/refund", [
+                'amount' => 500,
+                'reason' => 'Staff must not refund.',
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('refunds', 0);
+        $this->assertDatabaseHas('payments', [
+            'id' => $paymentId,
+            'status' => 'succeeded',
+        ]);
+    }
+
     private function createPaidCodOrder(User $customer, int $amount): Order
     {
         return Order::query()->create([

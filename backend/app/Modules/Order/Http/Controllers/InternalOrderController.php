@@ -45,6 +45,7 @@ class InternalOrderController extends Controller
         return new OrderResource($order->load([
             'user:id,full_name,email,phone',
             'items' => fn ($items) => $items->orderBy('id'),
+            'requests' => fn ($requests) => $requests->where('type', 'pos_void')->latest('id'),
             'actions' => fn ($actions) => $actions
                 ->whereIn('action', ['approve_special', 'reject_special'])
                 ->latest('id'),

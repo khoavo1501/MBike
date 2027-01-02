@@ -12,10 +12,13 @@ export const ordersService = {
         per_page: perPage,
       },
     })
-    const pageData = unwrap(response)
+    // Laravel paginated resources return { data: [...], meta: {...} },
+    // while the MSW mock wraps that payload once more as { data: { data, meta } }.
+    const payload = response.data?.data ?? response.data
+    const pageData = Array.isArray(payload) ? response.data : payload
 
     return {
-      items: pageData?.data ?? [],
+      items: Array.isArray(payload) ? payload : (pageData?.data ?? []),
       meta: pageData?.meta ?? { current_page: page, last_page: 1, total: 0 },
     }
   },

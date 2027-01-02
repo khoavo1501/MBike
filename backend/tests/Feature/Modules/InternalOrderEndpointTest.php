@@ -421,7 +421,7 @@ class InternalOrderEndpointTest extends TestCase
     private function createHighValueOrder(string $orderCode, ?User $customer = null): Order
     {
         $order = $this->createOrder($orderCode, 'pending', $customer);
-        $order->update(['grand_total' => 5000001]);
+        $order->update(['grand_total' => 10_000_001]);
 
         return $order;
     }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Mail, MapPin, Phone, Send } from 'lucide-react'
 import { promoService } from '../promoService.js'
 
@@ -10,7 +11,12 @@ const INITIAL_FORM = {
 }
 
 export default function ContactPage() {
-  const [form, setForm] = useState(INITIAL_FORM)
+  const [searchParams] = useSearchParams()
+  const refundOrderCode = searchParams.get('topic') === 'refund' ? searchParams.get('order') : null
+  const [form, setForm] = useState(() => ({
+    ...INITIAL_FORM,
+    message: refundOrderCode ? `Tôi cần hỗ trợ về khoản hoàn tiền của đơn ${refundOrderCode}.` : '',
+  }))
   const [submitting, setSubmitting] = useState(false)
   const [successMessage, setSuccessMessage] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
@@ -199,4 +205,3 @@ export default function ContactPage() {
     </main>
   )
 }
-

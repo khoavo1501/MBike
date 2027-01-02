@@ -12,6 +12,7 @@ class PaymentService
     public function __construct(
         private readonly RefundService $refunds,
         private readonly InvoiceService $invoices,
+        private readonly PosStripeService $posStripe,
     ) {}
 
     private function stripe(): StripeClient
@@ -156,24 +157,50 @@ class PaymentService
             switch ($event->type) {
                 case 'checkout.session.completed':
                     if (($session->payment_status ?? null) === 'paid') {
-                        $this->markPaymentPaid($payment, $session, $event);
+                        $this->markPaid($payment, $session, $event);
                     }
 
                     // Async methods can complete this session before payment settles.
                     return;
 
                 case 'checkout.session.async_payment_succeeded':
-                    $this->markPaymentPaid($payment, $session, $event);
+                    $this->markPaid($payment, $session, $event);
 
                     return;
 
                 case 'checkout.session.async_payment_failed':
                 case 'checkout.session.expired':
-                    $this->markPaymentFailed($payment, $event);
+                    $this->markFailed($payment, $event);
 
                     return;
             }
         });
+    }
+
+    private function markPaid(object $payment, object $session, Event $event): void
+    {
+        $order = DB::table('orders')->where('id', $payment->order_id)->first();
+
+        if ($order?->channel === 'pos') {
+            $this->posStripe->handlePaid($payment, $session, $event);
+
+            return;
+        }
+
+        $this->markPaymentPaid($payment, $session, $event);
+    }
+
+    private function markFailed(object $payment, Event $event): void
+    {
+        $order = DB::table('orders')->where('id', $payment->order_id)->first();
+
+        if ($order?->channel === 'pos') {
+            $this->posStripe->handleFailed($payment, $event);
+
+            return;
+        }
+
+        $this->markPaymentFailed($payment, $event);
     }
 
     private function findPaymentForSession(object $session): ?object

@@ -12,6 +12,7 @@ use App\Modules\Notify\Services\NotificationService;
 use App\Modules\Order\Exceptions\OrderWorkflowException;
 use App\Modules\Order\Models\Order;
 use App\Modules\Payment\Services\InvoiceService;
+use App\Modules\Payment\Services\RefundService;
 use App\Modules\Promo\Contracts\CouponServiceInterface;
 use App\Support\Enums\OrderStatus;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -24,6 +25,7 @@ class InternalOrderWorkflowService
         private readonly NotificationService $notificationService,
         private readonly CouponServiceInterface $couponService,
         private readonly InvoiceService $invoices,
+        private readonly RefundService $refunds,
     ) {}
 
     public function confirm(int $orderId, int $actorId): Order
@@ -57,7 +59,7 @@ class InternalOrderWorkflowService
 
     public function decideSpecial(int $orderId, int $actorId, string $decision, ?string $note): Order
     {
-        return DB::transaction(function () use ($orderId, $actorId, $decision, $note): Order {
+        $result = DB::transaction(function () use ($orderId, $actorId, $decision, $note): array {
             $order = $this->lockOrder($orderId);
             $threshold = (int) config('orders.special_approval_threshold');
 
@@ -79,6 +81,15 @@ class InternalOrderWorkflowService
             }
 
             if ($decision === 'rejected') {
+                $refundId = $order->payment_status === 'paid'
+                    ? $this->refunds->createPendingForOrder(
+                        (int) $order->id,
+                        $actorId,
+                        $actorId,
+                        null,
+                        $note ?? 'Special order rejected',
+                    )
+                    : null;
                 $items = $order->items()->orderBy('variant_id')->orderBy('id')->get();
 
                 try {
@@ -102,6 +113,8 @@ class InternalOrderWorkflowService
                 if ($order->coupon_code !== null) {
                     $this->couponService->releaseUsage((int) $order->id);
                 }
+            } else {
+                $refundId = null;
             }
 
             $order->actions()->create([
@@ -113,15 +126,30 @@ class InternalOrderWorkflowService
                 'created_at' => now(),
             ]);
 
-            return $this->freshOrder($order);
+            return ['order' => $this->freshOrder($order), 'refund_id' => $refundId];
         });
+
+        if ($result['refund_id'] !== null) {
+            $this->refunds->process($result['refund_id']);
+        }
+
+        return $result['order'];
     }
 
     public function reject(int $orderId, int $actorId, string $reason): Order
     {
-        return DB::transaction(function () use ($orderId, $actorId, $reason): Order {
+        $result = DB::transaction(function () use ($orderId, $actorId, $reason): array {
             $order = $this->lockOrder($orderId);
             $this->assertStatus($order, OrderStatus::Pending->value);
+            $refundId = $order->payment_status === 'paid'
+                ? $this->refunds->createPendingForOrder(
+                    (int) $order->id,
+                    $actorId,
+                    $actorId,
+                    null,
+                    $reason,
+                )
+                : null;
             $items = $order->items()->orderBy('variant_id')->orderBy('id')->get();
 
             try {
@@ -136,8 +164,18 @@ class InternalOrderWorkflowService
                 'cancel_reason' => $reason,
             ]);
 
-            return $this->freshOrder($order);
+            if ($order->coupon_code !== null) {
+                $this->couponService->releaseUsage((int) $order->id);
+            }
+
+            return ['order' => $this->freshOrder($order), 'refund_id' => $refundId];
         });
+
+        if ($result['refund_id'] !== null) {
+            $this->refunds->process($result['refund_id']);
+        }
+
+        return $result['order'];
     }
 
     public function changeStatus(int $orderId, int $actorId, string $status): Order

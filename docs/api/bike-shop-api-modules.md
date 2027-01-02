@@ -218,6 +218,7 @@ Các endpoint trên chạy dưới `/api/v1`, yêu cầu Sanctum và vai trò `c
 | POST | `/checkout/quote` | Tính tạm tính: tiền hàng, phí vận chuyển, giảm giá, tổng | User |
 | POST | `/orders` | Đặt hàng (địa chỉ, phương thức thanh toán, coupon). Giữ hàng trong kho | User |
 | GET | `/orders` | Lịch sử đơn hàng (lọc theo trạng thái) | User |
+| GET | `/refunds` | Lịch sử các khoản hoàn tiền của chính khách hàng, phân trang 10 khoản/trang | User |
 | GET | `/orders/{id}` | Chi tiết đơn | User |
 | GET | `/orders/{id}/timeline` | Tiến trình trạng thái đơn | User |
 | PUT | `/orders/{id}` | Sửa SĐT, địa chỉ, phương thức thanh toán. **Chỉ khi đơn "Chờ xác nhận"** | User |
@@ -227,6 +228,8 @@ Các endpoint trên chạy dưới `/api/v1`, yêu cầu Sanctum và vai trò `c
 `POST /orders` yêu cầu `auth:sanctum` và vai trò `customer`. Request gồm `address_id` thuộc chính customer, `payment_method` hiện nhận `cod`, cùng `coupon_code` và `note` tùy chọn. Backend đọc lại giỏ và giá hiện hành, chụp thông tin sản phẩm/địa chỉ, tạo đơn `pending`, ghi lịch sử trạng thái, gọi `InventoryServiceInterface` để giữ kho, ghi usage coupon qua `CouponServiceInterface`, rồi xóa giỏ trong cùng transaction. Contract Inventory hiện chưa có implementation thật trong nhánh này; local/testing dùng fake không kiểm tra hay giữ tồn.
 
 Các API đọc đơn luôn truy vấn theo `user_id` của customer hiện tại; `GET /orders` hỗ trợ `status`, `page`, `per_page`, còn chi tiết trả kèm `order_items`. `PUT /orders/{id}` chỉ sửa địa chỉ, số điện thoại hoặc phương thức thanh toán khi đơn còn `pending`. `POST /orders/{id}/cancel` khóa dòng đơn trong transaction trước khi kiểm tra trạng thái; nếu hợp lệ, cập nhật trạng thái, ghi timeline, gọi Inventory nhả reservation và CouponService hoàn usage.
+
+`GET /refunds` chỉ trả các khoản đã có bản ghi trong bảng `refunds`, lọc qua đơn có `user_id` là customer đang đăng nhập và sắp xếp mới nhất trước. API trả `id`, `order_id`, `order_code`, `payment_method`, `amount`, `reason`, `type` (loại yêu cầu nguồn, có thể `null` với khoản Manager hoàn thủ công), `status`, `created_at`, `processed_at` cùng metadata phân trang 10 khoản/trang; không trả mã nhà cung cấp hoặc thông tin lỗi nội bộ. Có thể lọc `status` bằng một trạng thái hoặc danh sách phân tách dấu phẩy, ví dụ `pending,processing,failed`. Yêu cầu hoàn tiền đang chờ duyệt hoặc bị từ chối chưa có phiếu hoàn nên tiếp tục hiển thị trong chi tiết đơn.
 
 ### 4.2. Xử lý đơn nội bộ
 
@@ -243,7 +246,7 @@ Các API đọc đơn luôn truy vấn theo `user_id` của customer hiện tạ
 | GET | `/internal/orders/{id}/history` | Lịch sử thao tác trên đơn | Staff |
 
 `POST /internal/orders/{id}/approve-special` nhận `{ "decision": "approved" | "rejected", "note": "..." }`.
-Ngưỡng mặc định là 5.000.000 VND, cấu hình qua `ORDER_SPECIAL_APPROVAL_THRESHOLD`.
+Ngưỡng mặc định là 10.000.000 VND, cấu hình qua `ORDER_SPECIAL_APPROVAL_THRESHOLD`.
 Đơn pending vượt ngưỡng phải có quyết định Manager mới nhất là `approved` trước khi Staff xác nhận.
 Với COD, khi Staff chuyển đơn từ `shipping` sang `delivered`, backend ghi nhận payment thủ công thành công và cập nhật `payment_status` thành `paid` trong cùng transaction; không cần endpoint `mark-paid` riêng. Đơn Stripe không bị thay đổi payment status bởi bước giao hàng.
 
@@ -289,29 +292,37 @@ Hóa đơn được cấp số và PDF được tạo, lưu idempotent khi đơn
 
 ## 6. POS (bán tại quầy)
 
-Giao diện riêng `/pos` cho Staff, dùng chung module Catalog, Order, Payment, Inventory. Đơn POS lưu trong bảng `orders` với `channel = pos` và đi thẳng đến `Hoàn tất` sau khi thanh toán.
+Giao diện riêng `/pos` cho Staff và Manager, dùng chung module Catalog, Order, Payment, Inventory. Đơn POS lưu trong bảng `orders` với `channel = pos` và đi thẳng đến `Hoàn tất` sau khi thanh toán.
 
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
-| POST | `/internal/pos/shifts/open` | Mở ca bán (tùy chọn) | Staff |
-| POST | `/internal/pos/shifts/close` | Đóng ca, kết số tiền mặt (tùy chọn) | Staff |
-| GET | `/internal/pos/shifts/{id}/report` | Báo cáo cuối ca (nâng cao) | Staff |
-| GET | `/internal/pos/products?q=&sku=` | Tìm sản phẩm theo tên/SKU, kèm tồn kho thời gian thực | Staff |
-| POST | `/internal/pos/carts` | Tạo giỏ POS mới | Staff |
-| GET | `/internal/pos/carts/{id}` | Xem giỏ POS | Staff |
-| POST | `/internal/pos/carts/{id}/items` | Thêm biến thể (kiểm tra tồn kho) | Staff |
-| PUT | `/internal/pos/carts/{id}/items/{itemId}` | Đổi số lượng | Staff |
-| DELETE | `/internal/pos/carts/{id}/items/{itemId}` | Xóa dòng | Staff |
-| POST | `/internal/pos/carts/{id}/coupon` | Áp mã giảm giá | Staff |
+| POST | `/internal/pos/shifts/open` | Mở ca bán (tùy chọn) | Staff, Manager |
+| POST | `/internal/pos/shifts/close` | Đóng ca, kết số tiền mặt (tùy chọn) | Staff, Manager |
+| GET | `/internal/pos/shifts/{id}/report` | Báo cáo cuối ca (nâng cao) | Staff, Manager |
+| GET | `/internal/pos/products?q=&per_page=` | Tìm biến thể đang bán còn hàng theo tên, thương hiệu hoặc SKU | Staff, Manager |
+| POST | `/internal/pos/quote` | Tính tổng tiền và xác thực mã giảm giá theo giỏ POS | Staff, Manager |
+| POST | `/internal/pos/orders` | Tạo đơn POS Stripe chưa thanh toán và giữ tồn kho từ các biến thể trong giỏ | Staff, Manager |
+| POST | `/internal/pos/carts` | Tạo giỏ POS mới | Staff, Manager |
+| GET | `/internal/pos/carts/{id}` | Xem giỏ POS | Staff, Manager |
+| POST | `/internal/pos/carts/{id}/items` | Thêm biến thể (kiểm tra tồn kho) | Staff, Manager |
+| PUT | `/internal/pos/carts/{id}/items/{itemId}` | Đổi số lượng | Staff, Manager |
+| DELETE | `/internal/pos/carts/{id}/items/{itemId}` | Xóa dòng | Staff, Manager |
+| POST | `/internal/pos/carts/{id}/coupon` | Áp mã giảm giá | Staff, Manager |
 | POST | `/internal/pos/carts/{id}/discount` | Giảm giá tại quầy. Trong hạn mức: Staff; vượt hạn mức trả 403 và cần Manager duyệt | Staff, Manager |
-| POST | `/internal/pos/carts/{id}/customer` | Gắn khách theo SĐT (tùy chọn) | Staff |
-| POST | `/internal/pos/carts/{id}/checkout` | Xác nhận thanh toán (tiền mặt hoặc Stripe), tạo đơn, trừ kho, xuất bill | Staff |
-| GET | `/internal/pos/bills` | Lịch sử bill (tra theo mã/SĐT) | Staff |
-| GET | `/internal/pos/bills/{id}` | Chi tiết bill | Staff |
-| GET | `/internal/pos/bills/{id}/pdf` | In/tải bill | Staff |
-| POST | `/internal/pos/bills/{id}/email` | Gửi bill qua mail | Staff |
-| POST | `/internal/pos/bills/{id}/void-request` | Yêu cầu hủy/hoàn bill | Staff |
+| POST | `/internal/pos/carts/{id}/customer` | Gắn khách theo SĐT (tùy chọn) | Staff, Manager |
+| POST | `/internal/pos/carts/{id}/checkout` | Thanh toán tiền mặt, hoặc tạo đơn Stripe chưa thanh toán và giữ tồn kho | Staff, Manager |
+| POST | `/internal/pos/orders/{id}/stripe-session` | Tạo hoặc lấy lại Checkout Session cho đơn POS Stripe chưa thanh toán | Staff, Manager |
+| GET | `/internal/pos/orders/{id}/payment` | Đọc trạng thái đơn/thanh toán POS Stripe để cập nhật màn hình QR | Staff, Manager |
+| GET | `/internal/pos/bills` | Lịch sử bill (tra theo mã/SĐT) | Staff, Manager |
+| GET | `/internal/pos/bills/{id}` | Chi tiết bill | Staff, Manager |
+| GET | `/internal/pos/bills/{id}/pdf` | In/tải bill | Staff, Manager |
+| POST | `/internal/pos/bills/{id}/email` | Gửi file bill PDF đến email khách được nhập tại quầy | Staff, Manager |
+| POST | `/internal/pos/bills/{id}/void-request` | Yêu cầu hủy/hoàn bill | Staff, Manager |
 | PATCH | `/internal/pos/bills/{id}/void-approve` | Duyệt hủy/hoàn bill (hoàn kho) | Manager |
+
+POS hỗ trợ tiền mặt và Stripe. Frontend tìm biến thể qua `GET /internal/pos/products`; `POST /internal/pos/quote` xem trước giá và kiểm tra mã giảm giá. Khi chốt đơn, `POST /internal/pos/orders` nhận `{ "items": [{ "variant_id": 12, "quantity": 1 }], "payment_method": "stripe|cash", "coupon_code": "POS10" }`; backend đọc lại giá, áp coupon và ghi lượt dùng. Đơn Stripe giữ tồn kho rồi tạo Checkout Session; webhook thành công trừ reservation, chuyển đơn sang `completed`/`paid` và phát hành bill. Đơn tiền mặt được ghi nhận `completed`/`paid`, trừ kho ngay và phát hành bill. Sau khi paid, Staff hoặc Manager tải `GET /internal/pos/bills/{id}/pdf` hoặc gửi bill qua email. Stripe hết hạn/thất bại hủy đơn, nhả reservation và hoàn lượt coupon.
+
+`POST /internal/pos/bills/{id}/email` nhận `{ "email": "khach@example.com" }`. Endpoint chỉ gửi bill khi đơn là POS và đã `paid`; PDF được tạo nếu chưa có. Thành công trả `200`; email không hợp lệ trả `422`, đơn chưa thanh toán trả `409`, lỗi gửi mail trả `502` với thông báo tiếng Việt.
 
 ---
 
